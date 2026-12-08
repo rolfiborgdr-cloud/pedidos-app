@@ -153,6 +153,36 @@ if (!local) {
 
           <div>
             <label for="checkout-notas" class="mb-1.5 block text-xs font-bold text-neutral-400 uppercase">
+           <!-- Cuándo lo quiere recibir -->
+          <div>
+            <label class="mb-1.5 block text-xs font-bold text-neutral-400 uppercase">¿Cuándo lo querés?</label>
+            <div class="grid grid-cols-2 gap-2">
+              <label id="lbl-cuando-ahora" class="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-400 bg-amber-400/10 p-2.5 text-xs font-bold text-amber-300">
+                <input type="radio" name="cuando_entrega" value="ahora" checked class="hidden" />
+                ⚡ Lo antes posible
+              </label>
+              <label id="lbl-cuando-prog" class="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-neutral-700 bg-neutral-950 p-2.5 text-xs font-bold text-neutral-400">
+                <input type="radio" name="cuando_entrega" value="programado" class="hidden" />
+                🕒 Programar hora
+              </label>
+            </div>
+
+            <div id="box-hora-programada" class="mt-2 hidden">
+              <select
+                id="select-hora-prog"
+                class="w-full rounded-xl border border-amber-400/40 bg-neutral-950 px-3.5 py-2.5 text-xs font-bold text-white focus:border-amber-400 focus:outline-none"
+              >
+                <option value="20:15 hs">20:15 hs</option>
+                <option value="20:30 hs">20:30 hs</option>
+                <option value="21:00 hs">21:00 hs</option>
+                <option value="21:30 hs">21:30 hs</option>
+                <option value="22:00 hs">22:00 hs</option>
+                <option value="22:30 hs">22:30 hs</option>
+                <option value="23:00 hs">23:00 hs</option>
+                <option value="23:30 hs">23:30 hs</option>
+              </select>
+            </div>
+          </div>
               Aclaraciones (opcional)
             </label>
             <input
@@ -223,6 +253,25 @@ if (!local) {
 
   const appEl = document.getElementById('app-local') as HTMLElement;
   const localId = appEl.dataset.localId!;
+// Alternar Lo antes posible / Programar hora
+  const radiosCuando = document.querySelectorAll<HTMLInputElement>('input[name="cuando_entrega"]');
+  const boxHoraProg = document.getElementById('box-hora-programada')!;
+  const lblAhora = document.getElementById('lbl-cuando-ahora')!;
+  const lblProg = document.getElementById('lbl-cuando-prog')!;
+
+  radiosCuando.forEach((r) => {
+    r.addEventListener('change', () => {
+      if (r.value === 'programado') {
+        boxHoraProg.classList.remove('hidden');
+        lblProg.className = 'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-400 bg-amber-400/10 p-2.5 text-xs font-bold text-amber-300';
+        lblAhora.className = 'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-neutral-700 bg-neutral-950 p-2.5 text-xs font-bold text-neutral-400';
+      } else {
+        boxHoraProg.classList.add('hidden');
+        lblAhora.className = 'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-400 bg-amber-400/10 p-2.5 text-xs font-bold text-amber-300';
+        lblProg.className = 'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-neutral-700 bg-neutral-950 p-2.5 text-xs font-bold text-neutral-400';
+      }
+    });
+  });
 
   interface Producto {
     id: string;
@@ -714,7 +763,11 @@ if (!local) {
 
     btn.disabled = true;
     btn.textContent = 'Enviando al mostrador...';
-
+    const cuandoVal = (document.querySelector('input[name="cuando_entrega"]:checked') as HTMLInputElement).value;
+    const horaEntrega =
+    cuandoVal === 'programado'
+      ? (document.getElementById('select-hora-prog') as HTMLSelectElement).value
+      : 'Lo antes posible';
     const { finalTotal } = getCartSummary();
     const { costo: costoEnvio, zonaNombre } = getSelectedShipping();
     const direccionCompleta =

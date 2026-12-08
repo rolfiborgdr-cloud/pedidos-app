@@ -452,12 +452,103 @@ if (!local) {
     </section>
 
     <!-- VISTA 5: Carta y Stock -->
-    <section id="view-carta" class="mx-auto hidden max-w-4xl">
-      <div class="mb-6">
-        <h2 class="text-xl font-extrabold text-white">Control de Precios y Stock</h2>
-        <p class="text-xs text-neutral-400">Pausá productos sin stock al instante o actualizá sus precios.</p>
+   <!-- VISTA 5: Carta y Stock -->
+    <section id="view-carta" class="mx-auto hidden max-w-4xl space-y-8">
+      <!-- Formularios para crear categorías y productos nuevos -->
+      <div class="grid gap-6 md:grid-cols-2">
+        <!-- Nueva categoría -->
+        <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-5">
+          <h3 class="mb-3 text-base font-extrabold text-white">+ Nueva categoría</h3>
+          <form id="form-new-cat" class="flex gap-2">
+            <input
+              id="new-cat-nombre"
+              type="text"
+              placeholder="Ej: Postres, Lomitos..."
+              required
+              class="flex-1 rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+            />
+            <button
+              type="submit"
+              class="cursor-pointer rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-black uppercase hover:bg-amber-300"
+            >
+              Crear
+            </button>
+          </form>
+        </div>
+
+        <!-- Nuevo producto -->
+        <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-5">
+          <h3 class="mb-3 text-base font-extrabold text-white">+ Nuevo producto</h3>
+          <form id="form-new-prod" class="space-y-2.5">
+            <div class="grid grid-cols-2 gap-2">
+              <select
+                id="new-prod-cat"
+                required
+                class="rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs font-bold text-white focus:border-amber-400 focus:outline-none"
+              ></select>
+              <input
+                id="new-prod-nombre"
+                type="text"
+                placeholder="Nombre del plato"
+                required
+                class="rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+              />
+            </div>
+
+            <input
+              id="new-prod-desc"
+              type="text"
+              placeholder="Descripción / ingredientes (opcional)"
+              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+            />
+
+            <div class="grid grid-cols-2 gap-2">
+              <input
+                id="new-prod-ef"
+                type="number"
+                placeholder="Precio Efectivo ($)"
+                required
+                class="rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+              />
+              <input
+                id="new-prod-li"
+                type="number"
+                placeholder="Precio Lista ($)"
+                required
+                class="rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+              />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <input
+                id="new-prod-mitad-ef"
+                type="number"
+                placeholder="1/2 Pizza Ef. (opc.)"
+                class="rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+              />
+              <input
+                id="new-prod-mitad-li"
+                type="number"
+                placeholder="1/2 Pizza Lista (opc.)"
+                class="rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="submit"
+              class="w-full cursor-pointer rounded-xl bg-emerald-500 py-2.5 text-xs font-extrabold text-black uppercase hover:bg-emerald-400"
+            >
+              Agregar producto a la carta
+            </button>
+          </form>
+        </div>
       </div>
-      <div id="admin-menu-list" class="space-y-6"></div>
+
+      <div>
+        <h2 class="text-xl font-extrabold text-white">Control de Precios y Stock</h2>
+        <p class="mb-4 text-xs text-neutral-400">Pausá productos sin stock al instante o actualizá sus precios.</p>
+        <div id="admin-menu-list" class="space-y-6"></div>
+      </div>
     </section>
   </div>
 
@@ -1543,6 +1634,10 @@ if (!local) {
   // 5. CARTA Y STOCK
   // ==========================================
   async function loadAdminMenu() {
+    const newProdCatSelect = document.getElementById('new-prod-cat') as HTMLSelectElement | null;
+  if (newProdCatSelect) {
+    newProdCatSelect.innerHTML = (cats || []).map((c) => `<option value="${c.id}">${c.nombre}</option>`).join('');
+  }
     const container = document.getElementById('admin-menu-list')!;
     const [{ data: cats }, { data: prods }] = await Promise.all([
       supabase.from('categorias').select('*').eq('local_id', localId).order('orden'),
