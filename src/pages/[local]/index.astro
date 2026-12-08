@@ -127,15 +127,28 @@ if (!local) {
             </div>
           </div>
 
-          <div id="box-direcciones">
-            <div class="mb-1.5 flex items-center justify-between">
-              <label for="select-direccion" class="text-xs font-bold text-neutral-400 uppercase">Dirección de envío</label>
-              <a href="/perfil" class="text-[11px] font-semibold text-amber-400 hover:underline">+ Agregar otra en mi perfil</a>
+          <div id="box-direcciones" class="space-y-3">
+            <div>
+              <div class="mb-1.5 flex items-center justify-between">
+                <label for="select-direccion" class="text-xs font-bold text-neutral-400 uppercase">Dirección de envío</label>
+                <a href="/perfil" class="text-[11px] font-semibold text-amber-400 hover:underline">+ Agregar otra en mi perfil</a>
+              </div>
+              <select
+                id="select-direccion"
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-3 text-sm text-white focus:border-amber-400 focus:outline-none"
+              ></select>
             </div>
-            <select
-              id="select-direccion"
-              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-3 text-sm text-white focus:border-amber-400 focus:outline-none"
-            ></select>
+
+            <!-- Selector de zona / tarifa de envío -->
+            <div id="box-zona-envio" class="hidden">
+              <label for="select-zona" class="mb-1.5 block text-xs font-bold text-sky-300 uppercase">
+                Zona / Tarifa de envío
+              </label>
+              <select
+                id="select-zona"
+                class="w-full rounded-xl border border-sky-400/40 bg-neutral-950 px-3.5 py-3 text-sm font-semibold text-white focus:border-sky-400 focus:outline-none"
+              ></select>
+            </div>
           </div>
 
           <div>
@@ -150,12 +163,20 @@ if (!local) {
             />
           </div>
 
-          <div class="flex items-center justify-between rounded-2xl border border-neutral-800 bg-neutral-950 px-4 py-3">
-            <div>
-              <p class="text-xs text-neutral-400">Total a pagar (<span id="checkout-pago-label">Efectivo</span>)</p>
-              <p class="text-[11px] text-neutral-500">El pedido se envía directo al mostrador</p>
+          <!-- Desglose subtotal + envío + total -->
+          <div class="space-y-1.5 rounded-2xl border border-neutral-800 bg-neutral-950 px-4 py-3">
+            <div class="flex items-center justify-between text-xs text-neutral-400">
+              <span>Productos (<span id="checkout-pago-label">Efectivo</span>)</span>
+              <span id="checkout-subtotal">$0</span>
             </div>
-            <span id="checkout-total" class="text-2xl font-extrabold text-amber-400">$0</span>
+            <div id="checkout-envio-row" class="flex items-center justify-between text-xs font-semibold text-sky-300">
+              <span>Costo de envío</span>
+              <span id="checkout-envio">$0</span>
+            </div>
+            <div class="flex items-center justify-between border-t border-neutral-800 pt-2">
+              <span class="text-xs font-bold text-white uppercase">Total a pagar</span>
+              <span id="checkout-total" class="text-2xl font-extrabold text-amber-400">$0</span>
+            </div>
           </div>
 
           <button
@@ -227,6 +248,12 @@ if (!local) {
     producto_id: string | null;
   }
 
+  interface ZonaEnvio {
+    id: string;
+    nombre: string;
+    precio: number;
+  }
+
   interface CartItem {
     key: string;
     productoId: string;
@@ -243,11 +270,11 @@ if (!local) {
   let productosList: Producto[] = [];
   let categoriasList: any[] = [];
   let activePromosToday: Promocion[] = [];
+  let zonasList: ZonaEnvio[] = [];
   let cart: CartItem[] = [];
 
   const formatMoney = (n: number) => '$' + Math.round(Number(n)).toLocaleString('es-AR');
 
-  // Obtener día de la semana actual en Argentina (0=Dom ... 6=Sáb)
   function getArgentinaDayOfWeek(): number {
     const dayStr = new Intl.DateTimeFormat('en-US', {
       timeZone: 'America/Argentina/Buenos_Aires',
@@ -258,7 +285,6 @@ if (!local) {
   }
 
   function getPromoForProduct(productoId: string, categoriaId: string): Promocion | null {
-    // Prioridad: promo específica de producto > categoría > toda la carta
     return (
       activePromosToday.find((p) => p.aplica_a === 'producto' && p.producto_id === productoId) ||
       activePromosToday.find((p) => p.aplica_a === 'categoria' && p.categoria_id === categoriaId) ||
@@ -308,7 +334,7 @@ if (!local) {
       (document.getElementById('user-badge') as HTMLElement).textContent = `👤 ${cliente.nombre}`;
     }
 
-    await Promise.all([loadCatalogoAndPromos(), loadDireccionesSelect()]);
+    await Promise.all([loadCatalogoAndPromos(), loadDireccionesSelect(), loadZonasSelect()]);
   }
 
   async function loadCatalogoAndPromos() {
@@ -326,6 +352,29 @@ if (!local) {
 
     renderPromosBanner();
     renderCatalogo();
+  }
+
+  async function loadZonasSelect() {
+    const { data: zonas } = await supabase
+      .from('zonas_envio')
+      .select('id, nombre, precio')
+      .eq('local_id', localId)
+      .eq('activa', true)
+      .order('precio', { ascending: true });
+
+    zonasList = zonas || [];
+    const boxZona = document.getElementById('box-zona-envio')!;
+    const selectZona = document.getElementById('select-zona') as HTMLSelectElement;
+
+    if (zonasList.length === 0) {
+      boxZona.classList.add('hidden');
+      return;
+    }
+
+    boxZona.classList.remove('hidden');
+    selectZona.innerHTML = zonasList
+      .map((z) => `<option value="${z.id}">${z.nombre} (+${formatMoney(z.precio)})</option>`)
+      .join('');
   }
 
   function renderPromosBanner() {
@@ -516,6 +565,16 @@ if (!local) {
     return { finalTotal, savings: Math.max(0, rawTotal - finalTotal) };
   }
 
+  function getSelectedShipping(): { costo: number; zonaNombre: string } {
+    const tipoEntrega = (document.querySelector('input[name="tipo_entrega"]:checked') as HTMLInputElement)?.value || 'delivery';
+    if (tipoEntrega !== 'delivery' || zonasList.length === 0) {
+      return { costo: 0, zonaNombre: '' };
+    }
+    const selectedZonaId = (document.getElementById('select-zona') as HTMLSelectElement).value;
+    const zona = zonasList.find((z) => z.id === selectedZonaId) || zonasList[0];
+    return { costo: Number(zona?.precio || 0), zonaNombre: zona?.nombre || '' };
+  }
+
   function updateCartUI() {
     const bar = document.getElementById('cart-bar')!;
     const countEl = document.getElementById('cart-count')!;
@@ -571,10 +630,18 @@ if (!local) {
       .join('');
 
     const { finalTotal } = getCartSummary();
-    (document.getElementById('checkout-total') as HTMLElement).textContent = formatMoney(finalTotal);
+    const { costo } = getSelectedShipping();
+    const tipoEntrega = (document.querySelector('input[name="tipo_entrega"]:checked') as HTMLInputElement)?.value || 'delivery';
+
+    (document.getElementById('checkout-subtotal') as HTMLElement).textContent = formatMoney(finalTotal);
+    (document.getElementById('checkout-envio') as HTMLElement).textContent = costo > 0 ? formatMoney(costo) : 'Gratis / $0';
+    document.getElementById('checkout-envio-row')!.classList.toggle('hidden', tipoEntrega !== 'delivery');
+    (document.getElementById('checkout-total') as HTMLElement).textContent = formatMoney(finalTotal + costo);
     (document.getElementById('checkout-pago-label') as HTMLElement).textContent =
       metodoPago === 'efectivo' ? 'Efectivo' : 'Transferencia / MP';
   }
+
+  document.getElementById('select-zona')?.addEventListener('change', renderCheckoutItems);
 
   document.getElementById('btn-open-checkout')?.addEventListener('click', () => {
     renderCheckoutItems();
@@ -629,6 +696,7 @@ if (!local) {
         lblRetiro.className = 'flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-amber-400 bg-amber-400/10 p-3 text-xs font-bold text-amber-300';
         lblDelivery.className = 'flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-950 p-3 text-xs font-bold text-neutral-400';
       }
+      renderCheckoutItems();
     });
   });
 
@@ -636,10 +704,10 @@ if (!local) {
     e.preventDefault();
     const btn = document.getElementById('btn-confirmar-pedido') as HTMLButtonElement;
     const tipoEntrega = (document.querySelector('input[name="tipo_entrega"]:checked') as HTMLInputElement).value as 'delivery' | 'retiro';
-    const direccionTexto = (document.getElementById('select-direccion') as HTMLSelectElement).value;
+    const direccionBase = (document.getElementById('select-direccion') as HTMLSelectElement).value;
     const notas = (document.getElementById('checkout-notas') as HTMLInputElement).value.trim();
 
-    if (tipoEntrega === 'delivery' && !direccionTexto) {
+    if (tipoEntrega === 'delivery' && !direccionBase) {
       alert('Seleccioná una dirección de envío (o cargala primero en Mi Perfil).');
       return;
     }
@@ -648,6 +716,11 @@ if (!local) {
     btn.textContent = 'Enviando al mostrador...';
 
     const { finalTotal } = getCartSummary();
+    const { costo: costoEnvio, zonaNombre } = getSelectedShipping();
+    const direccionCompleta =
+      tipoEntrega === 'delivery'
+        ? `${direccionBase}${zonaNombre ? ` [${zonaNombre}]` : ''}`
+        : null;
 
     const { data: pedido, error } = await supabase
       .from('pedidos')
@@ -655,9 +728,10 @@ if (!local) {
         local_id: localId,
         cliente_id: currentUserId,
         tipo_entrega: tipoEntrega,
-        direccion_texto: tipoEntrega === 'delivery' ? direccionTexto : null,
+        direccion_texto: direccionCompleta,
         metodo_pago: metodoPago,
-        total: finalTotal,
+        costo_envio: costoEnvio,
+        total: finalTotal + costoEnvio,
         notas: notas || null,
         estado: 'pendiente',
       })
