@@ -1,0 +1,482 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { supabase } from '../../lib/supabase';
+
+export async function getStaticPaths() {
+  const { data: locales } = await supabase
+    .from('locales')
+    .select('id, slug, nombre, admin_pin')
+    .eq('activo', true);
+
+  return (locales || []).map((local) => ({
+    params: { local: local.slug },
+    props: { local },
+  }));
+}
+
+const { local } = Astro.props;
+---
+
+<Layout title={`Mostrador ${local.nombre} | Panel Admin`}>
+  <style is:global>
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #print-ticket,
+      #print-ticket * {
+        visibility: visible;
+      }
+      #print-ticket {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 80mm;
+        padding: 4mm;
+        background: #ffffff !important;
+        color: #000000 !important;
+        font-family: monospace;
+      }
+    }
+  </style>
+
+  <!-- Pantalla de bloqueo por PIN -->
+  <div id="pin-screen" data-pin={local.admin_pin || '1234'} data-local-id={local.id} data-local-nombre={local.nombre} class="flex min-h-screen items-center justify-center px-4">
+    <div class="w-full max-w-sm rounded-3xl border border-neutral-800 bg-neutral-900 p-8 text-center shadow-2xl">
+      <span class="rounded-full bg-amber-400/10 px-3 py-1 text-xs font-bold text-amber-300 uppercase">
+        Mostrador / Cocina
+      </span>
+      <h1 class="mt-3 text-2xl font-extrabold text-white">{local.nombre}</h1>
+      <p class="mt-1 text-xs text-neutral-400">Ingresá el PIN del local</p>
+
+      <form id="form-pin" class="mt-6 space-y-4">
+        <input
+          id="input-pin"
+          type="password"
+          inputmode="numeric"
+          placeholder="••••"
+          required
+          class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-center text-xl tracking-[0.5em] text-white focus:border-amber-400 focus:outline-none"
+        />
+        <button
+          type="submit"
+          class="w-full cursor-pointer rounded-xl bg-amber-400 py-3 text-sm font-extrabold text-black uppercase hover:bg-amber-300"
+        >
+          Entrar al mostrador
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Panel principal en vivo -->
+  <div id="admin-panel" class="hidden min-h-screen px-4 py-6 sm:px-8">
+    <header class="mx-auto mb-6 flex max-w-6xl flex-wrap items-center justify-between gap-4 border-b border-neutral-800 pb-4">
+      <div class="flex items-center gap-3">
+        <span class="relative flex h-3 w-3">
+          <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
+          <span class="relative inline-flex h-3 w-3 rounded-full bg-emerald-500"></span>
+        </span>
+        <div>
+          <h1 class="text-2xl font-extrabold text-white">Mostrador — {local.nombre}</h1>
+          <p class="text-xs text-neutral-400">Panel de recepción, comandas y stock</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Pestañas del mostrador -->
+        <div class="flex rounded-xl border border-neutral-800 bg-neutral-950 p-1">
+          <button
+            type="button"
+            id="nav-pedidos"
+            class="cursor-pointer rounded-lg bg-amber-400 px-3.5 py-1.5 text-xs font-extrabold text-black"
+          >
+            📋 Pedidos en vivo
+          </button>
+          <button
+            type="button"
+            id="nav-carta"
+            class="cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold text-neutral-400 hover:text-white"
+          >
+            🍔 Carta y Stock
+          </button>
+        </div>
+
+        <button
+          type="button"
+          id="btn-test-sound"
+          class="cursor-pointer rounded-xl border border-neutral-700 bg-neutral-900 px-3.5 py-2 text-xs font-semibold text-neutral-300 hover:border-amber-400 hover:text-amber-300"
+        >
+          🔔 Sonido
+        </button>
+      </div>
+    </header>
+
+    <!-- VISTA 1: Pedidos en vivo -->
+    <main id="view-pedidos" class="mx-auto grid max-w-6xl gap-8 lg:grid-cols-2">
+      <section>
+        <h2 class="mb-4 flex items-center gap-2 text-lg font-extrabold text-amber-400 uppercase">
+          ⏳ Nuevos por aceptar
+          <span id="count-pendientes" class="rounded-full bg-amber-400 px-2.5 py-0.5 text-xs text-black">0</span>
+        </h2>
+        <div id="list-pendientes" class="space-y-4"></div>
+      </section>
+
+      <section>
+        <h2 class="mb-4 flex items-center gap-2 text-lg font-extrabold text-emerald-400 uppercase">
+          👨‍🍳 Aceptados / En cocina
+          <span id="count-aceptados" class="rounded-full bg-emerald-400 px-2.5 py-0.5 text-xs text-black">0</span>
+        </h2>
+        <div id="list-aceptados" class="space-y-4"></div>
+      </section>
+    </main>
+
+    <!-- VISTA 2: Gestión rápida de Carta, Precios y Stock -->
+    <section id="view-carta" class="mx-auto hidden max-w-4xl">
+      <div class="mb-6">
+        <h2 class="text-xl font-extrabold text-white">Control de Precios y Stock</h2>
+        <p class="text-xs text-neutral-400">Pausá productos sin stock al instante o actualizá sus precios.</p>
+      </div>
+      <div id="admin-menu-list" class="space-y-6"></div>
+    </section>
+  </div>
+
+  <!-- Plantilla oculta de Comanda Térmica -->
+  <div id="print-ticket" class="hidden print:block"></div>
+</Layout>
+
+<script>
+  import { supabase } from '../../lib/supabase';
+
+  const pinScreen = document.getElementById('pin-screen')!;
+  const adminPanel = document.getElementById('admin-panel')!;
+  const expectedPin = pinScreen.dataset.pin!;
+  const localId = pinScreen.dataset.localId!;
+  const localNombre = pinScreen.dataset.localNombre!;
+
+  let ordersCache: any[] = [];
+  const formatMoney = (n: number) => '$' + Number(n).toLocaleString('es-AR');
+
+  function playBell() {
+    try {
+      const ctx = new AudioContext();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.15);
+      gain.gain.setValueAtTime(0.3, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.6);
+    } catch {}
+  }
+
+  document.getElementById('btn-test-sound')?.addEventListener('click', playBell);
+
+  // Cambio entre Pedidos y Carta/Stock
+  const navPedidos = document.getElementById('nav-pedidos')!;
+  const navCarta = document.getElementById('nav-carta')!;
+  const viewPedidos = document.getElementById('view-pedidos')!;
+  const viewCarta = document.getElementById('view-carta')!;
+
+  navPedidos.addEventListener('click', () => {
+    navPedidos.className = 'cursor-pointer rounded-lg bg-amber-400 px-3.5 py-1.5 text-xs font-extrabold text-black';
+    navCarta.className = 'cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold text-neutral-400 hover:text-white';
+    viewPedidos.classList.remove('hidden');
+    viewCarta.classList.add('hidden');
+  });
+
+  navCarta.addEventListener('click', () => {
+    navCarta.className = 'cursor-pointer rounded-lg bg-amber-400 px-3.5 py-1.5 text-xs font-extrabold text-black';
+    navPedidos.className = 'cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold text-neutral-400 hover:text-white';
+    viewCarta.classList.remove('hidden');
+    viewPedidos.classList.add('hidden');
+    loadAdminMenu();
+  });
+
+  function unlockPanel() {
+    pinScreen.classList.add('hidden');
+    adminPanel.classList.remove('hidden');
+    loadOrders();
+    subscribeRealtime();
+  }
+
+  if (sessionStorage.getItem(`admin_ok_${localId}`) === '1') {
+    unlockPanel();
+  }
+
+  document.getElementById('form-pin')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const val = (document.getElementById('input-pin') as HTMLInputElement).value.trim();
+    if (val === expectedPin) {
+      sessionStorage.setItem(`admin_ok_${localId}`, '1');
+      unlockPanel();
+    } else {
+      alert('PIN incorrecto');
+    }
+  });
+
+  async function loadOrders() {
+    const { data, error } = await supabase
+      .from('pedidos')
+      .select(`
+        *,
+        clientes ( nombre, apellido, telefono ),
+        pedido_items ( nombre_producto, variante, cantidad, precio_unitario )
+      `)
+      .eq('local_id', localId)
+      .in('estado', ['pendiente', 'preparando', 'en_camino'])
+      .order('created_at', { ascending: false });
+
+    if (error) return;
+    ordersCache = data || [];
+    renderOrders();
+  }
+
+  function subscribeRealtime() {
+    supabase
+      .channel(`pedidos-${localId}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'pedidos', filter: `local_id=eq.${localId}` },
+        () => {
+          playBell();
+          setTimeout(loadOrders, 600);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'pedidos', filter: `local_id=eq.${localId}` },
+        () => loadOrders()
+      )
+      .subscribe();
+  }
+
+  function renderCard(p: any, isPending: boolean) {
+    const hora = new Date(p.created_at).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+    const cliente = p.clientes ? `${p.clientes.nombre} ${p.clientes.apellido} (${p.clientes.telefono})` : 'Cliente';
+    const itemsHtml = (p.pedido_items || [])
+      .map(
+        (i: any) =>
+          `<li class="flex justify-between text-sm"><span><strong>${i.cantidad}x</strong> ${i.nombre_producto} ${i.variante ? `(${i.variante})` : ''}</span><span>${formatMoney(i.precio_unitario * i.cantidad)}</span></li>`
+      )
+      .join('');
+
+    return `
+      <article class="rounded-2xl border ${isPending ? 'border-amber-400/60 bg-neutral-900' : 'border-emerald-500/40 bg-neutral-900/70'} p-5 shadow-lg">
+        <div class="mb-3 flex items-center justify-between border-b border-neutral-800 pb-2.5">
+          <div>
+            <span class="font-mono text-lg font-extrabold text-white">#${p.numero_pedido}</span>
+            <span class="ml-2 text-xs text-neutral-400">${hora} hs</span>
+          </div>
+          <span class="rounded-full px-2.5 py-0.5 text-xs font-bold uppercase ${
+            p.tipo_entrega === 'delivery' ? 'bg-sky-500/20 text-sky-300' : 'bg-purple-500/20 text-purple-300'
+          }">
+            ${p.tipo_entrega === 'delivery' ? '🛵 Delivery' : '🏪 Retiro'}
+          </span>
+        </div>
+
+        <p class="text-xs font-semibold text-neutral-300">👤 ${cliente}</p>
+        ${p.direccion_texto ? `<p class="mt-1 text-xs text-amber-200">📍 ${p.direccion_texto}</p>` : ''}
+        ${p.notas ? `<p class="mt-1.5 rounded-lg bg-amber-400/10 px-2.5 py-1 text-xs text-amber-300">📝 Nota: ${p.notas}</p>` : ''}
+
+        <ul class="my-3 space-y-1.5 border-y border-neutral-800 py-3 text-neutral-200">
+          ${itemsHtml}
+        </ul>
+
+        <div class="mb-4 flex items-center justify-between">
+          <span class="text-xs font-semibold text-neutral-400 uppercase">Pago: ${p.metodo_pago}</span>
+          <span class="text-xl font-extrabold text-amber-400">${formatMoney(p.total)}</span>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          ${
+            isPending
+              ? `<button type="button" data-accept-print="${p.id}" class="flex-1 cursor-pointer rounded-xl bg-emerald-500 py-3 text-xs font-extrabold text-black uppercase hover:bg-emerald-400">✓ Aceptar e Imprimir</button>
+                 <button type="button" data-accept-only="${p.id}" class="cursor-pointer rounded-xl border border-neutral-700 px-3 py-3 text-xs font-bold text-neutral-300 hover:border-emerald-400">Solo aceptar</button>`
+              : `<button type="button" data-print-only="${p.id}" class="flex-1 cursor-pointer rounded-xl bg-amber-400 py-2.5 text-xs font-extrabold text-black uppercase hover:bg-amber-300">🖨️ Imprimir Comanda</button>
+                 <button type="button" data-finish="${p.id}" class="cursor-pointer rounded-xl border border-neutral-700 px-3.5 py-2.5 text-xs font-bold text-neutral-300 hover:border-emerald-400 hover:text-emerald-300">✔ Entregado</button>`
+          }
+        </div>
+      </article>
+    `;
+  }
+
+  function renderOrders() {
+    const pendientes = ordersCache.filter((o) => o.estado === 'pendiente');
+    const aceptados = ordersCache.filter((o) => o.estado !== 'pendiente');
+
+    (document.getElementById('count-pendientes') as HTMLElement).textContent = String(pendientes.length);
+    (document.getElementById('count-aceptados') as HTMLElement).textContent = String(aceptados.length);
+
+    document.getElementById('list-pendientes')!.innerHTML =
+      pendientes.length > 0
+        ? pendientes.map((p) => renderCard(p, true)).join('')
+        : `<p class="rounded-2xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-500">No hay pedidos pendientes.</p>`;
+
+    document.getElementById('list-aceptados')!.innerHTML =
+      aceptados.length > 0
+        ? aceptados.map((p) => renderCard(p, false)).join('')
+        : `<p class="rounded-2xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-500">Ningún pedido en preparación.</p>`;
+  }
+
+  // Gestión de Carta y Stock
+  async function loadAdminMenu() {
+    const container = document.getElementById('admin-menu-list')!;
+    const [{ data: cats }, { data: prods }] = await Promise.all([
+      supabase.from('categorias').select('*').eq('local_id', localId).order('orden'),
+      supabase.from('productos').select('*').eq('local_id', localId).order('orden'),
+    ]);
+
+    container.innerHTML = (cats || [])
+      .map((cat) => {
+        const items = (prods || []).filter((p) => p.categoria_id === cat.id);
+        return `
+          <div class="rounded-2xl border border-neutral-800 bg-neutral-900/70 p-5">
+            <h3 class="mb-3 text-base font-extrabold text-amber-400 uppercase">${cat.nombre}</h3>
+            <div class="space-y-2.5">
+              ${items
+                .map(
+                  (p) => `
+                  <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-800 bg-neutral-950 p-3">
+                    <div class="min-w-[180px] flex-1">
+                      <p class="text-sm font-bold ${p.disponible ? 'text-white' : 'text-neutral-500 line-through'}">${p.nombre}</p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                      <label class="text-[11px] text-neutral-400">
+                        Ef: $
+                        <input type="number" data-price-ef="${p.id}" value="${p.precio_efectivo}" class="w-20 rounded-lg border border-neutral-700 bg-neutral-900 px-2 py-1 text-xs font-bold text-white" />
+                      </label>
+                      <label class="text-[11px] text-neutral-400">
+                        Lista: $
+                        <input type="number" data-price-li="${p.id}" value="${p.precio_lista}" class="w-20 rounded-lg border border-neutral-700 bg-neutral-900 px-2 py-1 text-xs font-bold text-white" />
+                      </label>
+                      <button type="button" data-save-price="${p.id}" class="cursor-pointer rounded-lg bg-neutral-800 px-2.5 py-1 text-xs font-bold text-amber-300 hover:bg-neutral-700">
+                        Guardar
+                      </button>
+                      <button type="button" data-toggle-stock="${p.id}" data-current="${p.disponible}" class="cursor-pointer rounded-lg px-2.5 py-1 text-xs font-extrabold ${
+                        p.disponible ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'
+                      }">
+                        ${p.disponible ? '✓ En stock' : '✕ Pausado'}
+                      </button>
+                    </div>
+                  </div>
+                `
+                )
+                .join('')}
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  viewCarta.addEventListener('click', async (e) => {
+    const target = e.target as HTMLElement;
+    const toggleId = target.dataset.toggleStock;
+    const saveId = target.dataset.savePrice;
+
+    if (toggleId) {
+      const current = target.dataset.current === 'true';
+      await supabase.from('productos').update({ disponible: !current }).eq('id', toggleId);
+      loadAdminMenu();
+    }
+
+    if (saveId) {
+      const efInput = document.querySelector<HTMLInputElement>(`[data-price-ef="${saveId}"]`);
+      const liInput = document.querySelector<HTMLInputElement>(`[data-price-li="${saveId}"]`);
+      if (efInput && liInput) {
+        await supabase
+          .from('productos')
+          .update({ precio_efectivo: Number(efInput.value), precio_lista: Number(liInput.value) })
+          .eq('id', saveId);
+        target.textContent = '✓ Listo';
+        setTimeout(() => (target.textContent = 'Guardar'), 1500);
+      }
+    }
+  });
+
+  function printComanda(pedidoId: string) {
+    const p = ordersCache.find((o) => o.id === pedidoId);
+    if (!p) return;
+
+    const ticketEl = document.getElementById('print-ticket')!;
+    const fechaHora = new Date(p.created_at).toLocaleString('es-AR', {
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+    const itemsRows = (p.pedido_items || [])
+      .map(
+        (i: any) => `
+          <div style="margin-bottom: 6px;">
+            <strong>${i.cantidad}x ${i.nombre_producto}</strong> ${i.variante ? `(${i.variante})` : ''}
+            <div style="text-align: right;">${formatMoney(i.precio_unitario * i.cantidad)}</div>
+          </div>
+        `
+      )
+      .join('');
+
+    ticketEl.innerHTML = `
+      <div style="text-align: center; border-bottom: 1px dashed #000; padding-bottom: 8px; margin-bottom: 8px;">
+        <div style="font-size: 18px; font-weight: bold;">${localNombre.toUpperCase()}</div>
+        <div style="font-size: 16px; font-weight: bold;">PEDIDO #${p.numero_pedido}</div>
+        <div style="font-size: 12px;">${fechaHora} hs</div>
+      </div>
+
+      <div style="font-size: 13px; border-bottom: 1px dashed #000; padding-bottom: 8px; margin-bottom: 8px;">
+        <div><strong>MODALIDAD:</strong> ${p.tipo_entrega === 'delivery' ? 'DELIVERY' : 'RETIRO EN LOCAL'}</div>
+        <div><strong>CLIENTE:</strong> ${p.clientes?.nombre || ''} ${p.clientes?.apellido || ''}</div>
+        <div><strong>TEL:</strong> ${p.clientes?.telefono || ''}</div>
+        ${p.direccion_texto ? `<div style="margin-top: 4px;"><strong>DIR:</strong> ${p.direccion_texto}</div>` : ''}
+        ${p.notas ? `<div style="margin-top: 4px;"><strong>NOTA:</strong> ${p.notas}</div>` : ''}
+      </div>
+
+      <div style="font-size: 13px; border-bottom: 1px dashed #000; padding-bottom: 8px; margin-bottom: 8px;">
+        ${itemsRows}
+      </div>
+
+      <div style="font-size: 15px; font-weight: bold; text-align: right;">
+        <div>PAGO: ${p.metodo_pago.toUpperCase()}</div>
+        <div style="font-size: 18px; margin-top: 4px;">TOTAL: ${formatMoney(p.total)}</div>
+      </div>
+    `;
+
+    ticketEl.classList.remove('hidden');
+    window.print();
+    ticketEl.classList.add('hidden');
+  }
+
+  viewPedidos.addEventListener('click', async (e) => {
+    const target = e.target as HTMLElement;
+    const acceptPrintId = target.dataset.acceptPrint;
+    const acceptOnlyId = target.dataset.acceptOnly;
+    const printOnlyId = target.dataset.printOnly;
+    const finishId = target.dataset.finish;
+
+    if (acceptPrintId) {
+      await supabase.from('pedidos').update({ estado: 'preparando' }).eq('id', acceptPrintId);
+      await loadOrders();
+      printComanda(acceptPrintId);
+    }
+
+    if (acceptOnlyId) {
+      await supabase.from('pedidos').update({ estado: 'preparando' }).eq('id', acceptOnlyId);
+      await loadOrders();
+    }
+
+    if (printOnlyId) {
+      printComanda(printOnlyId);
+    }
+
+    if (finishId) {
+      await supabase.from('pedidos').update({ estado: 'entregado' }).eq('id', finishId);
+      await loadOrders();
+    }
+  });
+</script>

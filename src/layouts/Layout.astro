@@ -1,0 +1,21 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+}
+
+const { title = 'PedidosManager | Acceso Clientes' } = Astro.props;
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+  </head>
+  <body class="min-h-screen bg-neutral-950 text-neutral-100 antialiased selection:bg-amber-400 selection:text-black">
+    <slot />
+  </body>
+</html>
