@@ -1,20 +1,21 @@
 ---
+export const prerender = false;
+
 import Layout from '../../layouts/Layout.astro';
 import { supabase } from '../../lib/supabase';
 
-export async function getStaticPaths() {
-  const { data: locales } = await supabase
-    .from('locales')
-    .select('id, slug, nombre, admin_pin')
-    .eq('activo', true);
+const { local: slug } = Astro.params;
 
-  return (locales || []).map((local) => ({
-    params: { local: local.slug },
-    props: { local },
-  }));
+const { data: local } = await supabase
+  .from('locales')
+  .select('id, slug, nombre, admin_pin')
+  .eq('slug', slug)
+  .eq('activo', true)
+  .single();
+
+if (!local) {
+  return Astro.redirect('/');
 }
-
-const { local } = Astro.props;
 ---
 
 <Layout title={`Mostrador ${local.nombre} | Panel Admin`}>
@@ -41,7 +42,13 @@ const { local } = Astro.props;
   </style>
 
   <!-- Pantalla de bloqueo por PIN -->
-  <div id="pin-screen" data-pin={local.admin_pin || '1234'} data-local-id={local.id} data-local-nombre={local.nombre} class="flex min-h-screen items-center justify-center px-4">
+  <div
+    id="pin-screen"
+    data-pin={local.admin_pin || '1234'}
+    data-local-id={local.id}
+    data-local-nombre={local.nombre}
+    class="flex min-h-screen items-center justify-center px-4"
+  >
     <div class="w-full max-w-sm rounded-3xl border border-neutral-800 bg-neutral-900 p-8 text-center shadow-2xl">
       <span class="rounded-full bg-amber-400/10 px-3 py-1 text-xs font-bold text-amber-300 uppercase">
         Mostrador / Cocina
@@ -68,7 +75,7 @@ const { local } = Astro.props;
     </div>
   </div>
 
-  <!-- Panel principal en vivo -->
+  <!-- Panel principal -->
   <div id="admin-panel" class="hidden min-h-screen px-4 py-6 sm:px-8">
     <header class="mx-auto mb-6 flex max-w-6xl flex-wrap items-center justify-between gap-4 border-b border-neutral-800 pb-4">
       <div class="flex items-center gap-3">
@@ -78,24 +85,38 @@ const { local } = Astro.props;
         </span>
         <div>
           <h1 class="text-2xl font-extrabold text-white">Mostrador — {local.nombre}</h1>
-          <p class="text-xs text-neutral-400">Panel de recepción, comandas y stock</p>
+          <p class="text-xs text-neutral-400">Pedidos, comandas, caja y promociones</p>
         </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <!-- Pestañas del mostrador -->
-        <div class="flex rounded-xl border border-neutral-800 bg-neutral-950 p-1">
+        <!-- Navegación de 4 pestañas -->
+        <div class="flex flex-wrap rounded-xl border border-neutral-800 bg-neutral-950 p-1">
           <button
             type="button"
-            id="nav-pedidos"
-            class="cursor-pointer rounded-lg bg-amber-400 px-3.5 py-1.5 text-xs font-extrabold text-black"
+            data-admin-tab="pedidos"
+            class="cursor-pointer rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-black"
           >
-            📋 Pedidos en vivo
+            📋 Pedidos
           </button>
           <button
             type="button"
-            id="nav-carta"
-            class="cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold text-neutral-400 hover:text-white"
+            data-admin-tab="caja"
+            class="cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold text-neutral-400 hover:text-white"
+          >
+            💰 Caja y Cierre
+          </button>
+          <button
+            type="button"
+            data-admin-tab="promos"
+            class="cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold text-neutral-400 hover:text-white"
+          >
+            🏷️ Promociones
+          </button>
+          <button
+            type="button"
+            data-admin-tab="carta"
+            class="cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold text-neutral-400 hover:text-white"
           >
             🍔 Carta y Stock
           </button>
@@ -104,9 +125,9 @@ const { local } = Astro.props;
         <button
           type="button"
           id="btn-test-sound"
-          class="cursor-pointer rounded-xl border border-neutral-700 bg-neutral-900 px-3.5 py-2 text-xs font-semibold text-neutral-300 hover:border-amber-400 hover:text-amber-300"
+          class="cursor-pointer rounded-xl border border-neutral-700 bg-neutral-900 px-3 py-2 text-xs font-semibold text-neutral-300 hover:border-amber-400 hover:text-amber-300"
         >
-          🔔 Sonido
+          🔔
         </button>
       </div>
     </header>
@@ -130,7 +151,193 @@ const { local } = Astro.props;
       </section>
     </main>
 
-    <!-- VISTA 2: Gestión rápida de Carta, Precios y Stock -->
+    <!-- VISTA 2: Caja y Cierre de Turno -->
+    <section id="view-caja" class="mx-auto hidden max-w-5xl space-y-8">
+      <div class="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-neutral-800 bg-neutral-900/90 p-6">
+        <div>
+          <span class="text-xs font-bold tracking-wider text-amber-400 uppercase">Turno Actual Abierto</span>
+          <h2 class="mt-1 text-2xl font-extrabold text-white">Arqueo de Caja en Vivo</h2>
+          <p id="caja-desde" class="mt-0.5 text-xs text-neutral-400">Calculando pedidos desde el último cierre...</p>
+        </div>
+
+        <button
+          type="button"
+          id="btn-cerrar-caja"
+          class="cursor-pointer rounded-2xl bg-emerald-500 px-6 py-4 text-sm font-extrabold text-black uppercase shadow-lg transition hover:bg-emerald-400 disabled:opacity-50"
+        >
+          🔒 Realizar Cierre de Caja e Imprimir
+        </button>
+      </div>
+
+      <!-- Tarjetas de métricas principales -->
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="rounded-2xl border border-neutral-800 bg-neutral-900/80 p-5">
+          <p class="text-xs font-semibold text-neutral-400 uppercase">💵 Dinero Efectivo</p>
+          <p id="stat-efectivo" class="mt-2 text-2xl font-extrabold text-emerald-400">$0</p>
+        </div>
+
+        <div class="rounded-2xl border border-neutral-800 bg-neutral-900/80 p-5">
+          <p class="text-xs font-semibold text-neutral-400 uppercase">💳 Dinero Virtual</p>
+          <p id="stat-virtual" class="mt-2 text-2xl font-extrabold text-sky-400">$0</p>
+        </div>
+
+        <div class="rounded-2xl border border-amber-400/40 bg-amber-400/5 p-5">
+          <p class="text-xs font-semibold text-amber-300 uppercase">💰 Total Recaudado</p>
+          <p id="stat-total" class="mt-2 text-2xl font-extrabold text-amber-400">$0</p>
+        </div>
+
+        <div class="rounded-2xl border border-neutral-800 bg-neutral-900/80 p-5">
+          <p class="text-xs font-semibold text-neutral-400 uppercase">📦 Modalidad de Entrega</p>
+          <div class="mt-2 flex items-baseline justify-between">
+            <span class="text-sm font-bold text-white">🛵 Envío: <strong id="stat-delivery" class="text-sky-300">0</strong></span>
+            <span class="text-sm font-bold text-white">🏪 Local: <strong id="stat-retiro" class="text-purple-300">0</strong></span>
+          </div>
+          <p class="mt-1 text-[11px] text-neutral-500">Total pedidos: <span id="stat-pedidos-total">0</span></p>
+        </div>
+      </div>
+
+      <!-- Tabla discriminada por producto vendido -->
+      <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6">
+        <h3 class="mb-4 text-lg font-extrabold text-white">Productos vendidos en el turno actual</h3>
+        <div id="caja-productos-list" class="overflow-x-auto">
+          <p class="text-sm text-neutral-500">Cargando detalle...</p>
+        </div>
+      </div>
+
+      <!-- Historial de cierres anteriores -->
+      <div class="rounded-3xl border border-neutral-800 bg-neutral-900/60 p-6">
+        <h3 class="mb-4 text-lg font-extrabold text-white">Historial de cierres anteriores</h3>
+        <div id="cierres-historial" class="space-y-3">
+          <p class="text-sm text-neutral-500">Sin cierres registrados todavía.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 3: Promociones por días de la semana -->
+    <section id="view-promos" class="mx-auto hidden max-w-5xl">
+      <div class="grid gap-8 lg:grid-cols-5">
+        <!-- Formulario crear promo -->
+        <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6 lg:col-span-2">
+          <h2 class="mb-1 text-lg font-extrabold text-white">+ Nueva promoción</h2>
+          <p class="mb-4 text-xs text-neutral-400">Se activa sola en la carta los días que elijas.</p>
+
+          <form id="form-new-promo" class="space-y-4">
+            <div>
+              <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Título de la promo</label>
+              <input
+                id="promo-nombre"
+                type="text"
+                placeholder="Ej: Jueves de Burgers 15% OFF"
+                required
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Descripción corta (opcional)</label>
+              <input
+                id="promo-desc"
+                type="text"
+                placeholder="Ej: Descuento extra pagando en efectivo o virtual"
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label class="mb-1.5 block text-xs font-bold text-neutral-400 uppercase">Días de la semana</label>
+              <div class="grid grid-cols-7 gap-1 text-center">
+                {[
+                  { d: 1, l: 'Lun' },
+                  { d: 2, l: 'Mar' },
+                  { d: 3, l: 'Mié' },
+                  { d: 4, l: 'Jue' },
+                  { d: 5, l: 'Vie' },
+                  { d: 6, l: 'Sáb' },
+                  { d: 0, l: 'Dom' },
+                ].map((item) => (
+                  <label class="cursor-pointer select-none">
+                    <input type="checkbox" name="promo-dia" value={item.d} class="peer hidden" />
+                    <span class="block rounded-lg border border-neutral-700 bg-neutral-950 py-2 text-xs font-bold text-neutral-400 peer-checked:border-amber-400 peer-checked:bg-amber-400 peer-checked:text-black">
+                      {item.l}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Beneficio</label>
+                <select
+                  id="promo-tipo"
+                  class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+                >
+                  <option value="porcentaje">% Descuento</option>
+                  <option value="monto_fijo">$ Descuento fijo</option>
+                  <option value="2x1">2x1 (llevá 2 pagá 1)</option>
+                </select>
+              </div>
+
+              <div id="box-promo-valor">
+                <label id="lbl-promo-valor" class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Porcentaje (%)</label>
+                <input
+                  id="promo-valor"
+                  type="number"
+                  min="1"
+                  placeholder="Ej: 15"
+                  class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Aplica a</label>
+              <select
+                id="promo-aplica"
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+              >
+                <option value="todo">Toda la carta</option>
+                <option value="categoria">Una categoría específica</option>
+                <option value="producto">Un producto específico</option>
+              </select>
+            </div>
+
+            <div id="box-promo-cat" class="hidden">
+              <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Elegí la categoría</label>
+              <select
+                id="promo-cat-select"
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+              ></select>
+            </div>
+
+            <div id="box-promo-prod" class="hidden">
+              <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Elegí el producto</label>
+              <select
+                id="promo-prod-select"
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+              ></select>
+            </div>
+
+            <button
+              type="submit"
+              class="w-full cursor-pointer rounded-xl bg-amber-400 py-3 text-xs font-extrabold text-black uppercase hover:bg-amber-300"
+            >
+              Guardar promoción
+            </button>
+          </form>
+        </div>
+
+        <!-- Lista de promociones cargadas -->
+        <div class="space-y-3 lg:col-span-3">
+          <h2 class="text-lg font-extrabold text-white">Promociones configuradas</h2>
+          <div id="promos-list" class="space-y-3">
+            <p class="text-sm text-neutral-500">Cargando promociones...</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 4: Gestión rápida de Carta, Precios y Stock -->
     <section id="view-carta" class="mx-auto hidden max-w-4xl">
       <div class="mb-6">
         <h2 class="text-xl font-extrabold text-white">Control de Precios y Stock</h2>
@@ -140,7 +347,7 @@ const { local } = Astro.props;
     </section>
   </div>
 
-  <!-- Plantilla oculta de Comanda Térmica -->
+  <!-- Plantilla oculta de Comanda / Ticket de Cierre 80mm -->
   <div id="print-ticket" class="hidden print:block"></div>
 </Layout>
 
@@ -154,7 +361,18 @@ const { local } = Astro.props;
   const localNombre = pinScreen.dataset.localNombre!;
 
   let ordersCache: any[] = [];
-  const formatMoney = (n: number) => '$' + Number(n).toLocaleString('es-AR');
+  let currentCajaSummary: any = null;
+  const formatMoney = (n: number) => '$' + Math.round(Number(n)).toLocaleString('es-AR');
+
+  const DIAS_LABEL: Record<number, string> = {
+    0: 'Dom',
+    1: 'Lun',
+    2: 'Mar',
+    3: 'Mié',
+    4: 'Jue',
+    5: 'Vie',
+    6: 'Sáb',
+  };
 
   function playBell() {
     try {
@@ -175,25 +393,34 @@ const { local } = Astro.props;
 
   document.getElementById('btn-test-sound')?.addEventListener('click', playBell);
 
-  // Cambio entre Pedidos y Carta/Stock
-  const navPedidos = document.getElementById('nav-pedidos')!;
-  const navCarta = document.getElementById('nav-carta')!;
-  const viewPedidos = document.getElementById('view-pedidos')!;
-  const viewCarta = document.getElementById('view-carta')!;
+  // Navegación entre las 4 pestañas
+  const tabButtons = document.querySelectorAll<HTMLButtonElement>('[data-admin-tab]');
+  const views: Record<string, HTMLElement> = {
+    pedidos: document.getElementById('view-pedidos')!,
+    caja: document.getElementById('view-caja')!,
+    promos: document.getElementById('view-promos')!,
+    carta: document.getElementById('view-carta')!,
+  };
 
-  navPedidos.addEventListener('click', () => {
-    navPedidos.className = 'cursor-pointer rounded-lg bg-amber-400 px-3.5 py-1.5 text-xs font-extrabold text-black';
-    navCarta.className = 'cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold text-neutral-400 hover:text-white';
-    viewPedidos.classList.remove('hidden');
-    viewCarta.classList.add('hidden');
-  });
+  tabButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.adminTab!;
+      tabButtons.forEach((b) => {
+        if (b.dataset.adminTab === target) {
+          b.className = 'cursor-pointer rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-black';
+        } else {
+          b.className = 'cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold text-neutral-400 hover:text-white';
+        }
+      });
 
-  navCarta.addEventListener('click', () => {
-    navCarta.className = 'cursor-pointer rounded-lg bg-amber-400 px-3.5 py-1.5 text-xs font-extrabold text-black';
-    navPedidos.className = 'cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold text-neutral-400 hover:text-white';
-    viewCarta.classList.remove('hidden');
-    viewPedidos.classList.add('hidden');
-    loadAdminMenu();
+      Object.entries(views).forEach(([key, el]) => {
+        el.classList.toggle('hidden', key !== target);
+      });
+
+      if (target === 'caja') loadCajaData();
+      if (target === 'promos') loadPromosData();
+      if (target === 'carta') loadAdminMenu();
+    });
   });
 
   function unlockPanel() {
@@ -218,6 +445,9 @@ const { local } = Astro.props;
     }
   });
 
+  // ==========================================
+  // 1. PEDIDOS EN VIVO
+  // ==========================================
   async function loadOrders() {
     const { data, error } = await supabase
       .from('pedidos')
@@ -295,7 +525,8 @@ const { local } = Astro.props;
           ${
             isPending
               ? `<button type="button" data-accept-print="${p.id}" class="flex-1 cursor-pointer rounded-xl bg-emerald-500 py-3 text-xs font-extrabold text-black uppercase hover:bg-emerald-400">✓ Aceptar e Imprimir</button>
-                 <button type="button" data-accept-only="${p.id}" class="cursor-pointer rounded-xl border border-neutral-700 px-3 py-3 text-xs font-bold text-neutral-300 hover:border-emerald-400">Solo aceptar</button>`
+                 <button type="button" data-accept-only="${p.id}" class="cursor-pointer rounded-xl border border-neutral-700 px-3 py-3 text-xs font-bold text-neutral-300 hover:border-emerald-400">Aceptar</button>
+                 <button type="button" data-cancel="${p.id}" class="cursor-pointer rounded-xl border border-neutral-800 px-2.5 py-3 text-xs font-bold text-neutral-500 hover:border-red-500/50 hover:text-red-400" title="Cancelar pedido">✕</button>`
               : `<button type="button" data-print-only="${p.id}" class="flex-1 cursor-pointer rounded-xl bg-amber-400 py-2.5 text-xs font-extrabold text-black uppercase hover:bg-amber-300">🖨️ Imprimir Comanda</button>
                  <button type="button" data-finish="${p.id}" class="cursor-pointer rounded-xl border border-neutral-700 px-3.5 py-2.5 text-xs font-bold text-neutral-300 hover:border-emerald-400 hover:text-emerald-300">✔ Entregado</button>`
           }
@@ -321,83 +552,6 @@ const { local } = Astro.props;
         ? aceptados.map((p) => renderCard(p, false)).join('')
         : `<p class="rounded-2xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-500">Ningún pedido en preparación.</p>`;
   }
-
-  // Gestión de Carta y Stock
-  async function loadAdminMenu() {
-    const container = document.getElementById('admin-menu-list')!;
-    const [{ data: cats }, { data: prods }] = await Promise.all([
-      supabase.from('categorias').select('*').eq('local_id', localId).order('orden'),
-      supabase.from('productos').select('*').eq('local_id', localId).order('orden'),
-    ]);
-
-    container.innerHTML = (cats || [])
-      .map((cat) => {
-        const items = (prods || []).filter((p) => p.categoria_id === cat.id);
-        return `
-          <div class="rounded-2xl border border-neutral-800 bg-neutral-900/70 p-5">
-            <h3 class="mb-3 text-base font-extrabold text-amber-400 uppercase">${cat.nombre}</h3>
-            <div class="space-y-2.5">
-              ${items
-                .map(
-                  (p) => `
-                  <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-800 bg-neutral-950 p-3">
-                    <div class="min-w-[180px] flex-1">
-                      <p class="text-sm font-bold ${p.disponible ? 'text-white' : 'text-neutral-500 line-through'}">${p.nombre}</p>
-                    </div>
-
-                    <div class="flex flex-wrap items-center gap-2">
-                      <label class="text-[11px] text-neutral-400">
-                        Ef: $
-                        <input type="number" data-price-ef="${p.id}" value="${p.precio_efectivo}" class="w-20 rounded-lg border border-neutral-700 bg-neutral-900 px-2 py-1 text-xs font-bold text-white" />
-                      </label>
-                      <label class="text-[11px] text-neutral-400">
-                        Lista: $
-                        <input type="number" data-price-li="${p.id}" value="${p.precio_lista}" class="w-20 rounded-lg border border-neutral-700 bg-neutral-900 px-2 py-1 text-xs font-bold text-white" />
-                      </label>
-                      <button type="button" data-save-price="${p.id}" class="cursor-pointer rounded-lg bg-neutral-800 px-2.5 py-1 text-xs font-bold text-amber-300 hover:bg-neutral-700">
-                        Guardar
-                      </button>
-                      <button type="button" data-toggle-stock="${p.id}" data-current="${p.disponible}" class="cursor-pointer rounded-lg px-2.5 py-1 text-xs font-extrabold ${
-                        p.disponible ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'
-                      }">
-                        ${p.disponible ? '✓ En stock' : '✕ Pausado'}
-                      </button>
-                    </div>
-                  </div>
-                `
-                )
-                .join('')}
-            </div>
-          </div>
-        `;
-      })
-      .join('');
-  }
-
-  viewCarta.addEventListener('click', async (e) => {
-    const target = e.target as HTMLElement;
-    const toggleId = target.dataset.toggleStock;
-    const saveId = target.dataset.savePrice;
-
-    if (toggleId) {
-      const current = target.dataset.current === 'true';
-      await supabase.from('productos').update({ disponible: !current }).eq('id', toggleId);
-      loadAdminMenu();
-    }
-
-    if (saveId) {
-      const efInput = document.querySelector<HTMLInputElement>(`[data-price-ef="${saveId}"]`);
-      const liInput = document.querySelector<HTMLInputElement>(`[data-price-li="${saveId}"]`);
-      if (efInput && liInput) {
-        await supabase
-          .from('productos')
-          .update({ precio_efectivo: Number(efInput.value), precio_lista: Number(liInput.value) })
-          .eq('id', saveId);
-        target.textContent = '✓ Listo';
-        setTimeout(() => (target.textContent = 'Guardar'), 1500);
-      }
-    }
-  });
 
   function printComanda(pedidoId: string) {
     const p = ordersCache.find((o) => o.id === pedidoId);
@@ -452,31 +606,521 @@ const { local } = Astro.props;
     ticketEl.classList.add('hidden');
   }
 
-  viewPedidos.addEventListener('click', async (e) => {
+  views.pedidos.addEventListener('click', async (e) => {
     const target = e.target as HTMLElement;
     const acceptPrintId = target.dataset.acceptPrint;
     const acceptOnlyId = target.dataset.acceptOnly;
     const printOnlyId = target.dataset.printOnly;
     const finishId = target.dataset.finish;
+    const cancelId = target.dataset.cancel;
 
     if (acceptPrintId) {
       await supabase.from('pedidos').update({ estado: 'preparando' }).eq('id', acceptPrintId);
       await loadOrders();
       printComanda(acceptPrintId);
     }
-
     if (acceptOnlyId) {
       await supabase.from('pedidos').update({ estado: 'preparando' }).eq('id', acceptOnlyId);
       await loadOrders();
     }
-
     if (printOnlyId) {
       printComanda(printOnlyId);
     }
-
     if (finishId) {
       await supabase.from('pedidos').update({ estado: 'entregado' }).eq('id', finishId);
       await loadOrders();
+    }
+    if (cancelId && confirm('¿Seguro que querés cancelar este pedido?')) {
+      await supabase.from('pedidos').update({ estado: 'cancelado' }).eq('id', cancelId);
+      await loadOrders();
+    }
+  });
+
+  // ==========================================
+  // 2. CAJA Y CIERRE DE TURNO
+  // ==========================================
+  async function loadCajaData() {
+    // Buscar todos los pedidos del turno abierto (cierre_id is null y no cancelados)
+    const { data: openOrders } = await supabase
+      .from('pedidos')
+      .select(`
+        id, numero_pedido, tipo_entrega, metodo_pago, total, estado, created_at,
+        pedido_items ( nombre_producto, variante, cantidad, precio_unitario )
+      `)
+      .eq('local_id', localId)
+      .is('cierre_id', null)
+      .neq('estado', 'cancelado')
+      .order('created_at', { ascending: true });
+
+    const validOrders = openOrders || [];
+    let totalEfectivo = 0;
+    let totalVirtual = 0;
+    let cantDelivery = 0;
+    let cantRetiro = 0;
+
+    const prodMap = new Map<string, { nombre: string; variante: string; cantidad: number; subtotal: number }>();
+
+    for (const p of validOrders) {
+      const monto = Number(p.total) || 0;
+      if (p.metodo_pago === 'efectivo') totalEfectivo += monto;
+      else totalVirtual += monto;
+
+      if (p.tipo_entrega === 'delivery') cantDelivery++;
+      else cantRetiro++;
+
+      for (const item of p.pedido_items || []) {
+        const key = `${item.nombre_producto}__${item.variante || ''}`;
+        const prev = prodMap.get(key) || {
+          nombre: item.nombre_producto,
+          variante: item.variante || '',
+          cantidad: 0,
+          subtotal: 0,
+        };
+        prev.cantidad += Number(item.cantidad) || 0;
+        prev.subtotal += (Number(item.precio_unitario) || 0) * (Number(item.cantidad) || 0);
+        prodMap.set(key, prev);
+      }
+    }
+
+    const detalleProductos = Array.from(prodMap.values()).sort((a, b) => b.cantidad - a.cantidad);
+    const fechaApertura = validOrders.length > 0 ? validOrders[0].created_at : new Date().toISOString();
+
+    currentCajaSummary = {
+      orderIds: validOrders.map((o) => o.id),
+      pendingCount: validOrders.filter((o) => o.estado === 'pendiente').length,
+      fechaApertura,
+      totalEfectivo,
+      totalVirtual,
+      totalGeneral: totalEfectivo + totalVirtual,
+      cantDelivery,
+      cantRetiro,
+      cantPedidos: validOrders.length,
+      detalleProductos,
+    };
+
+    // Actualizar UI
+    (document.getElementById('stat-efectivo') as HTMLElement).textContent = formatMoney(totalEfectivo);
+    (document.getElementById('stat-virtual') as HTMLElement).textContent = formatMoney(totalVirtual);
+    (document.getElementById('stat-total') as HTMLElement).textContent = formatMoney(totalEfectivo + totalVirtual);
+    (document.getElementById('stat-delivery') as HTMLElement).textContent = String(cantDelivery);
+    (document.getElementById('stat-retiro') as HTMLElement).textContent = String(cantRetiro);
+    (document.getElementById('stat-pedidos-total') as HTMLElement).textContent = String(validOrders.length);
+
+    const desdeEl = document.getElementById('caja-desde')!;
+    if (validOrders.length > 0) {
+      const f = new Date(fechaApertura).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      desdeEl.textContent = `Pedidos acumulados desde el ${f} hs (${validOrders.length} pedidos en este turno)`;
+    } else {
+      desdeEl.textContent = 'No hay ventas nuevas registradas desde el último cierre.';
+    }
+
+    const prodListEl = document.getElementById('caja-productos-list')!;
+    if (detalleProductos.length === 0) {
+      prodListEl.innerHTML = `<p class="text-sm text-neutral-500">Aún no se vendieron productos en este turno.</p>`;
+    } else {
+      prodListEl.innerHTML = `
+        <table class="w-full text-left text-sm">
+          <thead>
+            <tr class="border-b border-neutral-800 text-xs text-neutral-400 uppercase">
+              <th class="pb-2">Producto</th>
+              <th class="pb-2 text-center">Cant. vendida</th>
+              <th class="pb-2 text-right">Subtotal</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-neutral-800/60">
+            ${detalleProductos
+              .map(
+                (item) => `
+                <tr>
+                  <td class="py-2.5 font-semibold text-white">
+                    ${item.nombre} ${item.variante ? `<span class="text-xs text-amber-300">(${item.variante})</span>` : ''}
+                  </td>
+                  <td class="py-2.5 text-center font-mono text-base font-extrabold text-amber-400">${item.cantidad}</td>
+                  <td class="py-2.5 text-right text-neutral-300">${formatMoney(item.subtotal)}</td>
+                </tr>
+              `
+              )
+              .join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    // Cargar historial de cierres pasados
+    const { data: historial } = await supabase
+      .from('cierres_caja')
+      .select('*')
+      .eq('local_id', localId)
+      .order('fecha_cierre', { ascending: false })
+      .limit(10);
+
+    const histEl = document.getElementById('cierres-historial')!;
+    if (!historial || historial.length === 0) {
+      histEl.innerHTML = `<p class="text-sm text-neutral-500">Sin cierres registrados todavía.</p>`;
+    } else {
+      histEl.innerHTML = historial
+        .map((c) => {
+          const fc = new Date(c.fecha_cierre).toLocaleString('es-AR', {
+            day: '2-digit',
+            month: '2-digit',
+            year: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+          });
+          return `
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neutral-800 bg-neutral-950 p-4">
+              <div>
+                <p class="text-sm font-bold text-white">Cierre del ${fc} hs</p>
+                <p class="mt-0.5 text-xs text-neutral-400">
+                  💵 Ef: <strong class="text-emerald-400">${formatMoney(c.total_efectivo)}</strong> •
+                  💳 Virt: <strong class="text-sky-400">${formatMoney(c.total_virtual)}</strong> •
+                  🛵 ${c.cant_delivery} envíos / 🏪 ${c.cant_retiro} retiros
+                </p>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="text-base font-extrabold text-amber-400">${formatMoney(c.total_general)}</span>
+                <button type="button" data-reprint-cierre='${JSON.stringify(c).replace(/'/g, '&apos;')}' class="cursor-pointer rounded-lg border border-neutral-700 px-3 py-1.5 text-xs font-bold text-neutral-200 hover:border-amber-400">
+                  🖨️ Ticket
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+  }
+
+  function printTicketCierre(c: any) {
+    const ticketEl = document.getElementById('print-ticket')!;
+    const fApertura = new Date(c.fecha_apertura).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const fCierre = new Date(c.fecha_cierre).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+    const prodsHtml = (c.detalle_productos || [])
+      .map(
+        (i: any) => `
+          <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+            <span>${i.cantidad}x ${i.nombre}${i.variante ? ` (${i.variante})` : ''}</span>
+            <span>${formatMoney(i.subtotal)}</span>
+          </div>
+        `
+      )
+      .join('');
+
+    ticketEl.innerHTML = `
+      <div style="text-align: center; border-bottom: 1px dashed #000; padding-bottom: 8px; margin-bottom: 8px;">
+        <div style="font-size: 18px; font-weight: bold;">${localNombre.toUpperCase()}</div>
+        <div style="font-size: 15px; font-weight: bold;">*** CIERRE DE CAJA ***</div>
+        <div style="font-size: 11px;">Desde: ${fApertura} hs</div>
+        <div style="font-size: 11px;">Hasta: ${fCierre} hs</div>
+      </div>
+
+      <div style="font-size: 13px; border-bottom: 1px dashed #000; padding-bottom: 8px; margin-bottom: 8px;">
+        <div><strong>PEDIDOS TOTALES:</strong> ${c.cant_pedidos}</div>
+        <div>- Con envío (Delivery): ${c.cant_delivery}</div>
+        <div>- Retiro en local: ${c.cant_retiro}</div>
+      </div>
+
+      <div style="font-size: 13px; border-bottom: 1px dashed #000; padding-bottom: 8px; margin-bottom: 8px;">
+        <div style="font-weight: bold; margin-bottom: 4px;">RESUMEN DE DINERO:</div>
+        <div style="display: flex; justify-content: space-between;"><span>Efectivo:</span><strong>${formatMoney(c.total_efectivo)}</strong></div>
+        <div style="display: flex; justify-content: space-between;"><span>Virtual (Transf/MP):</span><strong>${formatMoney(c.total_virtual)}</strong></div>
+        <div style="display: flex; justify-content: space-between; font-size: 16px; margin-top: 6px; border-top: 1px solid #000; padding-top: 4px;">
+          <strong>TOTAL CAJA:</strong><strong>${formatMoney(c.total_general)}</strong>
+        </div>
+      </div>
+
+      <div style="font-size: 12px;">
+        <div style="font-weight: bold; margin-bottom: 4px;">PRODUCTOS VENDIDOS:</div>
+        ${prodsHtml || '<div>Sin productos</div>'}
+      </div>
+    `;
+
+    ticketEl.classList.remove('hidden');
+    window.print();
+    ticketEl.classList.add('hidden');
+  }
+
+  document.getElementById('btn-cerrar-caja')?.addEventListener('click', async () => {
+    if (!currentCajaSummary || currentCajaSummary.cantPedidos === 0) {
+      alert('No hay pedidos en el turno actual para cerrar caja.');
+      return;
+    }
+
+    if (currentCajaSummary.pendingCount > 0) {
+      const ok = confirm(
+        `Hay ${currentCajaSummary.pendingCount} pedido(s) todavía en "Pendiente" sin aceptar. ¿Querés realizar el cierre de caja igual?`
+      );
+      if (!ok) return;
+    } else if (!confirm('¿Confirmás el Cierre de Caja? El contador actual volverá a $0 para el próximo turno.')) {
+      return;
+    }
+
+    const btn = document.getElementById('btn-cerrar-caja') as HTMLButtonElement;
+    btn.disabled = true;
+    btn.textContent = 'Cerrando caja...';
+
+    const nowIso = new Date().toISOString();
+
+    const { data: cierre, error } = await supabase
+      .from('cierres_caja')
+      .insert({
+        local_id: localId,
+        fecha_apertura: currentCajaSummary.fechaApertura,
+        fecha_cierre: nowIso,
+        total_efectivo: currentCajaSummary.totalEfectivo,
+        total_virtual: currentCajaSummary.totalVirtual,
+        total_general: currentCajaSummary.totalGeneral,
+        cant_delivery: currentCajaSummary.cantDelivery,
+        cant_retiro: currentCajaSummary.cantRetiro,
+        cant_pedidos: currentCajaSummary.cantPedidos,
+        detalle_productos: currentCajaSummary.detalleProductos,
+      })
+      .select('*')
+      .single();
+
+    if (error || !cierre) {
+      btn.disabled = false;
+      btn.textContent = '🔒 Realizar Cierre de Caja e Imprimir';
+      alert('Error al guardar el cierre: ' + (error?.message || ''));
+      return;
+    }
+
+    // Marcar los pedidos del turno como cerrados y entregados
+    await supabase
+      .from('pedidos')
+      .update({ cierre_id: cierre.id, estado: 'entregado' })
+      .in('id', currentCajaSummary.orderIds);
+
+    btn.disabled = false;
+    btn.textContent = '🔒 Realizar Cierre de Caja e Imprimir';
+
+    await Promise.all([loadCajaData(), loadOrders()]);
+    printTicketCierre(cierre);
+  });
+
+  document.getElementById('cierres-historial')?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-reprint-cierre]');
+    if (!btn) return;
+    const cierreObj = JSON.parse(btn.dataset.reprintCierre!);
+    printTicketCierre(cierreObj);
+  });
+
+  // ==========================================
+  // 3. PROMOCIONES POR DÍAS DE LA SEMANA
+  // ==========================================
+  const promoTipoSelect = document.getElementById('promo-tipo') as HTMLSelectElement;
+  const promoAplicaSelect = document.getElementById('promo-aplica') as HTMLSelectElement;
+
+  promoTipoSelect.addEventListener('change', () => {
+    const boxValor = document.getElementById('box-promo-valor')!;
+    const lblValor = document.getElementById('lbl-promo-valor')!;
+    if (promoTipoSelect.value === '2x1') {
+      boxValor.classList.add('hidden');
+    } else {
+      boxValor.classList.remove('hidden');
+      lblValor.textContent = promoTipoSelect.value === 'porcentaje' ? 'Porcentaje (%)' : 'Monto descuento ($)';
+    }
+  });
+
+  promoAplicaSelect.addEventListener('change', () => {
+    document.getElementById('box-promo-cat')!.classList.toggle('hidden', promoAplicaSelect.value !== 'categoria');
+    document.getElementById('box-promo-prod')!.classList.toggle('hidden', promoAplicaSelect.value !== 'producto');
+  });
+
+  async function loadPromosData() {
+    const [{ data: cats }, { data: prods }, { data: promos }] = await Promise.all([
+      supabase.from('categorias').select('id, nombre').eq('local_id', localId).order('orden'),
+      supabase.from('productos').select('id, nombre').eq('local_id', localId).order('nombre'),
+      supabase.from('promociones').select('*').eq('local_id', localId).order('created_at', { ascending: false }),
+    ]);
+
+    const catSelect = document.getElementById('promo-cat-select') as HTMLSelectElement;
+    catSelect.innerHTML = (cats || []).map((c) => `<option value="${c.id}">${c.nombre}</option>`).join('');
+
+    const prodSelect = document.getElementById('promo-prod-select') as HTMLSelectElement;
+    prodSelect.innerHTML = (prods || []).map((p) => `<option value="${p.id}">${p.nombre}</option>`).join('');
+
+    const listEl = document.getElementById('promos-list')!;
+    if (!promos || promos.length === 0) {
+      listEl.innerHTML = `<p class="rounded-2xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-500">Todavía no creaste ninguna promoción semanal.</p>`;
+      return;
+    }
+
+    listEl.innerHTML = promos
+      .map((pr) => {
+        const diasStr = (pr.dias_semana || []).map((d: number) => DIAS_LABEL[d]).join(', ') || 'Sin días';
+        const badgeTipo =
+          pr.tipo_descuento === '2x1'
+            ? '2x1'
+            : pr.tipo_descuento === 'porcentaje'
+              ? `-${pr.valor}% OFF`
+              : `-${formatMoney(pr.valor)}`;
+
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border ${
+            pr.activa ? 'border-amber-400/40 bg-neutral-900' : 'border-neutral-800 bg-neutral-950 opacity-60'
+          } p-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-extrabold text-black uppercase">${badgeTipo}</span>
+                <h3 class="font-bold text-white">${pr.nombre}</h3>
+              </div>
+              ${pr.descripcion ? `<p class="mt-1 text-xs text-neutral-400">${pr.descripcion}</p>` : ''}
+              <p class="mt-1.5 text-xs text-amber-300">📅 Días: <strong>${diasStr}</strong> • Aplica a: <strong class="uppercase">${pr.aplica_a}</strong></p>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button type="button" data-toggle-promo="${pr.id}" data-active="${pr.activa}" class="cursor-pointer rounded-lg px-3 py-1.5 text-xs font-extrabold ${
+                pr.activa ? 'bg-emerald-500/20 text-emerald-300' : 'bg-neutral-800 text-neutral-400'
+              }">
+                ${pr.activa ? '✓ Activa' : 'Pausada'}
+              </button>
+              <button type="button" data-delete-promo="${pr.id}" class="cursor-pointer rounded-lg border border-neutral-800 px-2.5 py-1.5 text-xs font-bold text-neutral-400 hover:border-red-500/50 hover:text-red-400">
+                Borrar
+              </button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  document.getElementById('form-new-promo')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const nombre = (document.getElementById('promo-nombre') as HTMLInputElement).value.trim();
+    const descripcion = (document.getElementById('promo-desc') as HTMLInputElement).value.trim();
+    const diasChecked = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="promo-dia"]:checked')).map((el) =>
+      Number(el.value)
+    );
+
+    if (diasChecked.length === 0) {
+      alert('Seleccioná al menos un día de la semana para la promoción.');
+      return;
+    }
+
+    const tipo_descuento = promoTipoSelect.value;
+    const valor = tipo_descuento === '2x1' ? 0 : Number((document.getElementById('promo-valor') as HTMLInputElement).value || 0);
+    const aplica_a = promoAplicaSelect.value;
+    const categoria_id = aplica_a === 'categoria' ? (document.getElementById('promo-cat-select') as HTMLSelectElement).value : null;
+    const producto_id = aplica_a === 'producto' ? (document.getElementById('promo-prod-select') as HTMLSelectElement).value : null;
+
+    const { error } = await supabase.from('promociones').insert({
+      local_id: localId,
+      nombre,
+      descripcion: descripcion || null,
+      dias_semana: diasChecked,
+      tipo_descuento,
+      valor,
+      aplica_a,
+      categoria_id,
+      producto_id,
+      activa: true,
+    });
+
+    if (error) {
+      alert('Error al guardar promoción: ' + error.message);
+      return;
+    }
+
+    (e.target as HTMLFormElement).reset();
+    document.getElementById('box-promo-cat')!.classList.add('hidden');
+    document.getElementById('box-promo-prod')!.classList.add('hidden');
+    document.getElementById('box-promo-valor')!.classList.remove('hidden');
+    loadPromosData();
+  });
+
+  document.getElementById('promos-list')?.addEventListener('click', async (e) => {
+    const target = e.target as HTMLElement;
+    const toggleId = target.dataset.togglePromo;
+    const deleteId = target.dataset.deletePromo;
+
+    if (toggleId) {
+      const current = target.dataset.active === 'true';
+      await supabase.from('promociones').update({ activa: !current }).eq('id', toggleId);
+      loadPromosData();
+    }
+    if (deleteId && confirm('¿Eliminar esta promoción?')) {
+      await supabase.from('promociones').delete().eq('id', deleteId);
+      loadPromosData();
+    }
+  });
+
+  // ==========================================
+  // 4. CARTA Y STOCK
+  // ==========================================
+  async function loadAdminMenu() {
+    const container = document.getElementById('admin-menu-list')!;
+    const [{ data: cats }, { data: prods }] = await Promise.all([
+      supabase.from('categorias').select('*').eq('local_id', localId).order('orden'),
+      supabase.from('productos').select('*').eq('local_id', localId).order('orden'),
+    ]);
+
+    container.innerHTML = (cats || [])
+      .map((cat) => {
+        const items = (prods || []).filter((p) => p.categoria_id === cat.id);
+        return `
+          <div class="rounded-2xl border border-neutral-800 bg-neutral-900/70 p-5">
+            <h3 class="mb-3 text-base font-extrabold text-amber-400 uppercase">${cat.nombre}</h3>
+            <div class="space-y-2.5">
+              ${items
+                .map(
+                  (p) => `
+                  <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-800 bg-neutral-950 p-3">
+                    <div class="min-w-[180px] flex-1">
+                      <p class="text-sm font-bold ${p.disponible ? 'text-white' : 'text-neutral-500 line-through'}">${p.nombre}</p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                      <label class="text-[11px] text-neutral-400">
+                        Ef: $
+                        <input type="number" data-price-ef="${p.id}" value="${p.precio_efectivo}" class="w-20 rounded-lg border border-neutral-700 bg-neutral-900 px-2 py-1 text-xs font-bold text-white" />
+                      </label>
+                      <label class="text-[11px] text-neutral-400">
+                        Lista: $
+                        <input type="number" data-price-li="${p.id}" value="${p.precio_lista}" class="w-20 rounded-lg border border-neutral-700 bg-neutral-900 px-2 py-1 text-xs font-bold text-white" />
+                      </label>
+                      <button type="button" data-save-price="${p.id}" class="cursor-pointer rounded-lg bg-neutral-800 px-2.5 py-1 text-xs font-bold text-amber-300 hover:bg-neutral-700">
+                        Guardar
+                      </button>
+                      <button type="button" data-toggle-stock="${p.id}" data-current="${p.disponible}" class="cursor-pointer rounded-lg px-2.5 py-1 text-xs font-extrabold ${
+                        p.disponible ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'
+                      }">
+                        ${p.disponible ? '✓ En stock' : '✕ Pausado'}
+                      </button>
+                    </div>
+                  </div>
+                `
+                )
+                .join('')}
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  views.carta.addEventListener('click', async (e) => {
+    const target = e.target as HTMLElement;
+    const toggleId = target.dataset.toggleStock;
+    const saveId = target.dataset.savePrice;
+
+    if (toggleId) {
+      const current = target.dataset.current === 'true';
+      await supabase.from('productos').update({ disponible: !current }).eq('id', toggleId);
+      loadAdminMenu();
+    }
+
+    if (saveId) {
+      const efInput = document.querySelector<HTMLInputElement>(`[data-price-ef="${saveId}"]`);
+      const liInput = document.querySelector<HTMLInputElement>(`[data-price-li="${saveId}"]`);
+      if (efInput && liInput) {
+        await supabase
+          .from('productos')
+          .update({ precio_efectivo: Number(efInput.value), precio_lista: Number(liInput.value) })
+          .eq('id', saveId);
+        target.textContent = '✓ Listo';
+        setTimeout(() => (target.textContent = 'Guardar'), 1500);
+      }
     }
   });
 </script>

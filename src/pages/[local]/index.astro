@@ -1,20 +1,21 @@
 ---
+export const prerender = false;
+
 import Layout from '../../layouts/Layout.astro';
 import { supabase } from '../../lib/supabase';
 
-export async function getStaticPaths() {
-  const { data: locales } = await supabase
-    .from('locales')
-    .select('id, slug, nombre')
-    .eq('activo', true);
+const { local: slug } = Astro.params;
 
-  return (locales || []).map((local) => ({
-    params: { local: local.slug },
-    props: { local },
-  }));
+const { data: local } = await supabase
+  .from('locales')
+  .select('id, slug, nombre')
+  .eq('slug', slug)
+  .eq('activo', true)
+  .single();
+
+if (!local) {
+  return Astro.redirect('/');
 }
-
-const { local } = Astro.props;
 ---
 
 <Layout title={`Pedir en ${local.nombre} | PedidosManager`}>
@@ -36,11 +37,11 @@ const { local } = Astro.props;
         </a>
       </div>
 
-      <!-- Selector de medio de pago (actualiza precios en vivo) -->
+      <!-- Selector de medio de pago -->
       <div class="border-t border-neutral-900 bg-neutral-900/60 px-4 py-2.5">
         <div class="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2">
           <span class="text-xs text-neutral-400">Medio de pago:</span>
-          <div class="grid grid-cols-2 gap-1.5 rounded-xl bg-neutral-950 p-1 border border-neutral-800">
+          <div class="grid grid-cols-2 gap-1.5 rounded-xl border border-neutral-800 bg-neutral-950 p-1">
             <button
               type="button"
               id="pay-efectivo"
@@ -60,8 +61,17 @@ const { local } = Astro.props;
       </div>
     </header>
 
-    <!-- Contenedor principal del catálogo -->
+    <!-- Contenedor principal -->
     <main class="mx-auto max-w-4xl px-4 pt-6">
+      <!-- Banner dinámico de Promociones del día -->
+      <div id="promos-banner" class="mb-6 hidden rounded-2xl border border-amber-400/50 bg-gradient-to-r from-amber-400/15 via-amber-400/10 to-transparent p-4">
+        <div class="flex items-center gap-2">
+          <span class="rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-black text-black uppercase">🔥 Promos de hoy</span>
+          <span id="promos-dia-label" class="text-xs font-bold text-amber-300"></span>
+        </div>
+        <div id="promos-banner-list" class="mt-2 space-y-1 text-sm text-white"></div>
+      </div>
+
       <!-- Navegación rápida de categorías -->
       <nav id="cat-nav" class="mb-6 flex gap-2 overflow-x-auto pb-2"></nav>
 
@@ -76,7 +86,10 @@ const { local } = Astro.props;
       <div class="mx-auto flex max-w-4xl items-center justify-between gap-4">
         <div>
           <p id="cart-count" class="text-xs font-semibold text-neutral-400">0 productos</p>
-          <p id="cart-total" class="text-xl font-extrabold text-amber-400">$0</p>
+          <div class="flex items-baseline gap-2">
+            <p id="cart-total" class="text-xl font-extrabold text-amber-400">$0</p>
+            <span id="cart-savings" class="hidden rounded-full bg-emerald-500/20 px-2 py-0.5 text-[11px] font-bold text-emerald-300"></span>
+          </div>
         </div>
 
         <button
@@ -89,7 +102,7 @@ const { local } = Astro.props;
       </div>
     </div>
 
-    <!-- Modal de Checkout (Confirmación de entrega y dirección) -->
+    <!-- Modal de Checkout -->
     <div id="checkout-modal" class="fixed inset-0 z-50 hidden items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4">
       <div class="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-neutral-800 bg-neutral-900 p-6 shadow-2xl sm:rounded-3xl">
         <div class="mb-4 flex items-center justify-between border-b border-neutral-800 pb-3">
@@ -97,11 +110,9 @@ const { local } = Astro.props;
           <button type="button" id="btn-close-checkout" class="cursor-pointer rounded-lg px-2.5 py-1 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-white">✕</button>
         </div>
 
-        <!-- Resumen de ítems -->
         <div id="checkout-items" class="mb-5 space-y-2 rounded-2xl border border-neutral-800 bg-neutral-950 p-3.5 text-sm"></div>
 
         <form id="form-checkout" class="space-y-4">
-          <!-- Tipo de entrega -->
           <div>
             <label class="mb-1.5 block text-xs font-bold text-neutral-400 uppercase">¿Cómo lo recibís?</label>
             <div class="grid grid-cols-2 gap-2">
@@ -116,7 +127,6 @@ const { local } = Astro.props;
             </div>
           </div>
 
-          <!-- Selector de dirección guardada -->
           <div id="box-direcciones">
             <div class="mb-1.5 flex items-center justify-between">
               <label for="select-direccion" class="text-xs font-bold text-neutral-400 uppercase">Dirección de envío</label>
@@ -128,7 +138,6 @@ const { local } = Astro.props;
             ></select>
           </div>
 
-          <!-- Notas del pedido -->
           <div>
             <label for="checkout-notas" class="mb-1.5 block text-xs font-bold text-neutral-400 uppercase">
               Aclaraciones (opcional)
@@ -141,7 +150,6 @@ const { local } = Astro.props;
             />
           </div>
 
-          <!-- Total final -->
           <div class="flex items-center justify-between rounded-2xl border border-neutral-800 bg-neutral-950 px-4 py-3">
             <div>
               <p class="text-xs text-neutral-400">Total a pagar (<span id="checkout-pago-label">Efectivo</span>)</p>
@@ -161,7 +169,7 @@ const { local } = Astro.props;
       </div>
     </div>
 
-    <!-- Pantalla de confirmación exitosa -->
+    <!-- Modal de éxito -->
     <div id="success-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 p-4 backdrop-blur-sm">
       <div class="w-full max-w-md rounded-3xl border border-emerald-500/40 bg-neutral-900 p-8 text-center shadow-2xl">
         <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/20 text-3xl">
@@ -181,7 +189,7 @@ const { local } = Astro.props;
             Hacer otro pedido
           </button>
           <a href="/perfil" class="rounded-xl border border-neutral-700 py-3 text-xs font-semibold text-neutral-300 hover:text-white">
-            Volver a mi perfil
+            Ver estado de mi pedido en Mi Perfil
           </a>
         </div>
       </div>
@@ -207,9 +215,22 @@ const { local } = Astro.props;
     destacado: string | null;
   }
 
+  interface Promocion {
+    id: string;
+    nombre: string;
+    descripcion: string | null;
+    dias_semana: number[];
+    tipo_descuento: 'porcentaje' | 'monto_fijo' | '2x1';
+    valor: number;
+    aplica_a: 'todo' | 'categoria' | 'producto';
+    categoria_id: string | null;
+    producto_id: string | null;
+  }
+
   interface CartItem {
     key: string;
     productoId: string;
+    categoriaId: string;
     nombre: string;
     variante: string;
     precioEfectivo: number;
@@ -220,11 +241,55 @@ const { local } = Astro.props;
   let currentUserId = '';
   let metodoPago: 'efectivo' | 'virtual' = 'efectivo';
   let productosList: Producto[] = [];
+  let categoriasList: any[] = [];
+  let activePromosToday: Promocion[] = [];
   let cart: CartItem[] = [];
 
-  const formatMoney = (n: number) => '$' + Number(n).toLocaleString('es-AR');
+  const formatMoney = (n: number) => '$' + Math.round(Number(n)).toLocaleString('es-AR');
 
-  // 1. Verificar sesión y cargar datos del cliente
+  // Obtener día de la semana actual en Argentina (0=Dom ... 6=Sáb)
+  function getArgentinaDayOfWeek(): number {
+    const dayStr = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Argentina/Buenos_Aires',
+      weekday: 'short',
+    }).format(new Date());
+    const map: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+    return map[dayStr] ?? new Date().getDay();
+  }
+
+  function getPromoForProduct(productoId: string, categoriaId: string): Promocion | null {
+    // Prioridad: promo específica de producto > categoría > toda la carta
+    return (
+      activePromosToday.find((p) => p.aplica_a === 'producto' && p.producto_id === productoId) ||
+      activePromosToday.find((p) => p.aplica_a === 'categoria' && p.categoria_id === categoriaId) ||
+      activePromosToday.find((p) => p.aplica_a === 'todo') ||
+      null
+    );
+  }
+
+  function calcItemTotals(item: CartItem) {
+    const baseUnit = metodoPago === 'efectivo' ? item.precioEfectivo : item.precioLista;
+    const rawTotal = baseUnit * item.cantidad;
+    const promo = getPromoForProduct(item.productoId, item.categoriaId);
+
+    if (!promo) {
+      return { finalTotal: rawTotal, rawTotal, effectiveUnit: baseUnit, promoApplied: null };
+    }
+
+    let finalTotal = rawTotal;
+    if (promo.tipo_descuento === 'porcentaje') {
+      finalTotal = Math.round(rawTotal * (1 - Number(promo.valor) / 100));
+    } else if (promo.tipo_descuento === 'monto_fijo') {
+      finalTotal = Math.max(0, rawTotal - Number(promo.valor) * item.cantidad);
+    } else if (promo.tipo_descuento === '2x1') {
+      const unidadesPagas = Math.ceil(item.cantidad / 2);
+      finalTotal = unidadesPagas * baseUnit;
+    }
+
+    const effectiveUnit = item.cantidad > 0 ? Math.round(finalTotal / item.cantidad) : baseUnit;
+    return { finalTotal, rawTotal, effectiveUnit, promoApplied: promo };
+  }
+
   async function init() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
@@ -243,60 +308,111 @@ const { local } = Astro.props;
       (document.getElementById('user-badge') as HTMLElement).textContent = `👤 ${cliente.nombre}`;
     }
 
-    await Promise.all([loadCatalogo(), loadDireccionesSelect()]);
+    await Promise.all([loadCatalogoAndPromos(), loadDireccionesSelect()]);
   }
 
-  // 2. Cargar categorías y productos desde Supabase
-  async function loadCatalogo() {
-    const [{ data: cats }, { data: prods }] = await Promise.all([
+  async function loadCatalogoAndPromos() {
+    const todayDow = getArgentinaDayOfWeek();
+
+    const [{ data: cats }, { data: prods }, { data: promos }] = await Promise.all([
       supabase.from('categorias').select('*').eq('local_id', localId).eq('activa', true).order('orden'),
       supabase.from('productos').select('*').eq('local_id', localId).eq('disponible', true).order('orden'),
+      supabase.from('promociones').select('*').eq('local_id', localId).eq('activa', true),
     ]);
 
+    categoriasList = cats || [];
     productosList = prods || [];
-    renderCatalogo(cats || [], productosList);
+    activePromosToday = (promos || []).filter((pr: Promocion) => (pr.dias_semana || []).includes(todayDow));
+
+    renderPromosBanner();
+    renderCatalogo();
   }
 
-  function renderCatalogo(cats: any[], prods: Producto[]) {
+  function renderPromosBanner() {
+    const banner = document.getElementById('promos-banner')!;
+    const list = document.getElementById('promos-banner-list')!;
+    const diaLabel = document.getElementById('promos-dia-label')!;
+
+    if (activePromosToday.length === 0) {
+      banner.classList.add('hidden');
+      return;
+    }
+
+    const diasNombres = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+    diaLabel.textContent = diasNombres[getArgentinaDayOfWeek()];
+
+    list.innerHTML = activePromosToday
+      .map(
+        (pr) =>
+          `<p class="text-xs sm:text-sm">✨ <strong>${pr.nombre}</strong>${pr.descripcion ? ` — <span class="text-neutral-300">${pr.descripcion}</span>` : ''}</p>`
+      )
+      .join('');
+
+    banner.classList.remove('hidden');
+  }
+
+  function renderCatalogo() {
     const nav = document.getElementById('cat-nav')!;
     const container = document.getElementById('menu-container')!;
 
-    nav.innerHTML = cats
+    nav.innerHTML = categoriasList
       .map(
         (c) => `<a href="#cat-${c.id}" class="shrink-0 rounded-full border border-neutral-800 bg-neutral-900 px-4 py-1.5 text-xs font-bold text-neutral-300 hover:border-amber-400 hover:text-amber-300">${c.nombre}</a>`
       )
       .join('');
 
-    container.innerHTML = cats
+    container.innerHTML = categoriasList
       .map((cat) => {
-        const items = prods.filter((p) => p.categoria_id === cat.id);
+        const items = productosList.filter((p) => p.categoria_id === cat.id);
         return `
           <section id="cat-${cat.id}" class="scroll-mt-32">
             <h2 class="mb-4 border-b border-neutral-800 pb-2 text-xl font-extrabold text-amber-400 uppercase">${cat.nombre}</h2>
             <div class="grid gap-3 sm:grid-cols-2">
               ${items
                 .map((p) => {
-                  const precio = metodoPago === 'efectivo' ? p.precio_efectivo : p.precio_lista;
-                  const precioMitad = metodoPago === 'efectivo' ? p.precio_mitad_efectivo : p.precio_mitad_lista;
+                  const basePrecio = metodoPago === 'efectivo' ? p.precio_efectivo : p.precio_lista;
+                  const baseMitad = metodoPago === 'efectivo' ? p.precio_mitad_efectivo : p.precio_mitad_lista;
+                  const promo = getPromoForProduct(p.id, p.categoria_id);
+
+                  let precioMostrado = basePrecio;
+                  let promoBadge = '';
+                  if (promo) {
+                    if (promo.tipo_descuento === 'porcentaje') {
+                      precioMostrado = Math.round(basePrecio * (1 - Number(promo.valor) / 100));
+                      promoBadge = `-${promo.valor}% PROMO`;
+                    } else if (promo.tipo_descuento === 'monto_fijo') {
+                      precioMostrado = Math.max(0, basePrecio - Number(promo.valor));
+                      promoBadge = `-${formatMoney(promo.valor)} PROMO`;
+                    } else if (promo.tipo_descuento === '2x1') {
+                      promoBadge = `2x1 HOY`;
+                    }
+                  }
+
                   return `
-                    <article class="flex flex-col justify-between rounded-2xl border border-neutral-800 bg-neutral-900/80 p-4">
+                    <article class="flex flex-col justify-between rounded-2xl border ${promo ? 'border-amber-400/50 bg-neutral-900' : 'border-neutral-800 bg-neutral-900/80'} p-4">
                       <div>
                         <div class="flex items-start justify-between gap-2">
                           <h3 class="font-bold text-white">${p.nombre}</h3>
-                          ${p.destacado ? `<span class="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-black uppercase">${p.destacado}</span>` : ''}
+                          <div class="flex shrink-0 gap-1">
+                            ${promoBadge ? `<span class="rounded-full bg-emerald-400 px-2 py-0.5 text-[10px] font-black text-black uppercase">${promoBadge}</span>` : ''}
+                            ${p.destacado ? `<span class="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-black uppercase">${p.destacado}</span>` : ''}
+                          </div>
                         </div>
                         ${p.descripcion ? `<p class="mt-1 text-xs leading-relaxed text-neutral-400">${p.descripcion}</p>` : ''}
                       </div>
 
                       <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-800/80 pt-3">
-                        <span class="text-lg font-extrabold text-amber-400">${formatMoney(precio)}</span>
+                        <div class="flex items-baseline gap-2">
+                          <span class="text-lg font-extrabold text-amber-400">${formatMoney(precioMostrado)}</span>
+                          ${precioMostrado < basePrecio ? `<span class="text-xs text-neutral-500 line-through">${formatMoney(basePrecio)}</span>` : ''}
+                        </div>
                         <div class="flex items-center gap-2">
                           ${
-                            precioMitad
-                              ? `<button type="button" data-add="${p.id}" data-variante="1/2 Pizza" class="cursor-pointer rounded-xl border border-amber-400/50 bg-amber-400/10 px-3 py-1.5 text-xs font-bold text-amber-300 hover:bg-amber-400/20">+ 1/2 (${formatMoney(precioMitad)})</button>`
+                            baseMitad
+                              ? `<button type="button" data-add="${p.id}" data-variante="1/2 Pizza" class="cursor-pointer rounded-xl border border-amber-400/50 bg-amber-400/10 px-3 py-1.5 text-xs font-bold text-amber-300 hover:bg-amber-400/20">+ 1/2 (${formatMoney(baseMitad)})</button>`
                               : ''
                           }
-                          <button type="button" data-add="${p.id}" data-variante="${precioMitad ? 'Entera' : ''}" class="cursor-pointer rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-extrabold text-black hover:bg-amber-300">
+                          <button type="button" data-add="${p.id}" data-variante="${baseMitad ? 'Entera' : ''}" class="cursor-pointer rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-extrabold text-black hover:bg-amber-300">
                             + Agregar
                           </button>
                         </div>
@@ -312,7 +428,6 @@ const { local } = Astro.props;
       .join('');
   }
 
-  // 3. Cargar direcciones guardadas en el select del checkout
   async function loadDireccionesSelect() {
     const select = document.getElementById('select-direccion') as HTMLSelectElement;
     const { data: dirs } = await supabase
@@ -334,7 +449,6 @@ const { local } = Astro.props;
       .join('');
   }
 
-  // 4. Cambio entre Efectivo y Virtual
   const btnEf = document.getElementById('pay-efectivo')!;
   const btnVi = document.getElementById('pay-virtual')!;
 
@@ -351,14 +465,13 @@ const { local } = Astro.props;
       btnEf.classList.remove('bg-amber-400', 'text-black', 'font-extrabold');
       btnEf.classList.add('text-neutral-400', 'font-semibold');
     }
-    loadCatalogo();
+    renderCatalogo();
     updateCartUI();
   }
 
   btnEf.addEventListener('click', () => setMetodoPago('efectivo'));
   btnVi.addEventListener('click', () => setMetodoPago('virtual'));
 
-  // 5. Manejo del carrito
   document.getElementById('menu-container')?.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-add]');
     if (!btn) return;
@@ -380,6 +493,7 @@ const { local } = Astro.props;
       cart.push({
         key,
         productoId: prod.id,
+        categoriaId: prod.categoria_id,
         nombre: prod.nombre,
         variante,
         precioEfectivo,
@@ -391,17 +505,22 @@ const { local } = Astro.props;
     updateCartUI();
   });
 
-  function getCartTotal() {
-    return cart.reduce((acc, item) => {
-      const unit = metodoPago === 'efectivo' ? item.precioEfectivo : item.precioLista;
-      return acc + unit * item.cantidad;
-    }, 0);
+  function getCartSummary() {
+    let finalTotal = 0;
+    let rawTotal = 0;
+    for (const item of cart) {
+      const calc = calcItemTotals(item);
+      finalTotal += calc.finalTotal;
+      rawTotal += calc.rawTotal;
+    }
+    return { finalTotal, savings: Math.max(0, rawTotal - finalTotal) };
   }
 
   function updateCartUI() {
     const bar = document.getElementById('cart-bar')!;
     const countEl = document.getElementById('cart-count')!;
     const totalEl = document.getElementById('cart-total')!;
+    const savingsEl = document.getElementById('cart-savings')!;
 
     const totalItems = cart.reduce((sum, i) => sum + i.cantidad, 0);
     if (totalItems === 0) {
@@ -409,24 +528,37 @@ const { local } = Astro.props;
       return;
     }
 
+    const { finalTotal, savings } = getCartSummary();
     bar.classList.remove('hidden');
     countEl.textContent = `${totalItems} ${totalItems === 1 ? 'producto' : 'productos'}`;
-    totalEl.textContent = formatMoney(getCartTotal());
+    totalEl.textContent = formatMoney(finalTotal);
+
+    if (savings > 0) {
+      savingsEl.textContent = `Ahorrás ${formatMoney(savings)} por promo`;
+      savingsEl.classList.remove('hidden');
+    } else {
+      savingsEl.classList.add('hidden');
+    }
   }
 
-  // 6. Modal de Checkout
   const checkoutModal = document.getElementById('checkout-modal')!;
   const checkoutItemsEl = document.getElementById('checkout-items')!;
 
   function renderCheckoutItems() {
     checkoutItemsEl.innerHTML = cart
       .map((item) => {
-        const unit = metodoPago === 'efectivo' ? item.precioEfectivo : item.precioLista;
+        const { finalTotal, rawTotal, promoApplied } = calcItemTotals(item);
         return `
           <div class="flex items-center justify-between gap-2 border-b border-neutral-800/70 pb-2 last:border-0 last:pb-0">
             <div>
-              <p class="font-bold text-white">${item.cantidad}x ${item.nombre} ${item.variante ? `<span class="text-xs text-amber-300">(${item.variante})</span>` : ''}</p>
-              <p class="text-xs text-neutral-400">${formatMoney(unit * item.cantidad)}</p>
+              <p class="font-bold text-white">
+                ${item.cantidad}x ${item.nombre} ${item.variante ? `<span class="text-xs text-amber-300">(${item.variante})</span>` : ''}
+              </p>
+              <div class="flex items-center gap-2 text-xs">
+                <span class="font-bold text-amber-400">${formatMoney(finalTotal)}</span>
+                ${finalTotal < rawTotal ? `<span class="text-neutral-500 line-through">${formatMoney(rawTotal)}</span>` : ''}
+                ${promoApplied ? `<span class="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">${promoApplied.nombre}</span>` : ''}
+              </div>
             </div>
             <div class="flex items-center gap-1.5">
               <button type="button" data-qty-minus="${item.key}" class="cursor-pointer rounded-lg bg-neutral-800 px-2.5 py-1 text-xs font-bold text-white">-</button>
@@ -438,7 +570,8 @@ const { local } = Astro.props;
       })
       .join('');
 
-    (document.getElementById('checkout-total') as HTMLElement).textContent = formatMoney(getCartTotal());
+    const { finalTotal } = getCartSummary();
+    (document.getElementById('checkout-total') as HTMLElement).textContent = formatMoney(finalTotal);
     (document.getElementById('checkout-pago-label') as HTMLElement).textContent =
       metodoPago === 'efectivo' ? 'Efectivo' : 'Transferencia / MP';
   }
@@ -480,7 +613,6 @@ const { local } = Astro.props;
     }
   });
 
-  // Alternar Delivery / Retiro
   const radiosEntrega = document.querySelectorAll<HTMLInputElement>('input[name="tipo_entrega"]');
   const boxDirecciones = document.getElementById('box-direcciones')!;
   const lblDelivery = document.getElementById('lbl-delivery')!;
@@ -500,7 +632,6 @@ const { local } = Astro.props;
     });
   });
 
-  // 7. Enviar pedido directo al mostrador (Supabase)
   document.getElementById('form-checkout')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = document.getElementById('btn-confirmar-pedido') as HTMLButtonElement;
@@ -516,9 +647,8 @@ const { local } = Astro.props;
     btn.disabled = true;
     btn.textContent = 'Enviando al mostrador...';
 
-    const total = getCartTotal();
+    const { finalTotal } = getCartSummary();
 
-    // Insertar cabecera del pedido
     const { data: pedido, error } = await supabase
       .from('pedidos')
       .insert({
@@ -527,7 +657,7 @@ const { local } = Astro.props;
         tipo_entrega: tipoEntrega,
         direccion_texto: tipoEntrega === 'delivery' ? direccionTexto : null,
         metodo_pago: metodoPago,
-        total,
+        total: finalTotal,
         notas: notas || null,
         estado: 'pendiente',
       })
@@ -541,19 +671,23 @@ const { local } = Astro.props;
       return;
     }
 
-    // Insertar ítems del pedido
-    const itemsPayload = cart.map((item) => ({
-      pedido_id: pedido.id,
-      producto_id: item.productoId,
-      nombre_producto: item.nombre,
-      variante: item.variante || null,
-      cantidad: item.cantidad,
-      precio_unitario: metodoPago === 'efectivo' ? item.precioEfectivo : item.precioLista,
-    }));
+    const itemsPayload = cart.map((item) => {
+      const { effectiveUnit, promoApplied } = calcItemTotals(item);
+      const varianteConPromo = [item.variante, promoApplied ? `Promo: ${promoApplied.nombre}` : '']
+        .filter(Boolean)
+        .join(' • ');
+      return {
+        pedido_id: pedido.id,
+        producto_id: item.productoId,
+        nombre_producto: item.nombre,
+        variante: varianteConPromo || null,
+        cantidad: item.cantidad,
+        precio_unitario: effectiveUnit,
+      };
+    });
 
     await supabase.from('pedido_items').insert(itemsPayload);
 
-    // Limpiar carrito y mostrar confirmación
     cart = [];
     updateCartUI();
     btn.disabled = false;
