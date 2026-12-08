@@ -8,7 +8,7 @@ const { local: slug } = Astro.params;
 
 const { data: local } = await supabase
   .from('locales')
-  .select('id, slug, nombre, admin_pin, lat, lng')
+  .select('id, slug, nombre, admin_pin, lat, lng, hora_apertura, hora_cierre, recepcion_activa')
   .eq('slug', slug)
   .eq('activo', true)
   .single();
@@ -44,6 +44,9 @@ if (!local) {
   <!-- Pantalla de bloqueo por PIN -->
   <div
     id="pin-screen"
+    data-apertura={local.hora_apertura || '20:00'}
+    data-cierre={local.hora_cierre || '23:59'}
+    data-recepcion={local.recepcion_activa ? '1' : '0'}
     data-pin={local.admin_pin || '1234'}
     data-local-id={local.id}
     data-local-nombre={local.nombre}
@@ -129,7 +132,13 @@ if (!local) {
             🍔 Carta y Stock
           </button>
         </div>
-
+        <button
+          type="button"
+          id="btn-toggle-store"
+          class="cursor-pointer rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs font-extrabold text-emerald-300 transition hover:brightness-110"
+        >
+          🟢 Local Abierto
+        </button>
         <button
           type="button"
           id="btn-test-sound"
@@ -616,6 +625,41 @@ if (!local) {
   const expectedPin = pinScreen.dataset.pin!;
   const localId = pinScreen.dataset.localId!;
   const localNombre = pinScreen.dataset.localNombre!;
+  let recepcionActiva = pinScreen.dataset.recepcion === '1';
+  const btnToggleStore = document.getElementById('btn-toggle-store') as HTMLButtonElement;
+
+  function renderStoreStatusBtn() {
+    if (recepcionActiva) {
+      btnToggleStore.textContent = '🟢 Local Abierto';
+      btnToggleStore.className =
+        'cursor-pointer rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs font-extrabold text-emerald-300 transition hover:brightness-110';
+    } else {
+      btnToggleStore.textContent = '🔴 Local Cerrado';
+      btnToggleStore.className =
+        'cursor-pointer rounded-xl border border-red-500/40 bg-red-500/15 px-3 py-2 text-xs font-extrabold text-red-300 transition hover:brightness-110';
+    }
+  }
+  renderStoreStatusBtn();
+
+  btnToggleStore.addEventListener('click', async () => {
+    const nextState = !recepcionActiva;
+    const { error } = await supabase
+      .from('locales')
+      .update({ recepcion_activa: nextState })
+      .eq('id', localId);
+
+    if (error) {
+      alert('No se pudo cambiar el estado del local.');
+      return;
+    }
+    recepcionActiva = nextState;
+    renderStoreStatusBtn();
+    showToast(
+      recepcionActiva
+        ? '🟢 Local abierto: los clientes ya pueden pedir inmediato.'
+        : '🔴 Local cerrado: solo se aceptan pedidos programados.'
+    );
+  });
 
   let localLat = Number(pinScreen.dataset.lat || -27.3671);
   let localLng = Number(pinScreen.dataset.lng || -55.8961);

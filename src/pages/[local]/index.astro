@@ -8,7 +8,7 @@ const { local: slug } = Astro.params;
 
 const { data: local } = await supabase
   .from('locales')
-  .select('id, slug, nombre, lat, lng')
+  .select('id, slug, nombre, lat, lng, hora_apertura, hora_cierre, recepcion_activa')
   .eq('slug', slug)
   .eq('activo', true)
   .single();
@@ -25,6 +25,9 @@ if (!local) {
     data-local-nombre={local.nombre}
     data-local-lat={local.lat ?? -27.3671}
     data-local-lng={local.lng ?? -55.8961}
+    data-apertura={local.hora_apertura || '20:00'}
+    data-cierre={local.hora_cierre || '23:59'}
+    data-recepcion={local.recepcion_activa ? '1' : '0'}
     class="min-h-screen pb-32"
   >
     <!-- Barra superior -->
@@ -33,6 +36,9 @@ if (!local) {
         <div>
           <span class="text-[11px] font-bold tracking-wider text-amber-400 uppercase">Pedido Online</span>
           <h1 class="text-xl font-extrabold text-white">{local.nombre}</h1>
+          <p id="store-live-status" class="mt-0.5 text-[11px] font-semibold text-emerald-400">
+            Verificando horario...
+          </p>
         </div>
 
         <a
@@ -428,7 +434,42 @@ if (!local) {
     return { finalTotal, rawTotal, effectiveUnit, promoApplied: promo };
   }
 
+  function checkStoreOpenStatus() {
+    const apertura = appEl.dataset.apertura || '20:00';
+    const cierre = appEl.dataset.cierre || '23:59';
+    const recepcionManual = appEl.dataset.recepcion === '1';
+
+    const nowAr = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'America/Argentina/Buenos_Aires',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date());
+
+    const inSchedule = nowAr >= apertura && nowAr <= cierre;
+    const isOpen = recepcionManual && inSchedule;
+
+    const statusEl = document.getElementById('store-live-status')!;
+    const radioAhora = document.querySelector<HTMLInputElement>('input[name="cuando_entrega"][value="ahora"]')!;
+    const radioProg = document.querySelector<HTMLInputElement>('input[name="cuando_entrega"][value="programado"]')!;
+    const lblAhoraEl = document.getElementById('lbl-cuando-ahora')!;
+
+    if (isOpen) {
+      statusEl.textContent = `🟢 Abierto (${apertura} a ${cierre} hs) • Pedidos en el acto`;
+      statusEl.className = 'mt-0.5 text-[11px] font-semibold text-emerald-400';
+    } else {
+      statusEl.textContent = `🔴 Cerrado ahora (abre ${apertura} hs) • Podés programar tu pedido`;
+      statusEl.className = 'mt-0.5 text-[11px] font-semibold text-amber-300';
+      radioAhora.disabled = true;
+      lblAhoraEl.classList.add('opacity-40', 'pointer-events-none');
+      radioProg.checked = true;
+      radioProg.dispatchEvent(new Event('change'));
+    }
+  }
+
   async function init() {
+    checkStoreOpenStatus();
+
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
       window.location.href = '/';

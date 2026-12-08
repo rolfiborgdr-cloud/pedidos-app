@@ -2,7 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 ---
 
-<Layout title="SuperAdmin | PedidosManager">
+<Layout title="SuperAdmin | PedidosManager SaaS">
   <!-- Bloqueo con PIN maestro -->
   <div id="master-lock" class="flex min-h-screen items-center justify-center px-4">
     <div class="w-full max-w-sm rounded-3xl border border-neutral-800 bg-neutral-900 p-8 text-center shadow-2xl">
@@ -10,7 +10,7 @@ import Layout from '../layouts/Layout.astro';
         Plataforma SaaS
       </span>
       <h1 class="mt-3 text-2xl font-extrabold text-white">Panel SuperAdmin</h1>
-      <p class="mt-1 text-xs text-neutral-400">PIN maestro (por defecto: 9999)</p>
+      <p class="mt-1 text-xs text-neutral-400">Ingresá tu PIN maestro</p>
 
       <form id="form-master-pin" class="mt-6 space-y-4">
         <input
@@ -31,17 +31,22 @@ import Layout from '../layouts/Layout.astro';
     </div>
   </div>
 
-  <!-- Panel de gestión de locales -->
-  <main id="master-panel" class="mx-auto hidden max-w-4xl px-4 py-8 sm:py-12">
-    <header class="mb-8 border-b border-neutral-800 pb-4">
-      <span class="text-xs font-bold tracking-wider text-amber-400 uppercase">Administración General</span>
-      <h1 class="text-2xl font-extrabold text-white">Locales adheridos al sistema</h1>
+  <!-- Panel de gestión multi-local -->
+  <main id="master-panel" class="mx-auto hidden max-w-5xl px-4 py-8 sm:py-12">
+    <header class="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-neutral-800 pb-4">
+      <div>
+        <span class="text-xs font-bold tracking-wider text-amber-400 uppercase">Administración General SaaS</span>
+        <h1 class="text-2xl font-extrabold text-white">Locales adheridos al sistema</h1>
+      </div>
+      <span id="saas-stats" class="rounded-full border border-neutral-800 bg-neutral-900 px-4 py-1.5 text-xs font-bold text-neutral-300">
+        Cargando métricas...
+      </span>
     </header>
 
     <div class="grid gap-8 lg:grid-cols-5">
       <!-- Formulario nuevo local -->
       <section class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6 lg:col-span-2">
-        <h2 class="mb-4 text-lg font-bold text-white">+ Nuevo local</h2>
+        <h2 class="mb-4 text-lg font-bold text-white">+ Dar de alta nuevo local</h2>
 
         <form id="form-new-local" class="space-y-3.5">
           <div>
@@ -66,39 +71,68 @@ import Layout from '../layouts/Layout.astro';
             />
           </div>
 
-          <div>
-            <label class="mb-1 block text-xs font-semibold text-neutral-400 uppercase">WhatsApp del local</label>
-            <input
-              id="loc-wsp"
-              type="text"
-              placeholder="Ej: 5493764000000"
-              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
-            />
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-neutral-400 uppercase">Apertura</label>
+              <input
+                id="loc-apertura"
+                type="time"
+                value="20:00"
+                required
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-neutral-400 uppercase">Cierre</label>
+              <input
+                id="loc-cierre"
+                type="time"
+                value="23:59"
+                required
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+              />
+            </div>
           </div>
 
-          <div>
-            <label class="mb-1 block text-xs font-semibold text-neutral-400 uppercase">PIN del mostrador</label>
-            <input
-              id="loc-pin"
-              type="text"
-              value="1234"
-              required
-              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
-            />
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-neutral-400 uppercase">WhatsApp</label>
+              <input
+                id="loc-wsp"
+                type="text"
+                placeholder="5493764..."
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-neutral-400 uppercase">PIN Mostrador</label>
+              <input
+                id="loc-pin"
+                type="text"
+                value="1234"
+                required
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+              />
+            </div>
           </div>
+
+          <label class="flex cursor-pointer items-center gap-2 pt-1 text-xs text-neutral-300 select-none">
+            <input id="loc-seed-menu" type="checkbox" checked class="h-4 w-4 accent-amber-400" />
+            Crear categorías y productos base de ejemplo
+          </label>
 
           <button
             type="submit"
             class="w-full cursor-pointer rounded-xl bg-amber-400 py-3 text-xs font-extrabold text-black uppercase hover:bg-amber-300"
           >
-            Crear local
+            Crear local en plataforma
           </button>
         </form>
       </section>
 
-      <!-- Lista de locales activos -->
+      <!-- Lista de locales -->
       <section class="space-y-3 lg:col-span-3">
-        <h2 class="text-lg font-bold text-white">Locales activos</h2>
+        <h2 class="text-lg font-bold text-white">Locales registrados</h2>
         <div id="locales-list" class="space-y-3">
           <p class="text-sm text-neutral-500">Cargando locales...</p>
         </div>
@@ -137,30 +171,85 @@ import Layout from '../layouts/Layout.astro';
 
   async function loadLocales() {
     const list = document.getElementById('locales-list')!;
-    const { data: locales } = await supabase.from('locales').select('*').order('created_at');
+    const statsEl = document.getElementById('saas-stats')!;
+    const [{ data: locales }, { count: clientesCount }] = await Promise.all([
+      supabase.from('locales').select('*').order('created_at'),
+      supabase.from('clientes').select('id', { count: 'exact', head: true }),
+    ]);
 
-    if (!locales || locales.length === 0) {
+    const items = locales || [];
+    statsEl.textContent = `${items.filter((l) => l.activo).length} locales activos • ${clientesCount || 0} clientes registrados`;
+
+    if (items.length === 0) {
       list.innerHTML = `<p class="text-sm text-neutral-500">No hay locales cargados.</p>`;
       return;
     }
 
-    list.innerHTML = locales
+    list.innerHTML = items
       .map(
         (l) => `
-        <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neutral-800 bg-neutral-900/80 p-4">
-          <div>
-            <h3 class="font-bold text-white">${l.nombre}</h3>
-            <p class="text-xs text-neutral-400">Ruta: <code class="text-amber-300">/${l.slug}</code> • PIN mostrador: <strong class="text-white">${l.admin_pin}</strong></p>
+        <div class="rounded-2xl border ${l.activo ? 'border-neutral-800 bg-neutral-900/80' : 'border-red-500/30 bg-neutral-950 opacity-65'} p-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="font-bold text-white">${l.nombre}</h3>
+                <span class="rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase ${
+                  l.activo ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'
+                }">
+                  ${l.activo ? 'Activo' : 'Suspendido'}
+                </span>
+              </div>
+              <p class="mt-0.5 text-xs text-neutral-400">
+                Carta: <code class="text-amber-300">/${l.slug}</code> • Horario: ${l.hora_apertura || '20:00'} a ${l.hora_cierre || '23:59'}
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <a href="/${l.slug}" target="_blank" class="rounded-lg border border-neutral-700 px-2.5 py-1.5 text-xs font-semibold text-neutral-200 hover:border-amber-400">Carta</a>
+              <a href="/admin/${l.slug}" target="_blank" class="rounded-lg bg-amber-400 px-2.5 py-1.5 text-xs font-extrabold text-black hover:bg-amber-300">Mostrador</a>
+              <a href="/cadete/${l.slug}" target="_blank" class="rounded-lg bg-sky-400 px-2.5 py-1.5 text-xs font-extrabold text-black hover:bg-sky-300">Cadetes</a>
+            </div>
           </div>
-          <div class="flex gap-2">
-            <a href="/${l.slug}" target="_blank" class="rounded-lg border border-neutral-700 px-3 py-1.5 text-xs font-semibold text-neutral-200 hover:border-amber-400">Ver carta</a>
-            <a href="/admin/${l.slug}" target="_blank" class="rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-black hover:bg-amber-300">Mostrador</a>
+
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-800/80 pt-3">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs text-neutral-400">PIN:</span>
+              <input type="text" data-pin-input="${l.id}" value="${l.admin_pin || '1234'}" class="w-20 rounded-lg border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs font-bold text-white" />
+              <button type="button" data-save-pin="${l.id}" class="cursor-pointer rounded-lg bg-neutral-800 px-2.5 py-1 text-xs font-bold text-amber-300 hover:bg-neutral-700">
+                Cambiar PIN
+              </button>
+            </div>
+
+            <button type="button" data-toggle-activo="${l.id}" data-activo="${l.activo}" class="cursor-pointer rounded-lg border border-neutral-700 px-3 py-1 text-xs font-bold text-neutral-300 hover:border-amber-400">
+              ${l.activo ? 'Suspender suscripción' : 'Reactivar local'}
+            </button>
           </div>
         </div>
       `
       )
       .join('');
   }
+
+  document.getElementById('locales-list')?.addEventListener('click', async (e) => {
+    const target = e.target as HTMLElement;
+    const savePinId = target.dataset.savePin;
+    const toggleId = target.dataset.toggleActivo;
+
+    if (savePinId) {
+      const input = document.querySelector<HTMLInputElement>(`[data-pin-input="${savePinId}"]`);
+      if (input && input.value.trim()) {
+        await supabase.from('locales').update({ admin_pin: input.value.trim() }).eq('id', savePinId);
+        target.textContent = '✓ Guardado';
+        setTimeout(() => (target.textContent = 'Cambiar PIN'), 1500);
+      }
+    }
+
+    if (toggleId) {
+      const current = target.dataset.activo === 'true';
+      await supabase.from('locales').update({ activo: !current }).eq('id', toggleId);
+      loadLocales();
+    }
+  });
 
   document.getElementById('form-new-local')?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -169,19 +258,51 @@ import Layout from '../layouts/Layout.astro';
       .trim()
       .toLowerCase()
       .replace(/[^a-z0-9-]/g, '-');
+    const hora_apertura = (document.getElementById('loc-apertura') as HTMLInputElement).value;
+    const hora_cierre = (document.getElementById('loc-cierre') as HTMLInputElement).value;
     const whatsapp = (document.getElementById('loc-wsp') as HTMLInputElement).value.trim();
     const admin_pin = (document.getElementById('loc-pin') as HTMLInputElement).value.trim();
+    const seedMenu = (document.getElementById('loc-seed-menu') as HTMLInputElement).checked;
 
-    const { error } = await supabase.from('locales').insert({
-      nombre,
-      slug,
-      whatsapp: whatsapp || null,
-      admin_pin,
-    });
+    const { data: nuevoLocal, error } = await supabase
+      .from('locales')
+      .insert({
+        nombre,
+        slug,
+        hora_apertura,
+        hora_cierre,
+        whatsapp: whatsapp || null,
+        admin_pin,
+        activo: true,
+        recepcion_activa: true,
+      })
+      .select('id')
+      .single();
 
-    if (error) {
-      alert('Error al crear local: ' + error.message);
+    if (error || !nuevoLocal) {
+      alert('Error al crear local: ' + (error?.message || ''));
       return;
+    }
+
+    if (seedMenu) {
+      const { data: cat } = await supabase
+        .from('categorias')
+        .insert({ local_id: nuevoLocal.id, nombre: 'Principales', orden: 1, activa: true })
+        .select('id')
+        .single();
+
+      if (cat) {
+        await supabase.from('productos').insert({
+          local_id: nuevoLocal.id,
+          categoria_id: cat.id,
+          nombre: 'Combo Clásico (Ejemplo)',
+          descripcion: 'Editá este producto o agregá tus platos desde el panel de Carta y Stock.',
+          precio_efectivo: 8000,
+          precio_lista: 10000,
+          disponible: true,
+          orden: 1,
+        });
+      }
     }
 
     (e.target as HTMLFormElement).reset();
