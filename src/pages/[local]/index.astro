@@ -8,7 +8,7 @@ const { local: slug } = Astro.params;
 
 const { data: local } = await supabase
   .from('locales')
-  .select('id, slug, nombre, lat, lng, hora_apertura, hora_cierre, recepcion_activa')
+  .select('id, slug, nombre, lat, lng, hora_apertura, hora_cierre, recepcion_activa, alias_transferencia, titular_transferencia')
   .eq('slug', slug)
   .eq('activo', true)
   .single();
@@ -28,6 +28,8 @@ if (!local) {
     data-apertura={local.hora_apertura || '20:00'}
     data-cierre={local.hora_cierre || '23:59'}
     data-recepcion={local.recepcion_activa ? '1' : '0'}
+    data-alias={local.alias_transferencia || ''}
+    data-titular={local.titular_transferencia || ''}
     class="min-h-screen pb-32"
   >
     <!-- Barra superior -->
@@ -188,7 +190,7 @@ if (!local) {
               ></select>
             </div>
 
-            <!-- Selector de zona / tarifa de envío (se auto-selecciona si la dirección tiene pin en mapa) -->
+            <!-- Selector de zona / tarifa de envío -->
             <div id="box-zona-envio" class="hidden">
               <div class="mb-1.5 flex items-center justify-between">
                 <label for="select-zona" class="text-xs font-bold text-sky-300 uppercase">
@@ -271,6 +273,27 @@ if (!local) {
             </div>
           </div>
 
+          <!-- Datos bancarios cuando paga por Transferencia / MP -->
+          <div
+            id="box-datos-transferencia"
+            class="hidden rounded-2xl border border-sky-400/40 bg-sky-500/10 p-3.5 text-xs"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <p class="font-bold text-sky-300 uppercase">Datos para transferir</p>
+                <p class="mt-1 text-sm font-extrabold text-white" id="transf-alias-text">---</p>
+                <p class="text-[11px] text-neutral-300" id="transf-titular-text"></p>
+              </div>
+              <button
+                type="button"
+                id="btn-copy-alias"
+                class="cursor-pointer rounded-xl bg-sky-400 px-3 py-2 text-xs font-extrabold text-black uppercase hover:bg-sky-300"
+              >
+                📋 Copiar Alias
+              </button>
+            </div>
+          </div>
+
           <button
             type="submit"
             id="btn-confirmar-pedido"
@@ -328,6 +351,7 @@ if (!local) {
     precio_mitad_efectivo: number | null;
     precio_mitad_lista: number | null;
     destacado: string | null;
+    opciones?: string[];
   }
 
   interface Promocion {
@@ -626,6 +650,13 @@ if (!local) {
                     else if (promo.tipo_descuento === '2x1') promoBadge = `2x1 HOY`;
                   }
 
+                  const opcionesHtml =
+                    Array.isArray(p.opciones) && p.opciones.length > 0
+                      ? `<select data-opt-for="${p.id}" class="mt-3 w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs font-bold text-amber-300 focus:border-amber-400 focus:outline-none">
+                           ${p.opciones.map((op: string) => `<option value="${op}">${op}</option>`).join('')}
+                         </select>`
+                      : '';
+
                   return `
                     <article class="flex flex-col justify-between rounded-2xl border ${promo ? 'border-amber-400/50 bg-neutral-900' : 'border-neutral-800 bg-neutral-900/80'} p-4">
                       <div>
@@ -637,6 +668,7 @@ if (!local) {
                           </div>
                         </div>
                         ${p.descripcion ? `<p class="mt-1 text-xs leading-relaxed text-neutral-400">${p.descripcion}</p>` : ''}
+                        ${opcionesHtml}
                       </div>
 
                       <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-800/80 pt-3">
@@ -717,7 +749,12 @@ if (!local) {
     if (!btn) return;
 
     const prodId = btn.dataset.add!;
-    const variante = btn.dataset.variante || '';
+    let variante = btn.dataset.variante || '';
+    if (!variante) {
+      const optSelect = document.querySelector<HTMLSelectElement>(`[data-opt-for="${prodId}"]`);
+      if (optSelect) variante = optSelect.value;
+    }
+
     const prod = productosList.find((p) => p.id === prodId);
     if (!prod) return;
 
@@ -833,7 +870,30 @@ if (!local) {
     (document.getElementById('checkout-total') as HTMLElement).textContent = formatMoney(finalTotal + costo);
     (document.getElementById('checkout-pago-label') as HTMLElement).textContent =
       metodoPago === 'efectivo' ? 'Efectivo' : 'Transferencia / MP';
+
+    // Mostrar datos bancarios si corresponde
+    const aliasStr = appEl.dataset.alias || '';
+    const titularStr = appEl.dataset.titular || '';
+    const boxTransf = document.getElementById('box-datos-transferencia')!;
+    if (metodoPago === 'virtual' && aliasStr) {
+      (document.getElementById('transf-alias-text') as HTMLElement).textContent = `Alias: ${aliasStr}`;
+      (document.getElementById('transf-titular-text') as HTMLElement).textContent = titularStr
+        ? `Titular: ${titularStr}`
+        : '';
+      boxTransf.classList.remove('hidden');
+    } else {
+      boxTransf.classList.add('hidden');
+    }
   }
+
+  document.getElementById('btn-copy-alias')?.addEventListener('click', async () => {
+    const aliasStr = appEl.dataset.alias || '';
+    if (!aliasStr) return;
+    await navigator.clipboard.writeText(aliasStr);
+    const btn = document.getElementById('btn-copy-alias')!;
+    btn.textContent = '✓ ¡Copiado!';
+    setTimeout(() => (btn.textContent = '📋 Copiar Alias'), 2000);
+  });
 
   document.getElementById('select-direccion')?.addEventListener('change', autoDetectZoneForSelectedAddress);
   document.getElementById('select-zona')?.addEventListener('change', () => {

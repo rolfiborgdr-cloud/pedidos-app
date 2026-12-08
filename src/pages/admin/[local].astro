@@ -8,7 +8,7 @@ const { local: slug } = Astro.params;
 
 const { data: local } = await supabase
   .from('locales')
-  .select('id, slug, nombre, admin_pin, lat, lng, hora_apertura, hora_cierre, recepcion_activa')
+  .select('id, slug, nombre, admin_pin, lat, lng, hora_apertura, hora_cierre, recepcion_activa, alias_transferencia, titular_transferencia')
   .eq('slug', slug)
   .eq('activo', true)
   .single();
@@ -44,14 +44,16 @@ if (!local) {
   <!-- Pantalla de bloqueo por PIN -->
   <div
     id="pin-screen"
-    data-apertura={local.hora_apertura || '20:00'}
-    data-cierre={local.hora_cierre || '23:59'}
-    data-recepcion={local.recepcion_activa ? '1' : '0'}
     data-pin={local.admin_pin || '1234'}
     data-local-id={local.id}
     data-local-nombre={local.nombre}
     data-lat={local.lat ?? -27.3671}
     data-lng={local.lng ?? -55.8961}
+    data-apertura={local.hora_apertura || '20:00'}
+    data-cierre={local.hora_cierre || '23:59'}
+    data-recepcion={local.recepcion_activa ? '1' : '0'}
+    data-alias={local.alias_transferencia || ''}
+    data-titular={local.titular_transferencia || ''}
     class="flex min-h-screen items-center justify-center px-4"
   >
     <div class="w-full max-w-sm rounded-3xl border border-neutral-800 bg-neutral-900 p-8 text-center shadow-2xl">
@@ -132,6 +134,7 @@ if (!local) {
             🍔 Carta y Stock
           </button>
         </div>
+
         <button
           type="button"
           id="btn-toggle-store"
@@ -139,6 +142,7 @@ if (!local) {
         >
           🟢 Local Abierto
         </button>
+
         <button
           type="button"
           id="btn-test-sound"
@@ -325,7 +329,7 @@ if (!local) {
       </div>
     </section>
 
-    <!-- VISTA 3: Caja y Cierre de Turno -->
+    <!-- VISTA 3: Caja, Configuración y Cierre de Turno -->
     <section id="view-caja" class="mx-auto hidden max-w-5xl space-y-8">
       <div class="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-neutral-800 bg-neutral-900/90 p-6">
         <div>
@@ -343,6 +347,59 @@ if (!local) {
         </button>
       </div>
 
+      <!-- Configuración de Alias Transferencia y Horarios del Local -->
+      <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6">
+        <h3 class="mb-1 text-base font-extrabold text-white">⚙️ Datos de Transferencia y Horarios</h3>
+        <p class="mb-4 text-xs text-neutral-400">
+          Se muestran al cliente cuando elige pagar por transferencia y controlan la apertura automática.
+        </p>
+        <form id="form-local-settings" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div>
+            <label class="mb-1 block text-[11px] font-bold text-neutral-400 uppercase">Alias / CVU</label>
+            <input
+              id="set-alias"
+              type="text"
+              placeholder="Ej: mozza.posadas"
+              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs font-bold text-white focus:border-amber-400 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label class="mb-1 block text-[11px] font-bold text-neutral-400 uppercase">Titular de cuenta</label>
+            <input
+              id="set-titular"
+              type="text"
+              placeholder="Ej: Mozza SRL"
+              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label class="mb-1 block text-[11px] font-bold text-neutral-400 uppercase">Apertura</label>
+            <input
+              id="set-apertura"
+              type="time"
+              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs font-bold text-white focus:border-amber-400 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label class="mb-1 block text-[11px] font-bold text-neutral-400 uppercase">Cierre</label>
+            <input
+              id="set-cierre"
+              type="time"
+              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs font-bold text-white focus:border-amber-400 focus:outline-none"
+            />
+          </div>
+          <div class="flex items-end">
+            <button
+              type="submit"
+              class="w-full cursor-pointer rounded-xl bg-amber-400 py-2.5 text-xs font-extrabold text-black uppercase hover:bg-amber-300"
+            >
+              Guardar datos
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Métricas principales -->
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div class="rounded-2xl border border-neutral-800 bg-neutral-900/80 p-5">
           <p class="text-xs font-semibold text-neutral-400 uppercase">💵 Dinero Efectivo</p>
@@ -515,7 +572,6 @@ if (!local) {
 
     <!-- VISTA 5: Carta, Alta de Platos y Stock -->
     <section id="view-carta" class="mx-auto hidden max-w-4xl space-y-8">
-      <!-- Formularios para crear categorías y productos nuevos -->
       <div class="grid gap-6 md:grid-cols-2">
         <!-- Nueva categoría -->
         <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-5">
@@ -595,6 +651,13 @@ if (!local) {
               />
             </div>
 
+            <input
+              id="new-prod-opciones"
+              type="text"
+              placeholder="Opciones separadas por coma (Ej: Con Cheddar, Con Mozzarella)"
+              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+            />
+
             <button
               type="submit"
               class="w-full cursor-pointer rounded-xl bg-emerald-500 py-2.5 text-xs font-extrabold text-black uppercase hover:bg-emerald-400"
@@ -625,44 +688,11 @@ if (!local) {
   const expectedPin = pinScreen.dataset.pin!;
   const localId = pinScreen.dataset.localId!;
   const localNombre = pinScreen.dataset.localNombre!;
-  let recepcionActiva = pinScreen.dataset.recepcion === '1';
-  const btnToggleStore = document.getElementById('btn-toggle-store') as HTMLButtonElement;
-
-  function renderStoreStatusBtn() {
-    if (recepcionActiva) {
-      btnToggleStore.textContent = '🟢 Local Abierto';
-      btnToggleStore.className =
-        'cursor-pointer rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs font-extrabold text-emerald-300 transition hover:brightness-110';
-    } else {
-      btnToggleStore.textContent = '🔴 Local Cerrado';
-      btnToggleStore.className =
-        'cursor-pointer rounded-xl border border-red-500/40 bg-red-500/15 px-3 py-2 text-xs font-extrabold text-red-300 transition hover:brightness-110';
-    }
-  }
-  renderStoreStatusBtn();
-
-  btnToggleStore.addEventListener('click', async () => {
-    const nextState = !recepcionActiva;
-    const { error } = await supabase
-      .from('locales')
-      .update({ recepcion_activa: nextState })
-      .eq('id', localId);
-
-    if (error) {
-      alert('No se pudo cambiar el estado del local.');
-      return;
-    }
-    recepcionActiva = nextState;
-    renderStoreStatusBtn();
-    showToast(
-      recepcionActiva
-        ? '🟢 Local abierto: los clientes ya pueden pedir inmediato.'
-        : '🔴 Local cerrado: solo se aceptan pedidos programados.'
-    );
-  });
 
   let localLat = Number(pinScreen.dataset.lat || -27.3671);
   let localLng = Number(pinScreen.dataset.lng || -55.8961);
+  let recepcionActiva = pinScreen.dataset.recepcion === '1';
+
   let adminMap: any = null;
   let adminLocalMarker: any = null;
   let adminCirclesLayer: any = null;
@@ -700,6 +730,72 @@ if (!local) {
   }
 
   document.getElementById('btn-test-sound')?.addEventListener('click', playBell);
+
+  // Interruptor Abierto / Cerrado del local
+  const btnToggleStore = document.getElementById('btn-toggle-store') as HTMLButtonElement;
+
+  function renderStoreStatusBtn() {
+    if (recepcionActiva) {
+      btnToggleStore.textContent = '🟢 Local Abierto';
+      btnToggleStore.className =
+        'cursor-pointer rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs font-extrabold text-emerald-300 transition hover:brightness-110';
+    } else {
+      btnToggleStore.textContent = '🔴 Local Cerrado';
+      btnToggleStore.className =
+        'cursor-pointer rounded-xl border border-red-500/40 bg-red-500/15 px-3 py-2 text-xs font-extrabold text-red-300 transition hover:brightness-110';
+    }
+  }
+  renderStoreStatusBtn();
+
+  btnToggleStore.addEventListener('click', async () => {
+    const nextState = !recepcionActiva;
+    const { error } = await supabase
+      .from('locales')
+      .update({ recepcion_activa: nextState })
+      .eq('id', localId);
+
+    if (error) {
+      alert('No se pudo cambiar el estado del local.');
+      return;
+    }
+    recepcionActiva = nextState;
+    renderStoreStatusBtn();
+    showToast(
+      recepcionActiva
+        ? '🟢 Local abierto: los clientes ya pueden pedir inmediato.'
+        : '🔴 Local cerrado: solo se aceptan pedidos programados.'
+    );
+  });
+
+  // Inicializar campos de configuración (Alias / Horarios)
+  (document.getElementById('set-alias') as HTMLInputElement).value = pinScreen.dataset.alias || '';
+  (document.getElementById('set-titular') as HTMLInputElement).value = pinScreen.dataset.titular || '';
+  (document.getElementById('set-apertura') as HTMLInputElement).value = pinScreen.dataset.apertura || '20:00';
+  (document.getElementById('set-cierre') as HTMLInputElement).value = pinScreen.dataset.cierre || '23:59';
+
+  document.getElementById('form-local-settings')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const alias_transferencia = (document.getElementById('set-alias') as HTMLInputElement).value.trim();
+    const titular_transferencia = (document.getElementById('set-titular') as HTMLInputElement).value.trim();
+    const hora_apertura = (document.getElementById('set-apertura') as HTMLInputElement).value;
+    const hora_cierre = (document.getElementById('set-cierre') as HTMLInputElement).value;
+
+    const { error } = await supabase
+      .from('locales')
+      .update({
+        alias_transferencia: alias_transferencia || null,
+        titular_transferencia: titular_transferencia || null,
+        hora_apertura,
+        hora_cierre,
+      })
+      .eq('id', localId);
+
+    if (error) {
+      alert('Error al guardar configuración: ' + error.message);
+      return;
+    }
+    showToast('✓ Datos de transferencia y horarios actualizados.');
+  });
 
   // Navegación entre las 5 pestañas
   const tabButtons = document.querySelectorAll<HTMLButtonElement>('[data-admin-tab]');
@@ -1851,6 +1947,11 @@ if (!local) {
                         <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-800 bg-neutral-950 p-3">
                           <div class="min-w-[180px] flex-1">
                             <p class="text-sm font-bold ${p.disponible ? 'text-white' : 'text-neutral-500 line-through'}">${p.nombre}</p>
+                            ${
+                              Array.isArray(p.opciones) && p.opciones.length > 0
+                                ? `<p class="text-[11px] text-amber-300/80">Opciones: ${p.opciones.join(' • ')}</p>`
+                                : ''
+                            }
                           </div>
 
                           <div class="flex flex-wrap items-center gap-2">
@@ -1902,6 +2003,11 @@ if (!local) {
     const precio_lista = Number((document.getElementById('new-prod-li') as HTMLInputElement).value);
     const mitadEfRaw = (document.getElementById('new-prod-mitad-ef') as HTMLInputElement).value;
     const mitadLiRaw = (document.getElementById('new-prod-mitad-li') as HTMLInputElement).value;
+    const opcionesRaw = (document.getElementById('new-prod-opciones') as HTMLInputElement).value.trim();
+
+    const opciones = opcionesRaw
+      ? opcionesRaw.split(',').map((s) => s.trim()).filter(Boolean)
+      : [];
 
     const { error } = await supabase.from('productos').insert({
       local_id: localId,
@@ -1912,6 +2018,7 @@ if (!local) {
       precio_lista,
       precio_mitad_efectivo: mitadEfRaw ? Number(mitadEfRaw) : null,
       precio_mitad_lista: mitadLiRaw ? Number(mitadLiRaw) : null,
+      opciones,
       disponible: true,
     });
 
