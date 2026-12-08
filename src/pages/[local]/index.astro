@@ -206,8 +206,41 @@ if (!local) {
         <!-- Resumen de ítems con personalización -->
         <div
           id="checkout-items"
-          class="mb-5 space-y-3 rounded-2xl border border-neutral-800 bg-neutral-950 p-3.5 text-sm"
+          class="mb-4 space-y-3 rounded-2xl border border-neutral-800 bg-neutral-950 p-3.5 text-sm"
         ></div>
+
+        <!-- Casilla de Ticket de Regalo / Cupón Canjeable -->
+        <div class="mb-4 rounded-2xl border border-purple-400/30 bg-purple-500/5 p-3.5">
+          <label for="input-ticket-code" class="mb-1.5 block text-[11px] font-extrabold text-purple-300 uppercase">
+            🎟️ ¿Tenés un Ticket de Regalo o Cupón?
+          </label>
+          <div id="ticket-input-row" class="flex gap-2">
+            <input
+              id="input-ticket-code"
+              type="text"
+              placeholder="Ej: REGALO-842"
+              class="flex-1 rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 font-mono text-xs font-bold text-white uppercase focus:border-purple-400 focus:outline-none"
+            />
+            <button
+              type="button"
+              id="btn-apply-ticket"
+              class="cursor-pointer rounded-xl bg-purple-500 px-4 py-2 text-xs font-extrabold text-white uppercase hover:bg-purple-400"
+            >
+              Canjear
+            </button>
+          </div>
+          <div id="ticket-applied-box" class="hidden items-center justify-between gap-2 text-xs">
+            <p id="ticket-applied-label" class="font-bold text-emerald-300">✓ Ticket aplicado</p>
+            <button
+              type="button"
+              id="btn-remove-ticket"
+              class="cursor-pointer text-[11px] font-bold text-neutral-400 underline hover:text-red-300"
+            >
+              Quitar
+            </button>
+          </div>
+          <p id="ticket-feedback" class="mt-1 hidden text-[11px] font-semibold text-red-400"></p>
+        </div>
 
         <form id="form-checkout" class="space-y-4">
           <!-- Modalidad de entrega -->
@@ -314,11 +347,15 @@ if (!local) {
             />
           </div>
 
-          <!-- Desglose subtotal + envío + total -->
+          <!-- Desglose subtotal + envío + descuento ticket + total -->
           <div class="space-y-1.5 rounded-2xl border border-neutral-800 bg-neutral-950 px-4 py-3">
             <div class="flex items-center justify-between text-xs text-neutral-400">
               <span>Productos (<span id="checkout-pago-label">Efectivo</span>)</span>
               <span id="checkout-subtotal">$0</span>
+            </div>
+            <div id="checkout-ticket-row" class="hidden items-center justify-between text-xs font-bold text-purple-300">
+              <span>🎟️ Beneficio Ticket (<span id="checkout-ticket-code">---</span>)</span>
+              <span id="checkout-ticket-discount">-$0</span>
             </div>
             <div id="checkout-envio-row" class="flex items-center justify-between text-xs font-semibold text-sky-300">
               <span>Costo de envío</span>
@@ -424,6 +461,16 @@ if (!local) {
     producto_id: string | null;
   }
 
+  interface TicketRegalo {
+    id: string;
+    codigo: string;
+    tipo: 'producto_gratis' | 'saldo_fijo' | 'porcentaje';
+    producto_id: string | null;
+    valor: number;
+    envio_gratis: boolean;
+    valorRegaloProducto?: number;
+  }
+
   interface ZonaEnvio {
     id: string;
     nombre: string;
@@ -442,6 +489,7 @@ if (!local) {
     precioLista: number;
     cantidad: number;
     editingNote?: boolean;
+    isGift?: boolean;
   }
 
   let currentUserId = '';
@@ -451,6 +499,7 @@ if (!local) {
   let activePromosToday: Promocion[] = [];
   let zonasList: ZonaEnvio[] = [];
   let cart: CartItem[] = [];
+  let appliedTicket: TicketRegalo | null = null;
 
   const QUICK_MODS = ['Sin cebolla', 'Sin tomate', 'Sin lechuga', 'Sin morrón', 'Sin ajo', 'Sin aderezos'];
   const formatMoney = (n: number) => '$' + Math.round(Number(n)).toLocaleString('es-AR');
@@ -496,6 +545,10 @@ if (!local) {
   }
 
   function calcItemTotals(item: CartItem) {
+    if (item.isGift) {
+      return { finalTotal: 0, rawTotal: 0, effectiveUnit: 0, promoApplied: null };
+    }
+
     const baseUnit = metodoPago === 'efectivo' ? item.precioEfectivo : item.precioLista;
     const rawTotal = baseUnit * item.cantidad;
     const promo = getPromoForProduct(item.productoId, item.categoriaId);
@@ -934,7 +987,7 @@ if (!local) {
   btnEf.addEventListener('click', () => setMetodoPago('efectivo'));
   btnVi.addEventListener('click', () => setMetodoPago('virtual'));
 
-  // Clicks en catálogo (Agregar producto o abrir armador mitad y mitad)
+  // Clicks en catálogo
   document.getElementById('menu-container')?.addEventListener('click', (e) => {
     const halfBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-open-half-builder]');
     if (halfBtn) {
@@ -960,7 +1013,7 @@ if (!local) {
     const precioLista = esMitad && prod.precio_mitad_lista ? prod.precio_mitad_lista : prod.precio_lista;
     const key = `${prod.id}-${variante}`;
 
-    const existing = cart.find((item) => item.key === key && !item.notasItem);
+    const existing = cart.find((item) => item.key === key && !item.notasItem && !item.isGift);
     if (existing) {
       existing.cantidad++;
     } else {
@@ -981,25 +1034,51 @@ if (!local) {
   });
 
   function getCartSummary() {
-    let finalTotal = 0;
+    let subtotalProductos = 0;
     let rawTotal = 0;
     for (const item of cart) {
       const calc = calcItemTotals(item);
-      finalTotal += calc.finalTotal;
+      subtotalProductos += calc.finalTotal;
       rawTotal += calc.rawTotal;
     }
-    return { finalTotal, savings: Math.max(0, rawTotal - finalTotal) };
+
+    let ticketDiscount = 0;
+    if (appliedTicket) {
+      if (appliedTicket.tipo === 'saldo_fijo') {
+        ticketDiscount = Math.min(subtotalProductos, Number(appliedTicket.valor) || 0);
+      } else if (appliedTicket.tipo === 'porcentaje') {
+        ticketDiscount = Math.round(subtotalProductos * ((Number(appliedTicket.valor) || 0) / 100));
+      } else if (appliedTicket.tipo === 'producto_gratis') {
+        ticketDiscount = Number(appliedTicket.valorRegaloProducto || 0);
+      }
+    }
+
+    const productosDespuesTicket =
+      appliedTicket?.tipo === 'producto_gratis'
+        ? subtotalProductos
+        : Math.max(0, subtotalProductos - ticketDiscount);
+
+    return {
+      subtotalProductos,
+      productosDespuesTicket,
+      ticketDiscount,
+      savings: Math.max(0, rawTotal - subtotalProductos),
+    };
   }
 
-  function getSelectedShipping(): { costo: number; zonaNombre: string } {
+  function getSelectedShipping(): { costo: number; zonaNombre: string; bonificadoPorTicket: boolean } {
     const tipoEntrega =
       (document.querySelector('input[name="tipo_entrega"]:checked') as HTMLInputElement)?.value || 'delivery';
     if (tipoEntrega !== 'delivery' || zonasList.length === 0) {
-      return { costo: 0, zonaNombre: '' };
+      return { costo: 0, zonaNombre: '', bonificadoPorTicket: false };
     }
     const selectedZonaId = (document.getElementById('select-zona') as HTMLSelectElement).value;
     const zona = zonasList.find((z) => z.id === selectedZonaId) || zonasList[0];
-    return { costo: Number(zona?.precio || 0), zonaNombre: zona?.nombre || '' };
+
+    if (appliedTicket && appliedTicket.envio_gratis) {
+      return { costo: 0, zonaNombre: zona?.nombre || '', bonificadoPorTicket: true };
+    }
+    return { costo: Number(zona?.precio || 0), zonaNombre: zona?.nombre || '', bonificadoPorTicket: false };
   }
 
   function updateCartUI() {
@@ -1014,10 +1093,10 @@ if (!local) {
       return;
     }
 
-    const { finalTotal, savings } = getCartSummary();
+    const { productosDespuesTicket, savings } = getCartSummary();
     bar.classList.remove('hidden');
     countEl.textContent = `${totalItems} ${totalItems === 1 ? 'producto' : 'productos'}`;
-    totalEl.textContent = formatMoney(finalTotal);
+    totalEl.textContent = formatMoney(productosDespuesTicket);
 
     if (savings > 0) {
       savingsEl.textContent = `Ahorrás ${formatMoney(savings)} por promo`;
@@ -1026,6 +1105,116 @@ if (!local) {
       savingsEl.classList.add('hidden');
     }
   }
+
+  // ==========================================
+  // CANJE DE TICKETS DE REGALO / CUPONES
+  // ==========================================
+  const ticketInputRow = document.getElementById('ticket-input-row')!;
+  const ticketAppliedBox = document.getElementById('ticket-applied-box')!;
+  const ticketFeedback = document.getElementById('ticket-feedback')!;
+
+  function removeAppliedTicket() {
+    appliedTicket = null;
+    cart = cart.filter((i) => !i.isGift);
+    ticketInputRow.classList.remove('hidden');
+    ticketAppliedBox.classList.add('hidden');
+    ticketAppliedBox.classList.remove('flex');
+    ticketFeedback.classList.add('hidden');
+    (document.getElementById('input-ticket-code') as HTMLInputElement).value = '';
+    updateCartUI();
+    renderCheckoutItems();
+  }
+
+  document.getElementById('btn-remove-ticket')?.addEventListener('click', removeAppliedTicket);
+
+  document.getElementById('btn-apply-ticket')?.addEventListener('click', async () => {
+    const codeInput = document.getElementById('input-ticket-code') as HTMLInputElement;
+    const rawCode = codeInput.value.trim().toUpperCase();
+    if (!rawCode) return;
+
+    ticketFeedback.classList.add('hidden');
+
+    const { data: ticket, error } = await supabase
+      .from('tickets_regalo')
+      .select('*')
+      .eq('local_id', localId)
+      .eq('codigo', rawCode)
+      .eq('activo', true)
+      .single();
+
+    if (error || !ticket) {
+      ticketFeedback.textContent = '✕ Código inválido o inexistente.';
+      ticketFeedback.classList.remove('hidden');
+      return;
+    }
+
+    if (ticket.usos_actuales >= ticket.usos_maximos) {
+      ticketFeedback.textContent = '✕ Este ticket ya alcanzó su límite de usos.';
+      ticketFeedback.classList.remove('hidden');
+      return;
+    }
+
+    if (ticket.fecha_vencimiento) {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      if (todayStr > ticket.fecha_vencimiento) {
+        ticketFeedback.textContent = '✕ Este ticket se encuentra vencido.';
+        ticketFeedback.classList.remove('hidden');
+        return;
+      }
+    }
+
+    // Limpiar gift item previo si hubiera
+    cart = cart.filter((i) => !i.isGift);
+
+    let valorRegaloProducto = 0;
+    let labelDesc = '';
+
+    if (ticket.tipo === 'producto_gratis') {
+      const prod = productosList.find((p) => p.id === ticket.producto_id);
+      if (!prod) {
+        ticketFeedback.textContent = '✕ El producto de este ticket no está disponible hoy.';
+        ticketFeedback.classList.remove('hidden');
+        return;
+      }
+
+      valorRegaloProducto = Number(prod.precio_lista || prod.precio_efectivo || 0);
+      cart.push({
+        key: `gift-${ticket.id}`,
+        productoId: prod.id,
+        categoriaId: prod.categoria_id,
+        nombre: prod.nombre,
+        variante: `🎁 REGALO (${ticket.codigo})`,
+        notasItem: '',
+        precioEfectivo: 0,
+        precioLista: 0,
+        cantidad: 1,
+        isGift: true,
+      });
+      labelDesc = `✓ 1x ${prod.nombre} GRATIS${ticket.envio_gratis ? ' + Envío Gratis' : ''}`;
+    } else if (ticket.tipo === 'saldo_fijo') {
+      labelDesc = `✓ ${formatMoney(ticket.valor)} de regalo${ticket.envio_gratis ? ' + Envío Gratis' : ''}`;
+    } else {
+      labelDesc = `✓ ${ticket.valor}% OFF aplicado${ticket.envio_gratis ? ' + Envío Gratis' : ''}`;
+    }
+
+    appliedTicket = {
+      id: ticket.id,
+      codigo: ticket.codigo,
+      tipo: ticket.tipo,
+      producto_id: ticket.producto_id,
+      valor: Number(ticket.valor) || 0,
+      envio_gratis: Boolean(ticket.envio_gratis),
+      valorRegaloProducto,
+    };
+
+    ticketInputRow.classList.add('hidden');
+    (document.getElementById('ticket-applied-label') as HTMLElement).textContent = labelDesc;
+    ticketAppliedBox.classList.remove('hidden');
+    ticketAppliedBox.classList.add('flex');
+
+    updateCartUI();
+    renderCheckoutItems();
+  });
 
   // Modal de Checkout
   const checkoutModal = document.getElementById('checkout-modal')!;
@@ -1049,11 +1238,13 @@ if (!local) {
             <div class="flex items-center justify-between gap-2">
               <div>
                 <p class="font-bold text-white">
-                  ${item.cantidad}x ${item.nombre} ${item.variante ? `<span class="text-xs text-amber-300">(${item.variante})</span>` : ''}
+                  ${item.cantidad}x ${item.nombre} ${item.variante ? `<span class="text-xs ${item.isGift ? 'text-purple-300' : 'text-amber-300'}">(${item.variante})</span>` : ''}
                 </p>
                 <div class="flex flex-wrap items-center gap-2 text-xs">
-                  <span class="font-bold text-amber-400">${formatMoney(finalTotal)}</span>
-                  ${finalTotal < rawTotal ? `<span class="text-neutral-500 line-through">${formatMoney(rawTotal)}</span>` : ''}
+                  <span class="font-bold ${item.isGift ? 'text-purple-300' : 'text-amber-400'}">
+                    ${item.isGift ? 'GRATIS ($0)' : formatMoney(finalTotal)}
+                  </span>
+                  ${!item.isGift && finalTotal < rawTotal ? `<span class="text-neutral-500 line-through">${formatMoney(rawTotal)}</span>` : ''}
                   ${promoApplied ? `<span class="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">${promoApplied.nombre}</span>` : ''}
                 </div>
                 ${item.notasItem ? `<p class="mt-1 text-[11px] font-semibold text-amber-300">✏️ ${item.notasItem}</p>` : ''}
@@ -1063,9 +1254,13 @@ if (!local) {
                 <button type="button" data-toggle-edit-note="${idx}" class="cursor-pointer rounded-lg border border-neutral-700 px-2 py-1 text-[11px] font-bold text-neutral-300 hover:border-amber-400" title="Quitar ingredientes o aclarar">
                   ✏️
                 </button>
-                <button type="button" data-qty-minus="${idx}" class="cursor-pointer rounded-lg bg-neutral-800 px-2.5 py-1 text-xs font-bold text-white">-</button>
-                <span class="w-5 text-center text-xs font-bold">${item.cantidad}</span>
-                <button type="button" data-qty-plus="${idx}" class="cursor-pointer rounded-lg bg-neutral-800 px-2.5 py-1 text-xs font-bold text-white">+</button>
+                ${
+                  item.isGift
+                    ? `<span class="rounded-lg bg-purple-500/20 px-2.5 py-1 text-[10px] font-extrabold text-purple-300">1 unid.</span>`
+                    : `<button type="button" data-qty-minus="${idx}" class="cursor-pointer rounded-lg bg-neutral-800 px-2.5 py-1 text-xs font-bold text-white">-</button>
+                       <span class="w-5 text-center text-xs font-bold">${item.cantidad}</span>
+                       <button type="button" data-qty-plus="${idx}" class="cursor-pointer rounded-lg bg-neutral-800 px-2.5 py-1 text-xs font-bold text-white">+</button>`
+                }
               </div>
             </div>
 
@@ -1082,22 +1277,41 @@ if (!local) {
       })
       .join('');
 
-    const { finalTotal } = getCartSummary();
-    const { costo } = getSelectedShipping();
+    const { subtotalProductos, productosDespuesTicket, ticketDiscount } = getCartSummary();
+    const { costo, bonificadoPorTicket } = getSelectedShipping();
     const tipoEntrega =
       (document.querySelector('input[name="tipo_entrega"]:checked') as HTMLInputElement)?.value || 'delivery';
 
-    (document.getElementById('checkout-subtotal') as HTMLElement).textContent = formatMoney(finalTotal);
-    (document.getElementById('checkout-envio') as HTMLElement).textContent = costo > 0 ? formatMoney(costo) : 'Gratis / $0';
+    (document.getElementById('checkout-subtotal') as HTMLElement).textContent = formatMoney(subtotalProductos);
+
+    const ticketRow = document.getElementById('checkout-ticket-row')!;
+    if (appliedTicket && ticketDiscount > 0) {
+      (document.getElementById('checkout-ticket-code') as HTMLElement).textContent = appliedTicket.codigo;
+      (document.getElementById('checkout-ticket-discount') as HTMLElement).textContent =
+        appliedTicket.tipo === 'producto_gratis' ? 'Producto 100% Bonificado' : `-${formatMoney(ticketDiscount)}`;
+      ticketRow.classList.remove('hidden');
+      ticketRow.classList.add('flex');
+    } else {
+      ticketRow.classList.add('hidden');
+      ticketRow.classList.remove('flex');
+    }
+
+    (document.getElementById('checkout-envio') as HTMLElement).textContent = bonificadoPorTicket
+      ? 'Bonificado por Ticket ($0)'
+      : costo > 0
+        ? formatMoney(costo)
+        : 'Gratis / $0';
     document.getElementById('checkout-envio-row')!.classList.toggle('hidden', tipoEntrega !== 'delivery');
-    (document.getElementById('checkout-total') as HTMLElement).textContent = formatMoney(finalTotal + costo);
+
+    const totalFinal = productosDespuesTicket + costo;
+    (document.getElementById('checkout-total') as HTMLElement).textContent = formatMoney(totalFinal);
     (document.getElementById('checkout-pago-label') as HTMLElement).textContent =
       metodoPago === 'efectivo' ? 'Efectivo' : 'Transferencia / MP';
 
     const aliasStr = appEl.dataset.alias || '';
     const titularStr = appEl.dataset.titular || '';
     const boxTransf = document.getElementById('box-datos-transferencia')!;
-    if (metodoPago === 'virtual' && aliasStr) {
+    if (metodoPago === 'virtual' && aliasStr && totalFinal > 0) {
       (document.getElementById('transf-alias-text') as HTMLElement).textContent = `Alias: ${aliasStr}`;
       (document.getElementById('transf-titular-text') as HTMLElement).textContent = titularStr
         ? `Titular: ${titularStr}`
@@ -1184,7 +1398,6 @@ if (!local) {
     }
   });
 
-  // Alternar Delivery / Retiro en local
   const radiosEntrega = document.querySelectorAll<HTMLInputElement>('input[name="tipo_entrega"]');
   const boxDirecciones = document.getElementById('box-direcciones')!;
   const lblDelivery = document.getElementById('lbl-delivery')!;
@@ -1209,7 +1422,6 @@ if (!local) {
     });
   });
 
-  // Alternar Lo antes posible / Programar hora
   const radiosCuando = document.querySelectorAll<HTMLInputElement>('input[name="cuando_entrega"]');
   const boxHoraProg = document.getElementById('box-hora-programada')!;
   const lblAhora = document.getElementById('lbl-cuando-ahora')!;
@@ -1257,12 +1469,14 @@ if (!local) {
     btn.disabled = true;
     btn.textContent = 'Enviando al mostrador...';
 
-    const { finalTotal } = getCartSummary();
+    const { productosDespuesTicket, ticketDiscount } = getCartSummary();
     const { costo: costoEnvio, zonaNombre } = getSelectedShipping();
     const direccionCompleta =
       tipoEntrega === 'delivery'
         ? `${direccionBase}${zonaNombre ? ` [${zonaNombre}]` : ''}`
         : null;
+
+    const totalAPagar = productosDespuesTicket + costoEnvio;
 
     const { data: pedido, error } = await supabase
       .from('pedidos')
@@ -1273,7 +1487,9 @@ if (!local) {
         direccion_texto: direccionCompleta,
         metodo_pago: metodoPago,
         costo_envio: costoEnvio,
-        total: finalTotal + costoEnvio,
+        ticket_codigo: appliedTicket ? appliedTicket.codigo : null,
+        monto_descuento_ticket: ticketDiscount,
+        total: totalAPagar,
         hora_entrega: horaEntrega,
         notas: notas || null,
         estado: 'pendiente',
@@ -1309,7 +1525,17 @@ if (!local) {
 
     await supabase.from('pedido_items').insert(itemsPayload);
 
+    if (appliedTicket) {
+      await supabase.rpc('consumir_ticket_regalo', { p_ticket_id: appliedTicket.id });
+    }
+
     cart = [];
+    appliedTicket = null;
+    ticketInputRow.classList.remove('hidden');
+    ticketAppliedBox.classList.add('hidden');
+    ticketAppliedBox.classList.remove('flex');
+    (document.getElementById('input-ticket-code') as HTMLInputElement).value = '';
+
     updateCartUI();
     btn.disabled = false;
     btn.textContent = 'Enviar pedido al local ✓';

@@ -46,6 +46,7 @@ if (!local) {
     id="pin-screen"
     data-pin={local.admin_pin || '1234'}
     data-local-id={local.id}
+    data-local-slug={local.slug}
     data-local-nombre={local.nombre}
     data-lat={local.lat ?? -27.3671}
     data-lng={local.lng ?? -55.8961}
@@ -92,7 +93,7 @@ if (!local) {
         </span>
         <div>
           <h1 class="text-2xl font-extrabold text-white">Mostrador — {local.nombre}</h1>
-          <p class="text-xs text-neutral-400">Pedidos, cadetes, caja, estadísticas y promociones</p>
+          <p class="text-xs text-neutral-400">Pedidos, cadetes, caja, estadísticas, tickets y promociones</p>
         </div>
       </div>
 
@@ -110,14 +111,14 @@ if (!local) {
             data-admin-tab="cadetes"
             class="cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold text-neutral-400 hover:text-white"
           >
-            🛵 Cadetes y Envíos
+            🛵 Cadetes
           </button>
           <button
             type="button"
             data-admin-tab="caja"
             class="cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold text-neutral-400 hover:text-white"
           >
-            💰 Caja y Cierre
+            💰 Caja
           </button>
           <button
             type="button"
@@ -128,17 +129,24 @@ if (!local) {
           </button>
           <button
             type="button"
+            data-admin-tab="tickets"
+            class="cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold text-neutral-400 hover:text-white"
+          >
+            🎟️ Tickets
+          </button>
+          <button
+            type="button"
             data-admin-tab="promos"
             class="cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold text-neutral-400 hover:text-white"
           >
-            🏷️ Promociones
+            🏷️ Promos
           </button>
           <button
             type="button"
             data-admin-tab="carta"
             class="cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold text-neutral-400 hover:text-white"
           >
-            🍔 Carta y Stock
+            🍔 Carta
           </button>
         </div>
 
@@ -420,6 +428,7 @@ if (!local) {
         <div class="rounded-2xl border border-amber-400/40 bg-amber-400/5 p-5">
           <p class="text-xs font-semibold text-amber-300 uppercase">💰 Total Recaudado</p>
           <p id="stat-total" class="mt-2 text-2xl font-extrabold text-amber-400">$0</p>
+          <p id="stat-regalos" class="mt-1 text-[11px] font-semibold text-purple-300">🎁 Canjes/Regalos: $0</p>
         </div>
 
         <div class="rounded-2xl border border-neutral-800 bg-neutral-900/80 p-5">
@@ -456,7 +465,6 @@ if (!local) {
 
     <!-- VISTA 4: Estadísticas y Métricas del Negocio -->
     <section id="view-stats" class="mx-auto hidden max-w-5xl space-y-8">
-      <!-- Encabezado y selector de período -->
       <div class="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-neutral-800 bg-neutral-900/90 p-6">
         <div>
           <span class="text-xs font-bold tracking-wider text-amber-400 uppercase">Inteligencia Comercial</span>
@@ -478,7 +486,6 @@ if (!local) {
         </div>
       </div>
 
-      <!-- 4 Tarjetas KPI -->
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div class="rounded-2xl border border-amber-400/40 bg-amber-400/5 p-5">
           <p class="text-xs font-semibold text-amber-300 uppercase">💰 Facturación Período</p>
@@ -517,7 +524,6 @@ if (!local) {
         </div>
       </div>
 
-      <!-- Evolución de facturación entre cierres de caja -->
       <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -538,9 +544,7 @@ if (!local) {
         </div>
       </div>
 
-      <!-- Horarios Pico + Días más fuertes -->
       <div class="grid gap-8 lg:grid-cols-5">
-        <!-- Horarios pico -->
         <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6 lg:col-span-3">
           <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -556,7 +560,6 @@ if (!local) {
           </div>
         </div>
 
-        <!-- Ventas por día de la semana -->
         <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6 lg:col-span-2">
           <h3 class="mb-1 text-lg font-extrabold text-white">📅 Demanda por Día</h3>
           <p class="mb-4 text-xs text-neutral-400">Detectá días flojos para lanzar promos</p>
@@ -566,7 +569,6 @@ if (!local) {
         </div>
       </div>
 
-      <!-- Ranking de Platos más vendidos -->
       <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -580,7 +582,129 @@ if (!local) {
       </div>
     </section>
 
-    <!-- VISTA 5: Promociones por días de la semana -->
+    <!-- VISTA 5: Tickets de Regalo y Cupones Canjeables -->
+    <section id="view-tickets" class="mx-auto hidden max-w-5xl">
+      <div class="grid gap-8 lg:grid-cols-5">
+        <!-- Creador de Ticket -->
+        <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6 lg:col-span-2">
+          <h2 class="mb-1 text-lg font-extrabold text-white">🎟️ Generar Ticket / Regalo</h2>
+          <p class="mb-4 text-xs text-neutral-400">
+            Creá códigos para sorteos de Instagram, regalos VIP o compensaciones.
+          </p>
+
+          <form id="form-new-ticket" class="space-y-3.5">
+            <div>
+              <div class="mb-1 flex items-center justify-between">
+                <label class="text-xs font-bold text-neutral-400 uppercase">Código del Ticket</label>
+                <button
+                  type="button"
+                  id="btn-gen-ticket-code"
+                  class="cursor-pointer text-[11px] font-bold text-amber-400 hover:underline"
+                >
+                  🎲 Generar aleatorio
+                </button>
+              </div>
+              <input
+                id="ticket-codigo"
+                type="text"
+                placeholder="Ej: SORTEO-842 o VIP20"
+                required
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 font-mono text-sm font-extrabold tracking-wider text-amber-300 uppercase focus:border-amber-400 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Motivo / Destinatario (interno)</label>
+              <input
+                id="ticket-motivo"
+                type="text"
+                placeholder="Ej: Ganador sorteo IG @juanperez"
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Tipo de beneficio</label>
+              <select
+                id="ticket-tipo"
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm font-semibold text-white focus:border-amber-400 focus:outline-none"
+              >
+                <option value="producto_gratis">🎁 Producto / Combo Gratis (100%)</option>
+                <option value="saldo_fijo">💸 Saldo a favor ($ Gift Card)</option>
+                <option value="porcentaje">🏷️ Descuento porcentual (% OFF)</option>
+              </select>
+            </div>
+
+            <div id="box-ticket-prod">
+              <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Elegí el producto regalado</label>
+              <select
+                id="ticket-prod-select"
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+              ></select>
+            </div>
+
+            <div id="box-ticket-valor" class="hidden">
+              <label id="lbl-ticket-valor" class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Monto de regalo ($)</label>
+              <input
+                id="ticket-valor"
+                type="number"
+                min="1"
+                placeholder="Ej: 5000"
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+              />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Límite de usos</label>
+                <input
+                  id="ticket-usos"
+                  type="number"
+                  min="1"
+                  value="1"
+                  required
+                  class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2 text-sm font-bold text-white focus:border-amber-400 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Vence (opcional)</label>
+                <input
+                  id="ticket-vence"
+                  type="date"
+                  class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-neutral-800 bg-neutral-950 p-3 text-xs font-semibold text-neutral-200 select-none">
+              <input id="ticket-envio-gratis" type="checkbox" class="h-4 w-4 accent-amber-400" />
+              <span>🛵 Incluir envío gratis (si no, paga el envío de su zona)</span>
+            </label>
+
+            <button
+              type="submit"
+              class="w-full cursor-pointer rounded-xl bg-purple-500 py-3.5 text-xs font-extrabold text-white uppercase shadow-lg hover:bg-purple-400"
+            >
+              Crear Ticket Canjeable
+            </button>
+          </form>
+        </div>
+
+        <!-- Listado de Tickets emitidos -->
+        <div class="space-y-3 lg:col-span-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-extrabold text-white">Tickets emitidos y canjes</h2>
+            <span class="text-xs text-neutral-400">Copiá la invitación para enviar por IG / WhatsApp</span>
+          </div>
+          <div id="tickets-list" class="space-y-3">
+            <p class="text-sm text-neutral-500">Cargando tickets...</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 6: Promociones por días de la semana -->
     <section id="view-promos" class="mx-auto hidden max-w-5xl">
       <div class="grid gap-8 lg:grid-cols-5">
         <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6 lg:col-span-2">
@@ -702,10 +826,9 @@ if (!local) {
       </div>
     </section>
 
-    <!-- VISTA 6: Carta, Alta de Platos y Stock -->
+    <!-- VISTA 7: Carta, Alta de Platos y Stock -->
     <section id="view-carta" class="mx-auto hidden max-w-4xl space-y-8">
       <div class="grid gap-6 md:grid-cols-2">
-        <!-- Nueva categoría -->
         <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-5">
           <h3 class="mb-3 text-base font-extrabold text-white">+ Nueva categoría</h3>
           <form id="form-new-cat" class="flex gap-2">
@@ -725,7 +848,6 @@ if (!local) {
           </form>
         </div>
 
-        <!-- Nuevo producto -->
         <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-5">
           <h3 class="mb-3 text-base font-extrabold text-white">+ Nuevo producto</h3>
           <form id="form-new-prod" class="space-y-2.5">
@@ -819,6 +941,7 @@ if (!local) {
   const adminPanel = document.getElementById('admin-panel')!;
   const expectedPin = pinScreen.dataset.pin!;
   const localId = pinScreen.dataset.localId!;
+  const localSlug = pinScreen.dataset.localSlug!;
   const localNombre = pinScreen.dataset.localNombre!;
 
   let localLat = Number(pinScreen.dataset.lat || -27.3671);
@@ -932,13 +1055,14 @@ if (!local) {
     showToast('✓ Datos de transferencia y horarios actualizados.');
   });
 
-  // Navegación entre las 6 pestañas
+  // Navegación entre las 7 pestañas
   const tabButtons = document.querySelectorAll<HTMLButtonElement>('[data-admin-tab]');
   const views: Record<string, HTMLElement> = {
     pedidos: document.getElementById('view-pedidos')!,
     cadetes: document.getElementById('view-cadetes')!,
     caja: document.getElementById('view-caja')!,
     stats: document.getElementById('view-stats')!,
+    tickets: document.getElementById('view-tickets')!,
     promos: document.getElementById('view-promos')!,
     carta: document.getElementById('view-carta')!,
   };
@@ -964,6 +1088,7 @@ if (!local) {
       }
       if (target === 'caja') loadCajaData();
       if (target === 'stats') loadStatsData();
+      if (target === 'tickets') loadTicketsData();
       if (target === 'promos') loadPromosData();
       if (target === 'carta') loadAdminMenu();
     });
@@ -1277,7 +1402,7 @@ if (!local) {
     const disponibles = cadetesCache.filter((c) => c.en_turno);
 
     if (disponibles.length === 0) {
-      alert('No hay ningún cadete marcado "En turno hoy". Activá al menos uno en la pestaña 🛵 Cadetes y Envíos.');
+      alert('No hay ningún cadete marcado "En turno hoy". Activá al menos uno en la pestaña 🛵 Cadetes.');
       return;
     }
 
@@ -1444,6 +1569,11 @@ if (!local) {
           </div>
           <div class="flex items-center gap-1.5">
             ${
+              p.ticket_codigo
+                ? `<span class="rounded-full bg-purple-500/25 px-2.5 py-0.5 text-[11px] font-extrabold text-purple-300 uppercase">🎟️ ${p.ticket_codigo}</span>`
+                : ''
+            }
+            ${
               p.estado === 'en_camino'
                 ? `<span class="rounded-full bg-sky-400 px-2.5 py-0.5 text-[11px] font-black text-black uppercase">En camino</span>`
                 : ''
@@ -1470,6 +1600,11 @@ if (!local) {
           ${
             Number(p.costo_envio) > 0
               ? `<li class="flex justify-between pt-1 text-xs font-bold text-sky-300"><span>🛵 Costo de envío</span><span>${formatMoney(p.costo_envio)}</span></li>`
+              : ''
+          }
+          ${
+            Number(p.monto_descuento_ticket) > 0
+              ? `<li class="flex justify-between pt-1 text-xs font-bold text-purple-300"><span>🎟️ Descuento Ticket (${p.ticket_codigo})</span><span>-${formatMoney(p.monto_descuento_ticket)}</span></li>`
               : ''
           }
         </ul>
@@ -1532,6 +1667,7 @@ if (!local) {
         <div style="font-size: 18px; font-weight: bold;">${localNombre.toUpperCase()}</div>
         <div style="font-size: 16px; font-weight: bold;">PEDIDO #${p.numero_pedido}</div>
         <div style="font-size: 12px;">${fechaHora} hs</div>
+        ${p.ticket_codigo ? `<div style="font-size: 13px; font-weight: bold; margin-top: 4px;">*** CANJE TICKET: ${p.ticket_codigo} ***</div>` : ''}
       </div>
 
       <div style="font-size: 13px; border-bottom: 1px dashed #000; padding-bottom: 8px; margin-bottom: 8px;">
@@ -1547,11 +1683,12 @@ if (!local) {
       <div style="font-size: 13px; border-bottom: 1px dashed #000; padding-bottom: 8px; margin-bottom: 8px;">
         ${itemsRows}
         ${Number(p.costo_envio) > 0 ? `<div style="margin-top: 6px;"><strong>ENVÍO:</strong> ${formatMoney(p.costo_envio)}</div>` : ''}
+        ${Number(p.monto_descuento_ticket) > 0 ? `<div style="margin-top: 6px;"><strong>DESC. TICKET:</strong> -${formatMoney(p.monto_descuento_ticket)}</div>` : ''}
       </div>
 
       <div style="font-size: 15px; font-weight: bold; text-align: right;">
         <div>PAGO: ${p.metodo_pago.toUpperCase()}</div>
-        <div style="font-size: 18px; margin-top: 4px;">TOTAL: ${formatMoney(p.total)}</div>
+        <div style="font-size: 18px; margin-top: 4px;">TOTAL A COBRAR: ${formatMoney(p.total)}</div>
       </div>
     `;
 
@@ -1609,7 +1746,7 @@ if (!local) {
     const { data: openOrders } = await supabase
       .from('pedidos')
       .select(`
-        id, numero_pedido, tipo_entrega, metodo_pago, total, costo_envio, estado, created_at, cadete_id,
+        id, numero_pedido, tipo_entrega, metodo_pago, total, costo_envio, monto_descuento_ticket, estado, created_at, cadete_id,
         cadetes ( nombre ),
         pedido_items ( nombre_producto, variante, cantidad, precio_unitario )
       `)
@@ -1621,6 +1758,7 @@ if (!local) {
     const validOrders = openOrders || [];
     let totalEfectivo = 0;
     let totalVirtual = 0;
+    let totalRegalos = 0;
     let cantDelivery = 0;
     let cantRetiro = 0;
 
@@ -1629,6 +1767,8 @@ if (!local) {
 
     for (const p of validOrders) {
       const monto = Number(p.total) || 0;
+      totalRegalos += Number(p.monto_descuento_ticket) || 0;
+
       if (p.metodo_pago === 'efectivo') totalEfectivo += monto;
       else totalVirtual += monto;
 
@@ -1679,6 +1819,7 @@ if (!local) {
     (document.getElementById('stat-efectivo') as HTMLElement).textContent = formatMoney(totalEfectivo);
     (document.getElementById('stat-virtual') as HTMLElement).textContent = formatMoney(totalVirtual);
     (document.getElementById('stat-total') as HTMLElement).textContent = formatMoney(totalEfectivo + totalVirtual);
+    (document.getElementById('stat-regalos') as HTMLElement).textContent = `🎁 Canjes/Regalos: ${formatMoney(totalRegalos)}`;
     (document.getElementById('stat-delivery') as HTMLElement).textContent = String(cantDelivery);
     (document.getElementById('stat-retiro') as HTMLElement).textContent = String(cantRetiro);
     (document.getElementById('stat-pedidos-total') as HTMLElement).textContent = String(validOrders.length);
@@ -1977,7 +2118,6 @@ if (!local) {
       return oParts.year === nowParts.year && oParts.month === nowParts.month;
     });
 
-    // 1. KPIs principales
     let facturacion = 0;
     let totalEfectivo = 0;
     let totalVirtual = 0;
@@ -2046,13 +2186,12 @@ if (!local) {
     (document.getElementById('bar-pct-del') as HTMLElement).style.width = `${pctDel}%`;
     (document.getElementById('bar-pct-ret') as HTMLElement).style.width = `${pctRet}%`;
 
-    // 2. Evolución de facturación entre cierres de caja
     const cierresEl = document.getElementById('chart-cierres-container')!;
     const deltaBadge = document.getElementById('stats-cierres-delta')!;
 
     if (statsCierresCache.length === 0) {
       deltaBadge.textContent = 'Sin cierres aún';
-      cierresEl.innerHTML = `<p class="rounded-2xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-500">Realizá tu primer cierre en "💰 Caja y Cierre" para ver la evolución histórica acá.</p>`;
+      cierresEl.innerHTML = `<p class="rounded-2xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-500">Realizá tu primer cierre en "💰 Caja" para ver la evolución histórica acá.</p>`;
     } else {
       if (statsCierresCache.length >= 2) {
         const last = Number(statsCierresCache[statsCierresCache.length - 1].total_general) || 0;
@@ -2101,7 +2240,6 @@ if (!local) {
       `;
     }
 
-    // 3. Horarios Pico
     const horasEl = document.getElementById('chart-horas-container')!;
     const peakBadge = document.getElementById('badge-hora-pico')!;
 
@@ -2109,7 +2247,6 @@ if (!local) {
       peakBadge.textContent = 'Sin datos';
       horasEl.innerHTML = `<p class="text-sm text-neutral-500">Sin pedidos en este período.</p>`;
     } else {
-      // Mostrar franja nocturna estándar (19 a 00 hs) más cualquier otra hora que tenga pedidos
       const hoursSet = new Set<number>([19, 20, 21, 22, 23, 0]);
       hourCounts.forEach((_, h) => hoursSet.add(h));
       const orderedHours = Array.from(hoursSet).sort((a, b) => {
@@ -2149,7 +2286,6 @@ if (!local) {
         .join('');
     }
 
-    // 4. Demanda por día de la semana (Lun a Dom)
     const diasEl = document.getElementById('chart-dias-container')!;
     const diasOrden = [1, 2, 3, 4, 5, 6, 0];
     const maxDowPedidos = Math.max(1, ...diasOrden.map((d) => dowCounts.get(d)?.pedidos || 0));
@@ -2172,7 +2308,6 @@ if (!local) {
       })
       .join('');
 
-    // 5. Ranking de Platos más vendidos
     const rankingEl = document.getElementById('ranking-platos-container')!;
     const sortedProds = Array.from(prodStats.values()).sort((a, b) => b.cantidad - a.cantidad);
 
@@ -2212,7 +2347,189 @@ if (!local) {
   }
 
   // ==========================================
-  // 5. PROMOCIONES POR DÍAS DE LA SEMANA
+  // 5. TICKETS DE REGALO Y CUPONES CANJEABLES
+  // ==========================================
+  const ticketTipoSelect = document.getElementById('ticket-tipo') as HTMLSelectElement;
+
+  ticketTipoSelect.addEventListener('change', () => {
+    const tipo = ticketTipoSelect.value;
+    const boxProd = document.getElementById('box-ticket-prod')!;
+    const boxValor = document.getElementById('box-ticket-valor')!;
+    const lblValor = document.getElementById('lbl-ticket-valor')!;
+
+    if (tipo === 'producto_gratis') {
+      boxProd.classList.remove('hidden');
+      boxValor.classList.add('hidden');
+    } else {
+      boxProd.classList.add('hidden');
+      boxValor.classList.remove('hidden');
+      lblValor.textContent = tipo === 'saldo_fijo' ? 'Saldo de regalo ($)' : 'Porcentaje de descuento (%)';
+    }
+  });
+
+  document.getElementById('btn-gen-ticket-code')?.addEventListener('click', () => {
+    const randNum = Math.floor(100 + Math.random() * 900);
+    (document.getElementById('ticket-codigo') as HTMLInputElement).value = `REGALO-${randNum}`;
+  });
+
+  async function loadTicketsData() {
+    const [{ data: prods }, { data: tickets }] = await Promise.all([
+      supabase.from('productos').select('id, nombre').eq('local_id', localId).order('nombre'),
+      supabase
+        .from('tickets_regalo')
+        .select('*, productos ( nombre )')
+        .eq('local_id', localId)
+        .order('created_at', { ascending: false }),
+    ]);
+
+    const prodSelect = document.getElementById('ticket-prod-select') as HTMLSelectElement;
+    prodSelect.innerHTML = (prods || []).map((p) => `<option value="${p.id}">${p.nombre}</option>`).join('');
+
+    const listEl = document.getElementById('tickets-list')!;
+    if (!tickets || tickets.length === 0) {
+      listEl.innerHTML = `<p class="rounded-2xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-500">Todavía no emitiste ningún ticket de regalo o descuento.</p>`;
+      return;
+    }
+
+    listEl.innerHTML = tickets
+      .map((t: any) => {
+        const agotado = t.usos_actuales >= t.usos_maximos;
+        const beneficioStr =
+          t.tipo === 'producto_gratis'
+            ? `🎁 1x ${t.productos?.nombre || 'Producto gratis'}`
+            : t.tipo === 'saldo_fijo'
+              ? `💸 ${formatMoney(t.valor)} de regalo`
+              : `🏷️ ${t.valor}% OFF`;
+
+        const inviteMsg = `¡Hola! 🎁 Tenés un regalo de *${localNombre}*: ${beneficioStr}${
+          t.envio_gratis ? ' + Envío Gratis' : ''
+        }. Entrá a ${window.location.origin}/${localSlug} e ingresá el código *${t.codigo}* en tu pedido.`;
+
+        return `
+          <div class="rounded-2xl border ${
+            t.activo && !agotado ? 'border-purple-400/40 bg-neutral-900' : 'border-neutral-800 bg-neutral-950 opacity-60'
+          } p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="rounded-lg bg-purple-500/20 px-2.5 py-1 font-mono text-sm font-black text-purple-300">${t.codigo}</span>
+                <span class="text-xs font-bold text-white">${beneficioStr}</span>
+                ${
+                  t.envio_gratis
+                    ? `<span class="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-300">+ Envío Gratis</span>`
+                    : ''
+                }
+              </div>
+
+              <span class="text-xs font-bold ${agotado ? 'text-amber-400' : 'text-emerald-400'}">
+                Usos: ${t.usos_actuales}/${t.usos_maximos}
+              </span>
+            </div>
+
+            ${t.motivo ? `<p class="mt-1.5 text-xs text-neutral-400">📝 ${t.motivo}</p>` : ''}
+
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-800/80 pt-2.5">
+              <span class="text-[11px] text-neutral-500">
+                ${t.fecha_vencimiento ? `Vence: ${t.fecha_vencimiento}` : 'Sin vencimiento'}
+              </span>
+
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  data-copy-invite="${inviteMsg.replace(/"/g, '&quot;')}"
+                  class="cursor-pointer rounded-lg bg-sky-500/20 px-2.5 py-1 text-xs font-bold text-sky-300 hover:bg-sky-500/30"
+                >
+                  📲 Copiar invitación
+                </button>
+                <button
+                  type="button"
+                  data-toggle-ticket="${t.id}"
+                  data-active="${t.activo}"
+                  class="cursor-pointer rounded-lg px-2.5 py-1 text-xs font-extrabold ${
+                    t.activo ? 'bg-emerald-500/20 text-emerald-300' : 'bg-neutral-800 text-neutral-400'
+                  }"
+                >
+                  ${t.activo ? 'Activo' : 'Pausado'}
+                </button>
+                <button
+                  type="button"
+                  data-delete-ticket="${t.id}"
+                  class="cursor-pointer rounded-lg border border-neutral-800 px-2 py-1 text-xs font-bold text-neutral-400 hover:border-red-500/50 hover:text-red-400"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  document.getElementById('form-new-ticket')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const codigo = (document.getElementById('ticket-codigo') as HTMLInputElement).value
+      .trim()
+      .toUpperCase()
+      .replace(/\s+/g, '-');
+    const motivo = (document.getElementById('ticket-motivo') as HTMLInputElement).value.trim();
+    const tipo = ticketTipoSelect.value;
+    const producto_id =
+      tipo === 'producto_gratis' ? (document.getElementById('ticket-prod-select') as HTMLSelectElement).value : null;
+    const valor =
+      tipo === 'producto_gratis' ? 0 : Number((document.getElementById('ticket-valor') as HTMLInputElement).value || 0);
+    const usos_maximos = Number((document.getElementById('ticket-usos') as HTMLInputElement).value || 1);
+    const fecha_vencimiento = (document.getElementById('ticket-vence') as HTMLInputElement).value || null;
+    const envio_gratis = (document.getElementById('ticket-envio-gratis') as HTMLInputElement).checked;
+
+    const { error } = await supabase.from('tickets_regalo').insert({
+      local_id: localId,
+      codigo,
+      motivo: motivo || null,
+      tipo,
+      producto_id,
+      valor,
+      usos_maximos,
+      fecha_vencimiento,
+      envio_gratis,
+      activo: true,
+    });
+
+    if (error) {
+      alert('Error al crear ticket (verificá que el código no esté repetido): ' + error.message);
+      return;
+    }
+
+    (e.target as HTMLFormElement).reset();
+    document.getElementById('box-ticket-prod')!.classList.remove('hidden');
+    document.getElementById('box-ticket-valor')!.classList.add('hidden');
+    showToast(`🎟️ Ticket ${codigo} creado y listo para canjear.`);
+    loadTicketsData();
+  });
+
+  document.getElementById('tickets-list')?.addEventListener('click', async (e) => {
+    const target = e.target as HTMLElement;
+    const inviteText = target.dataset.copyInvite;
+    const toggleId = target.dataset.toggleTicket;
+    const deleteId = target.dataset.deleteTicket;
+
+    if (inviteText) {
+      await navigator.clipboard.writeText(inviteText);
+      target.textContent = '✓ ¡Copiado!';
+      setTimeout(() => (target.textContent = '📲 Copiar invitación'), 2000);
+    }
+    if (toggleId) {
+      const current = target.dataset.active === 'true';
+      await supabase.from('tickets_regalo').update({ activo: !current }).eq('id', toggleId);
+      loadTicketsData();
+    }
+    if (deleteId && confirm('¿Eliminar este ticket?')) {
+      await supabase.from('tickets_regalo').delete().eq('id', deleteId);
+      loadTicketsData();
+    }
+  });
+
+  // ==========================================
+  // 6. PROMOCIONES POR DÍAS DE LA SEMANA
   // ==========================================
   const promoTipoSelect = document.getElementById('promo-tipo') as HTMLSelectElement;
   const promoAplicaSelect = document.getElementById('promo-aplica') as HTMLSelectElement;
@@ -2352,7 +2669,7 @@ if (!local) {
   });
 
   // ==========================================
-  // 6. CARTA, ALTA DE PLATOS Y STOCK
+  // 7. CARTA, ALTA DE PLATOS Y STOCK
   // ==========================================
   async function loadAdminMenu() {
     const container = document.getElementById('admin-menu-list')!;
