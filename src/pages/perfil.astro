@@ -2,193 +2,169 @@
 import Layout from '../layouts/Layout.astro';
 ---
 
-<Layout title="Mi Perfil | Sistema de Pedidos">
-  <main class="mx-auto max-w-2xl px-4 py-8 sm:py-12">
-    <!-- Barra superior -->
-    <header class="mb-8 flex flex-wrap items-center justify-between gap-3 border-b border-neutral-800 pb-4">
+<Layout title="Mi Perfil y Pedidos | PedidosManager">
+  <main class="mx-auto min-h-screen max-w-4xl px-4 py-8 sm:py-12">
+    <header class="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-neutral-800 pb-4">
       <div>
-        <span class="text-xs font-bold tracking-wider text-amber-400 uppercase">Mi Cuenta</span>
-        <h1 id="header-saludo" class="text-2xl font-extrabold text-white">Cargando perfil...</h1>
+        <span class="text-xs font-bold tracking-wider text-amber-400 uppercase">Cuenta del Cliente</span>
+        <h1 id="cliente-titulo" class="text-2xl font-extrabold text-white">Cargando perfil...</h1>
+        <p id="cliente-subtitulo" class="text-xs text-neutral-400"></p>
       </div>
 
       <div class="flex items-center gap-2">
         <a
           href="/mozza"
-          class="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-black uppercase shadow transition hover:bg-amber-300"
+          class="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-black uppercase hover:bg-amber-300"
         >
-          🍔 Pedir en Mozza
+          🍔 Ir a pedir
         </a>
-
         <button
-          id="btn-logout"
           type="button"
-          class="cursor-pointer rounded-xl border border-neutral-700 bg-neutral-900 px-3.5 py-2 text-xs font-semibold text-neutral-300 transition hover:border-red-500/50 hover:text-red-300"
+          id="btn-logout"
+          class="cursor-pointer rounded-xl border border-neutral-700 bg-neutral-900 px-3.5 py-2 text-xs font-semibold text-neutral-300 hover:border-red-500/50 hover:text-red-300"
         >
           Cerrar sesión
         </button>
       </div>
     </header>
 
-    <!-- Alerta general -->
-    <div id="perfil-alert" class="mb-6 hidden rounded-xl border px-4 py-3 text-sm font-medium"></div>
-
-    <!-- BLOQUE 1: Mis Pedidos (en vivo + historial) -->
-    <section class="mb-8 rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6">
-      <div class="mb-4 flex items-center justify-between">
-        <div>
-          <h2 class="text-lg font-bold text-white">Mis pedidos</h2>
-          <p class="text-xs text-neutral-400">El estado se actualiza automáticamente cuando el local lo acepta</p>
-        </div>
-      </div>
-
-      <div id="pedidos-list" class="space-y-3">
-        <p class="text-sm text-neutral-500">Cargando pedidos...</p>
-      </div>
-    </section>
-
-    <!-- BLOQUE 2: Datos Personales -->
-    <section class="mb-8 rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6">
-      <div class="mb-4 flex items-center justify-between">
-        <h2 class="text-lg font-bold text-white">Datos personales</h2>
-        <span id="badge-dni" class="rounded-full border border-neutral-700 bg-neutral-950 px-3 py-1 text-xs font-mono text-neutral-300">
-          DNI: ---
-        </span>
-      </div>
-
-      <form id="form-datos" class="space-y-4">
-        <div class="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label for="perfil-nombre" class="mb-1 block text-xs font-semibold text-neutral-400 uppercase">Nombre</label>
-            <input
-              id="perfil-nombre"
-              type="text"
-              required
-              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label for="perfil-apellido" class="mb-1 block text-xs font-semibold text-neutral-400 uppercase">Apellido</label>
-            <input
-              id="perfil-apellido"
-              type="text"
-              required
-              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
-            />
-          </div>
-        </div>
-
-        <div>
-          <label for="perfil-telefono" class="mb-1 block text-xs font-semibold text-neutral-400 uppercase">Teléfono / WhatsApp</label>
-          <input
-            id="perfil-telefono"
-            type="tel"
-            required
-            class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
-          />
-        </div>
-
-        <button
-          id="btn-save-datos"
-          type="submit"
-          class="cursor-pointer rounded-xl bg-neutral-800 px-5 py-2.5 text-xs font-bold tracking-wider text-amber-300 uppercase transition hover:bg-neutral-700"
-        >
-          Guardar cambios
-        </button>
-      </form>
-    </section>
-
-    <!-- BLOQUE 3: Direcciones de envío -->
-    <section class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6">
-      <div class="mb-5">
-        <h2 class="text-lg font-bold text-white">Mis direcciones de envío</h2>
-        <p class="text-xs text-neutral-400">
-          Guardá tus direcciones habituales para elegirlas con un clic al hacer tu pedido.
-        </p>
-      </div>
-
-      <div id="direcciones-list" class="mb-6 space-y-3">
-        <p class="text-sm text-neutral-500">Cargando direcciones...</p>
-      </div>
-
-      <form id="form-direccion" class="space-y-3 border-t border-neutral-800 pt-5">
-        <h3 class="text-xs font-bold tracking-wider text-amber-400 uppercase">+ Agregar nueva dirección</h3>
-
-        <div class="grid gap-3 sm:grid-cols-3">
-          <div>
+    <div class="grid gap-8 lg:grid-cols-5">
+      <!-- Columna izquierda: Direcciones + Mapa -->
+      <section class="space-y-6 lg:col-span-2">
+        <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-5">
+          <h2 class="mb-3 text-base font-extrabold text-white">+ Nueva dirección de envío</h2>
+          <form id="form-direccion" class="space-y-3">
             <input
               id="dir-alias"
               type="text"
               placeholder="Alias (Ej: Casa, Trabajo)"
               required
-              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white placeholder-neutral-500 focus:border-amber-400 focus:outline-none"
+              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-xs text-white focus:border-amber-400 focus:outline-none"
             />
-          </div>
-          <div class="sm:col-span-2">
             <input
-              id="dir-direccion"
+              id="dir-calle"
               type="text"
-              placeholder="Calle y altura (Ej: Av. Mitre 1420)"
+              placeholder="Calle y altura (Ej: Av. Mitre 1450)"
               required
-              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white placeholder-neutral-500 focus:border-amber-400 focus:outline-none"
+              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-xs text-white focus:border-amber-400 focus:outline-none"
             />
+            <input
+              id="dir-ref"
+              type="text"
+              placeholder="Piso / Depto / Referencia (opcional)"
+              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-xs text-white focus:border-amber-400 focus:outline-none"
+            />
+
+            <!-- Mapa interactivo para tarifa exacta -->
+            <div class="rounded-2xl border border-neutral-800 bg-neutral-950 p-3">
+              <div class="mb-2 flex items-center justify-between gap-1">
+                <span class="text-[11px] font-bold text-neutral-300">📍 Marcá tu ubicación</span>
+                <button
+                  type="button"
+                  id="btn-gps-dir"
+                  class="cursor-pointer rounded-lg border border-sky-400/50 bg-sky-500/15 px-2 py-1 text-[10px] font-bold text-sky-300 hover:bg-sky-500/25"
+                >
+                  🎯 Usar mi GPS
+                </button>
+              </div>
+              <div id="perfil-dir-map" class="z-10 h-44 w-full overflow-hidden rounded-xl border border-neutral-800"></div>
+              <p id="dir-coords-status" class="mt-1.5 text-[10px] text-neutral-500">
+                Tocá el mapa o arrastrá el pin hasta tu puerta.
+              </p>
+            </div>
+
+            <button
+              type="submit"
+              class="w-full cursor-pointer rounded-xl bg-amber-400 py-2.5 text-xs font-extrabold text-black uppercase hover:bg-amber-300"
+            >
+              Guardar dirección
+            </button>
+          </form>
+        </div>
+
+        <div class="rounded-3xl border border-neutral-800 bg-neutral-900/60 p-5">
+          <h2 class="mb-3 text-base font-extrabold text-white">Mis direcciones guardadas</h2>
+          <div id="direcciones-list" class="space-y-2.5">
+            <p class="text-xs text-neutral-500">Cargando direcciones...</p>
           </div>
         </div>
+      </section>
 
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <input
-            id="dir-referencia"
-            type="text"
-            placeholder="Referencia opcional (Piso, depto, reja negra...)"
-            class="flex-1 rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white placeholder-neutral-500 focus:border-amber-400 focus:outline-none"
-          />
-
-          <label class="flex cursor-pointer items-center gap-2 text-xs text-neutral-300 select-none">
-            <input id="dir-principal" type="checkbox" class="h-4 w-4 accent-amber-400" />
-            Marcar como principal
-          </label>
+      <!-- Columna derecha: Pedidos en vivo e historial -->
+      <section class="space-y-4 lg:col-span-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-extrabold text-white">Mis Pedidos (En vivo)</h2>
+          <span class="text-xs text-neutral-400">Se actualiza automático</span>
         </div>
-
-        <button
-          id="btn-add-dir"
-          type="submit"
-          class="w-full cursor-pointer rounded-xl bg-amber-400 py-3 text-xs font-extrabold tracking-wider text-black uppercase transition hover:bg-amber-300"
-        >
-          Guardar dirección
-        </button>
-      </form>
-    </section>
+        <div id="mis-pedidos-list" class="space-y-4">
+          <p class="text-sm text-neutral-500">Cargando tus pedidos...</p>
+        </div>
+      </section>
+    </div>
   </main>
 </Layout>
 
 <script>
   import { supabase } from '../lib/supabase';
 
-  let currentUserId = '';
-  const formatMoney = (n: number) => '$' + Number(n).toLocaleString('es-AR');
+  let userId = '';
+  let pedidosCache: any[] = [];
+  let selectedDirLat: number | null = null;
+  let selectedDirLng: number | null = null;
+  let perfilMap: any = null;
+  let perfilMarker: any = null;
 
-  const alertBox = document.getElementById('perfil-alert') as HTMLDivElement;
-  const direccionesList = document.getElementById('direcciones-list') as HTMLDivElement;
-  const pedidosList = document.getElementById('pedidos-list') as HTMLDivElement;
+  const formatMoney = (n: number) => '$' + Math.round(Number(n)).toLocaleString('es-AR');
 
-  function showAlert(message: string, isError = false) {
-    alertBox.textContent = message;
-    alertBox.classList.remove('hidden', 'border-red-500/40', 'bg-red-500/10', 'text-red-300', 'border-emerald-500/40', 'bg-emerald-500/10', 'text-emerald-300');
-    if (isError) {
-      alertBox.classList.add('border-red-500/40', 'bg-red-500/10', 'text-red-300');
-    } else {
-      alertBox.classList.add('border-emerald-500/40', 'bg-emerald-500/10', 'text-emerald-300');
-    }
-    setTimeout(() => alertBox.classList.add('hidden'), 4000);
+  function initPerfilMap() {
+    const L = (window as any).L;
+    if (!L || perfilMap) return;
+
+    const defaultLat = -27.3671;
+    const defaultLng = -55.8961;
+
+    perfilMap = L.map('perfil-dir-map').setView([defaultLat, defaultLng], 14);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap',
+    }).addTo(perfilMap);
+
+    perfilMarker = L.marker([defaultLat, defaultLng], { draggable: true }).addTo(perfilMap);
+
+    const updatePin = (lat: number, lng: number) => {
+      selectedDirLat = lat;
+      selectedDirLng = lng;
+      perfilMarker.setLatLng([lat, lng]);
+      const status = document.getElementById('dir-coords-status');
+      if (status) {
+        status.textContent = `✓ Ubicación marcada (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+        status.className = 'mt-1.5 text-[10px] font-semibold text-emerald-400';
+      }
+    };
+
+    perfilMarker.on('dragend', () => {
+      const pos = perfilMarker.getLatLng();
+      updatePin(pos.lat, pos.lng);
+    });
+
+    perfilMap.on('click', (e: any) => {
+      updatePin(e.latlng.lat, e.latlng.lng);
+    });
+
+    document.getElementById('btn-gps-dir')?.addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        alert('Tu navegador no soporta GPS.');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude } = pos.coords;
+          perfilMap.setView([latitude, longitude], 16);
+          updatePin(latitude, longitude);
+        },
+        () => alert('No se pudo obtener tu ubicación. Marcá el punto manualmente en el mapa.')
+      );
+    });
   }
-
-  const ESTADO_BADGE: Record<string, { label: string; classes: string }> = {
-    pendiente: { label: '⏳ Esperando confirmación', classes: 'bg-amber-400/20 text-amber-300 border-amber-400/40' },
-    preparando: { label: '👨‍🍳 Aceptado — En cocina', classes: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' },
-    en_camino: { label: '🛵 En camino', classes: 'bg-sky-500/20 text-sky-300 border-sky-500/40' },
-    entregado: { label: '✅ Entregado', classes: 'bg-neutral-800 text-neutral-400 border-neutral-700' },
-    cancelado: { label: '❌ Cancelado', classes: 'bg-red-500/20 text-red-300 border-red-500/40' },
-  };
 
   async function initPerfil() {
     const { data: { user } } = await supabase.auth.getUser();
@@ -196,216 +172,216 @@ import Layout from '../layouts/Layout.astro';
       window.location.href = '/';
       return;
     }
-    currentUserId = user.id;
+    userId = user.id;
 
     const { data: cliente } = await supabase
       .from('clientes')
       .select('*')
-      .eq('id', currentUserId)
+      .eq('id', userId)
       .single();
 
     if (cliente) {
-      (document.getElementById('header-saludo') as HTMLElement).textContent = `Hola, ${cliente.nombre}`;
-      (document.getElementById('badge-dni') as HTMLElement).textContent = `DNI: ${cliente.dni}`;
-      (document.getElementById('perfil-nombre') as HTMLInputElement).value = cliente.nombre;
-      (document.getElementById('perfil-apellido') as HTMLInputElement).value = cliente.apellido;
-      (document.getElementById('perfil-telefono') as HTMLInputElement).value = cliente.telefono;
+      (document.getElementById('cliente-titulo') as HTMLElement).textContent =
+        `${cliente.nombre} ${cliente.apellido}`;
+      (document.getElementById('cliente-subtitulo') as HTMLElement).textContent =
+        `DNI: ${cliente.dni} • Tel: ${cliente.telefono}`;
     }
 
+    initPerfilMap();
     await Promise.all([loadDirecciones(), loadMisPedidos()]);
-
-    // Escuchar actualizaciones en vivo de los pedidos del cliente
-    supabase
-      .channel(`cliente-pedidos-${currentUserId}`)
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'pedidos', filter: `cliente_id=eq.${currentUserId}` },
-        () => loadMisPedidos()
-      )
-      .subscribe();
+    subscribeMyOrders();
   }
 
-  async function loadMisPedidos() {
-    const { data: pedidos } = await supabase
-      .from('pedidos')
-      .select(`
-        id, numero_pedido, tipo_entrega, metodo_pago, total, estado, created_at,
-        locales ( nombre, slug ),
-        pedido_items ( nombre_producto, variante, cantidad )
-      `)
-      .eq('cliente_id', currentUserId)
-      .order('created_at', { ascending: false })
-      .limit(5);
-
-    if (!pedidos || pedidos.length === 0) {
-      pedidosList.innerHTML = `
-        <div class="rounded-2xl border border-dashed border-neutral-800 p-4 text-center text-sm text-neutral-500">
-          Todavía no realizaste ningún pedido. ¡Tocá "Pedir en Mozza" arriba para empezar!
-        </div>
-      `;
-      return;
-    }
-
-    pedidosList.innerHTML = pedidos
-      .map((p: any) => {
-        const badge = ESTADO_BADGE[p.estado] || ESTADO_BADGE.pendiente;
-        const fecha = new Date(p.created_at).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-        const resumen = (p.pedido_items || [])
-          .map((i: any) => `${i.cantidad}x ${i.nombre_producto}${i.variante ? ` (${i.variante})` : ''}`)
-          .join(', ');
-
-        return `
-          <div class="rounded-2xl border border-neutral-800 bg-neutral-950 p-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <span class="font-mono text-sm font-extrabold text-white">#${p.numero_pedido}</span>
-                <span class="text-xs font-bold text-amber-400">${p.locales?.nombre || 'Local'}</span>
-                <span class="text-[11px] text-neutral-500">${fecha} hs</span>
-              </div>
-              <span class="rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${badge.classes}">
-                ${badge.label}
-              </span>
-            </div>
-            <p class="mt-2 text-xs text-neutral-300">${resumen}</p>
-            <div class="mt-2 flex items-center justify-between border-t border-neutral-900 pt-2 text-xs">
-              <span class="text-neutral-500 uppercase">${p.tipo_entrega} • ${p.metodo_pago}</span>
-              <span class="font-extrabold text-amber-400">${formatMoney(p.total)}</span>
-            </div>
-          </div>
-        `;
-      })
-      .join('');
-  }
+  document.getElementById('btn-logout')?.addEventListener('click', async () => {
+    await supabase.auth.signOut();
+    window.location.href = '/';
+  });
 
   async function loadDirecciones() {
-    const { data: dirs, error } = await supabase
+    const listEl = document.getElementById('direcciones-list')!;
+    const { data: dirs } = await supabase
       .from('direcciones')
       .select('*')
-      .eq('cliente_id', currentUserId)
+      .eq('cliente_id', userId)
       .order('es_principal', { ascending: false })
-      .order('created_at', { ascending: true });
-
-    if (error) {
-      direccionesList.innerHTML = `<p class="text-sm text-red-400">Error al cargar direcciones.</p>`;
-      return;
-    }
+      .order('created_at', { ascending: false });
 
     if (!dirs || dirs.length === 0) {
-      direccionesList.innerHTML = `
-        <div class="rounded-2xl border border-dashed border-neutral-800 p-4 text-center text-sm text-neutral-500">
-          Todavía no tenés direcciones guardadas. Agregá la primera abajo.
-        </div>
-      `;
+      listEl.innerHTML = `<p class="text-xs text-neutral-500">Todavía no guardaste direcciones.</p>`;
       return;
     }
 
-    direccionesList.innerHTML = dirs
+    listEl.innerHTML = dirs
       .map(
         (d) => `
-        <div class="flex items-start justify-between gap-3 rounded-2xl border ${
-          d.es_principal ? 'border-amber-400/50 bg-amber-400/5' : 'border-neutral-800 bg-neutral-950'
-        } p-4">
+        <div class="flex items-center justify-between gap-2 rounded-2xl border border-neutral-800 bg-neutral-950 p-3">
           <div>
-            <div class="flex items-center gap-2">
-              <span class="font-bold text-white">${d.alias}</span>
-              ${
-                d.es_principal
-                  ? '<span class="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-black uppercase">Principal</span>'
-                  : ''
-              }
-            </div>
-            <p class="mt-1 text-sm text-neutral-200">${d.direccion}</p>
-            ${d.referencia ? `<p class="mt-0.5 text-xs text-neutral-400">${d.referencia}</p>` : ''}
+            <p class="text-xs font-extrabold text-amber-300">${d.alias} ${d.lat ? '📍' : ''}</p>
+            <p class="text-xs text-white">${d.direccion}</p>
+            ${d.referencia ? `<p class="text-[11px] text-neutral-400">${d.referencia}</p>` : ''}
           </div>
-
-          <div class="flex shrink-0 items-center gap-2">
-            ${
-              !d.es_principal
-                ? `<button type="button" data-set-main="${d.id}" class="cursor-pointer rounded-lg border border-neutral-700 px-2.5 py-1 text-[11px] font-semibold text-neutral-300 hover:border-amber-400 hover:text-amber-300">Principal</button>`
-                : ''
-            }
-            <button type="button" data-delete-dir="${d.id}" class="cursor-pointer rounded-lg border border-neutral-800 px-2.5 py-1 text-[11px] font-semibold text-neutral-400 hover:border-red-500/50 hover:text-red-400">
-              Borrar
-            </button>
-          </div>
+          <button type="button" data-del-dir="${d.id}" class="cursor-pointer rounded-lg border border-neutral-800 px-2 py-1 text-[11px] text-neutral-400 hover:border-red-500/50 hover:text-red-400">
+            ✕
+          </button>
         </div>
       `
       )
       .join('');
   }
 
-  document.getElementById('form-datos')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const nombre = (document.getElementById('perfil-nombre') as HTMLInputElement).value.trim();
-    const apellido = (document.getElementById('perfil-apellido') as HTMLInputElement).value.trim();
-    const telefono = (document.getElementById('perfil-telefono') as HTMLInputElement).value.trim();
-
-    const { error } = await supabase
-      .from('clientes')
-      .update({ nombre, apellido, telefono })
-      .eq('id', currentUserId);
-
-    if (error) {
-      showAlert('No se pudieron actualizar los datos.', true);
-      return;
-    }
-
-    (document.getElementById('header-saludo') as HTMLElement).textContent = `Hola, ${nombre}`;
-    showAlert('Datos actualizados correctamente.');
-  });
-
   document.getElementById('form-direccion')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const alias = (document.getElementById('dir-alias') as HTMLInputElement).value.trim();
-    const direccion = (document.getElementById('dir-direccion') as HTMLInputElement).value.trim();
-    const referencia = (document.getElementById('dir-referencia') as HTMLInputElement).value.trim();
-    const esPrincipal = (document.getElementById('dir-principal') as HTMLInputElement).checked;
-
-    if (esPrincipal) {
-      await supabase.from('direcciones').update({ es_principal: false }).eq('cliente_id', currentUserId);
-    }
+    const direccion = (document.getElementById('dir-calle') as HTMLInputElement).value.trim();
+    const referencia = (document.getElementById('dir-ref') as HTMLInputElement).value.trim();
 
     const { error } = await supabase.from('direcciones').insert({
-      cliente_id: currentUserId,
+      cliente_id: userId,
       alias,
       direccion,
       referencia: referencia || null,
-      es_principal: esPrincipal,
+      lat: selectedDirLat,
+      lng: selectedDirLng,
+      es_principal: true,
     });
 
     if (error) {
-      showAlert('Error al guardar la dirección: ' + error.message, true);
+      alert('Error al guardar dirección: ' + error.message);
       return;
     }
 
     (e.target as HTMLFormElement).reset();
-    showAlert('Dirección guardada.');
-    await loadDirecciones();
+    selectedDirLat = null;
+    selectedDirLng = null;
+    loadDirecciones();
   });
 
-  direccionesList.addEventListener('click', async (e) => {
+  document.getElementById('direcciones-list')?.addEventListener('click', async (e) => {
     const target = e.target as HTMLElement;
-    const deleteId = target.dataset.deleteDir;
-    const mainId = target.dataset.setMain;
-
-    if (deleteId) {
-      await supabase.from('direcciones').delete().eq('id', deleteId);
-      showAlert('Dirección eliminada.');
-      await loadDirecciones();
-    }
-
-    if (mainId) {
-      await supabase.from('direcciones').update({ es_principal: false }).eq('cliente_id', currentUserId);
-      await supabase.from('direcciones').update({ es_principal: true }).eq('id', mainId);
-      showAlert('Dirección principal actualizada.');
-      await loadDirecciones();
-    }
+    const delId = target.dataset.delDir;
+    if (!delId) return;
+    await supabase.from('direcciones').delete().eq('id', delId);
+    loadDirecciones();
   });
 
-  document.getElementById('btn-logout')?.addEventListener('click', async () => {
-    await supabase.auth.signOut();
-    window.location.href = '/';
+  function renderStatusBadge(estado: string, cadeteNombre?: string) {
+    switch (estado) {
+      case 'pendiente':
+        return `<span class="rounded-full bg-amber-400/20 px-3 py-1 text-xs font-extrabold text-amber-300">⏳ Esperando confirmación</span>`;
+      case 'preparando':
+        return `<span class="rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-extrabold text-emerald-300">👨‍🍳 En cocina / preparando</span>`;
+      case 'en_camino':
+        return `<span class="rounded-full bg-sky-500/20 px-3 py-1 text-xs font-extrabold text-sky-300">🛵 En camino${cadeteNombre ? ` (${cadeteNombre})` : ''}</span>`;
+      case 'entregado':
+        return `<span class="rounded-full bg-neutral-800 px-3 py-1 text-xs font-bold text-neutral-300">✔ Entregado</span>`;
+      case 'cancelado':
+        return `<span class="rounded-full bg-red-500/20 px-3 py-1 text-xs font-bold text-red-300">✕ Cancelado</span>`;
+      default:
+        return `<span class="rounded-full bg-neutral-800 px-3 py-1 text-xs text-neutral-300">${estado}</span>`;
+    }
+  }
+
+  async function loadMisPedidos() {
+    const listEl = document.getElementById('mis-pedidos-list')!;
+    const { data: pedidos } = await supabase
+      .from('pedidos')
+      .select(`
+        *,
+        locales ( nombre, slug ),
+        cadetes ( nombre ),
+        pedido_items ( producto_id, nombre_producto, variante, cantidad, precio_unitario )
+      `)
+      .eq('cliente_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(15);
+
+    pedidosCache = pedidos || [];
+
+    if (pedidosCache.length === 0) {
+      listEl.innerHTML = `<p class="rounded-2xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-500">Todavía no hiciste ningún pedido.</p>`;
+      return;
+    }
+
+    listEl.innerHTML = pedidosCache
+      .map((p) => {
+        const fecha = new Date(p.created_at).toLocaleString('es-AR', {
+          day: '2-digit',
+          month: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+        const itemsHtml = (p.pedido_items || [])
+          .map(
+            (i: any) =>
+              `<li class="flex justify-between text-xs text-neutral-300"><span>${i.cantidad}x ${i.nombre_producto} ${i.variante ? `(${i.variante})` : ''}</span><span>${formatMoney(i.precio_unitario * i.cantidad)}</span></li>`
+          )
+          .join('');
+
+        return `
+          <article class="rounded-2xl border ${
+            ['pendiente', 'preparando', 'en_camino'].includes(p.estado)
+              ? 'border-amber-400/50 bg-neutral-900'
+              : 'border-neutral-800 bg-neutral-900/60'
+          } p-5">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800 pb-2.5">
+              <div>
+                <span class="font-mono text-base font-extrabold text-white">#${p.numero_pedido}</span>
+                <span class="ml-2 text-xs text-neutral-400">${p.locales?.nombre || ''} • ${fecha} hs</span>
+              </div>
+              ${renderStatusBadge(p.estado, p.cadetes?.nombre)}
+            </div>
+
+            <ul class="space-y-1.5 border-b border-neutral-800 pb-3">
+              ${itemsHtml}
+            </ul>
+
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span class="text-xs text-neutral-400 uppercase">${p.tipo_entrega} • ${p.metodo_pago}</span>
+                <p class="text-lg font-extrabold text-amber-400">${formatMoney(p.total)}</p>
+              </div>
+
+              ${
+                p.locales?.slug
+                  ? `<button type="button" data-repeat-order="${p.id}" class="cursor-pointer rounded-xl border border-amber-400/50 bg-amber-400/10 px-3.5 py-2 text-xs font-extrabold text-amber-300 hover:bg-amber-400 hover:text-black">
+                       🔄 Repetir pedido
+                     </button>`
+                  : ''
+              }
+            </div>
+          </article>
+        `;
+      })
+      .join('');
+  }
+
+  document.getElementById('mis-pedidos-list')?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-repeat-order]');
+    if (!btn) return;
+
+    const order = pedidosCache.find((o) => o.id === btn.dataset.repeatOrder);
+    if (!order || !order.locales?.slug) return;
+
+    const itemsToRepeat = (order.pedido_items || []).map((i: any) => ({
+      productoId: i.producto_id,
+      variante: i.variante || '',
+      cantidad: i.cantidad,
+    }));
+
+    localStorage.setItem(`repeat_cart_${order.locales.slug}`, JSON.stringify(itemsToRepeat));
+    window.location.href = `/${order.locales.slug}`;
   });
+
+  function subscribeMyOrders() {
+    supabase
+      .channel(`cliente-orders-${userId}`)
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'pedidos', filter: `cliente_id=eq.${userId}` },
+        () => loadMisPedidos()
+      )
+      .subscribe();
+  }
 
   initPerfil();
 </script>

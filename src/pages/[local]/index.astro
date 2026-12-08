@@ -22,6 +22,7 @@ if (!local) {
   <div
     id="app-local"
     data-local-id={local.id}
+    data-local-slug={local.slug}
     data-local-nombre={local.nombre}
     data-local-lat={local.lat ?? -27.3671}
     data-local-lng={local.lng ?? -55.8961}
@@ -128,6 +129,63 @@ if (!local) {
       </div>
     </div>
 
+    <!-- Modal Armador de Pizza Mitad y Mitad -->
+    <div
+      id="half-modal"
+      class="fixed inset-0 z-50 hidden items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+    >
+      <div class="w-full max-w-md rounded-t-3xl border border-neutral-800 bg-neutral-900 p-6 shadow-2xl sm:rounded-3xl">
+        <div class="mb-4 flex items-center justify-between border-b border-neutral-800 pb-3">
+          <div>
+            <span class="text-[11px] font-bold text-amber-400 uppercase">Combiná 2 sabores</span>
+            <h2 class="text-lg font-extrabold text-white">🍕 Pizza Mitad y Mitad</h2>
+          </div>
+          <button
+            type="button"
+            id="btn-close-half"
+            class="cursor-pointer rounded-lg px-2.5 py-1 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-white"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <label for="select-half-1" class="mb-1.5 block text-xs font-bold text-neutral-400 uppercase">
+              Primera mitad (1/2)
+            </label>
+            <select
+              id="select-half-1"
+              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-3 text-sm font-semibold text-white focus:border-amber-400 focus:outline-none"
+            ></select>
+          </div>
+
+          <div>
+            <label for="select-half-2" class="mb-1.5 block text-xs font-bold text-neutral-400 uppercase">
+              Segunda mitad (1/2)
+            </label>
+            <select
+              id="select-half-2"
+              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-3 text-sm font-semibold text-white focus:border-amber-400 focus:outline-none"
+            ></select>
+          </div>
+
+          <div class="flex items-center justify-between rounded-2xl border border-neutral-800 bg-neutral-950 px-4 py-3">
+            <span class="text-xs text-neutral-400">Precio pizza entera combinada:</span>
+            <span id="half-combo-price" class="text-xl font-extrabold text-amber-400">$0</span>
+          </div>
+
+          <button
+            type="button"
+            id="btn-add-half-combo"
+            class="w-full cursor-pointer rounded-xl bg-amber-400 py-3.5 text-sm font-extrabold text-black uppercase shadow-lg hover:bg-amber-300"
+          >
+            + Agregar Pizza Combinada
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Modal de Checkout -->
     <div
       id="checkout-modal"
@@ -145,10 +203,10 @@ if (!local) {
           </button>
         </div>
 
-        <!-- Resumen de ítems -->
+        <!-- Resumen de ítems con personalización -->
         <div
           id="checkout-items"
-          class="mb-5 space-y-2 rounded-2xl border border-neutral-800 bg-neutral-950 p-3.5 text-sm"
+          class="mb-5 space-y-3 rounded-2xl border border-neutral-800 bg-neutral-950 p-3.5 text-sm"
         ></div>
 
         <form id="form-checkout" class="space-y-4">
@@ -190,7 +248,6 @@ if (!local) {
               ></select>
             </div>
 
-            <!-- Selector de zona / tarifa de envío -->
             <div id="box-zona-envio" class="hidden">
               <div class="mb-1.5 flex items-center justify-between">
                 <label for="select-zona" class="text-xs font-bold text-sky-300 uppercase">
@@ -244,15 +301,15 @@ if (!local) {
             </div>
           </div>
 
-          <!-- Aclaraciones -->
+          <!-- Aclaraciones generales -->
           <div>
             <label for="checkout-notas" class="mb-1.5 block text-xs font-bold text-neutral-400 uppercase">
-              Aclaraciones (opcional)
+              Aclaraciones generales / pago (opcional)
             </label>
             <input
               id="checkout-notas"
               type="text"
-              placeholder="Ej: Sin cebolla, pago con $20.000, tocar timbre..."
+              placeholder="Ej: Pago con $20.000, tocar timbre, etc."
               class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white placeholder-neutral-500 focus:border-amber-400 focus:outline-none"
             />
           </div>
@@ -338,6 +395,7 @@ if (!local) {
 
   const appEl = document.getElementById('app-local') as HTMLElement;
   const localId = appEl.dataset.localId!;
+  const localSlug = appEl.dataset.localSlug!;
   const localLat = Number(appEl.dataset.localLat || -27.3671);
   const localLng = Number(appEl.dataset.localLng || -55.8961);
 
@@ -379,9 +437,11 @@ if (!local) {
     categoriaId: string;
     nombre: string;
     variante: string;
+    notasItem: string;
     precioEfectivo: number;
     precioLista: number;
     cantidad: number;
+    editingNote?: boolean;
   }
 
   let currentUserId = '';
@@ -392,9 +452,9 @@ if (!local) {
   let zonasList: ZonaEnvio[] = [];
   let cart: CartItem[] = [];
 
+  const QUICK_MODS = ['Sin cebolla', 'Sin tomate', 'Sin lechuga', 'Sin morrón', 'Sin ajo', 'Sin aderezos'];
   const formatMoney = (n: number) => '$' + Math.round(Number(n)).toLocaleString('es-AR');
 
-  // Cálculo de distancia en metros (fórmula de Haversine)
   function getDistanceMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
     const R = 6371000;
     const toRad = (deg: number) => (deg * Math.PI) / 180;
@@ -512,6 +572,43 @@ if (!local) {
     }
 
     await Promise.all([loadCatalogoAndPromos(), loadDireccionesSelect(), loadZonasSelect()]);
+    restoreRepeatOrderIfAny();
+  }
+
+  function restoreRepeatOrderIfAny() {
+    const storageKey = `repeat_cart_${localSlug}`;
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return;
+    localStorage.removeItem(storageKey);
+
+    try {
+      const savedItems: any[] = JSON.parse(raw);
+      for (const s of savedItems) {
+        const prod = productosList.find((p) => p.id === s.productoId);
+        if (!prod) continue;
+        const isMitad = s.variante === '1/2 Pizza';
+        const precioEfectivo = isMitad && prod.precio_mitad_efectivo ? prod.precio_mitad_efectivo : prod.precio_efectivo;
+        const precioLista = isMitad && prod.precio_mitad_lista ? prod.precio_mitad_lista : prod.precio_lista;
+
+        cart.push({
+          key: `${prod.id}-${s.variante || ''}-${Date.now()}-${Math.random()}`,
+          productoId: prod.id,
+          categoriaId: prod.categoria_id,
+          nombre: prod.nombre,
+          variante: s.variante || '',
+          notasItem: '',
+          precioEfectivo,
+          precioLista,
+          cantidad: Number(s.cantidad) || 1,
+        });
+      }
+      if (cart.length > 0) {
+        updateCartUI();
+        renderCheckoutItems();
+        checkoutModal.classList.remove('hidden');
+        checkoutModal.classList.add('flex');
+      }
+    } catch {}
   }
 
   async function loadCatalogoAndPromos() {
@@ -630,9 +727,22 @@ if (!local) {
     container.innerHTML = categoriasList
       .map((cat) => {
         const items = productosList.filter((p) => p.categoria_id === cat.id);
+        const halfPizzasInCat = items.filter((p) => Number(p.precio_mitad_efectivo) > 0);
+        const showHalfBuilder = halfPizzasInCat.length >= 2;
+
         return `
           <section id="cat-${cat.id}" class="scroll-mt-32">
-            <h2 class="mb-4 border-b border-neutral-800 pb-2 text-xl font-extrabold text-amber-400 uppercase">${cat.nombre}</h2>
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800 pb-2">
+              <h2 class="text-xl font-extrabold text-amber-400 uppercase">${cat.nombre}</h2>
+              ${
+                showHalfBuilder
+                  ? `<button type="button" data-open-half-builder="${cat.id}" class="cursor-pointer rounded-xl border border-amber-400 bg-amber-400/15 px-3.5 py-1.5 text-xs font-extrabold text-amber-300 transition hover:bg-amber-400 hover:text-black">
+                       🍕 Armar Mitad y Mitad
+                     </button>`
+                  : ''
+              }
+            </div>
+
             <div class="grid gap-3 sm:grid-cols-2">
               ${items
                 .map((p) => {
@@ -698,6 +808,87 @@ if (!local) {
       .join('');
   }
 
+  // ==========================================
+  // ARMADOR DE PIZZA MITAD Y MITAD
+  // ==========================================
+  const halfModal = document.getElementById('half-modal')!;
+  const selectHalf1 = document.getElementById('select-half-1') as HTMLSelectElement;
+  const selectHalf2 = document.getElementById('select-half-2') as HTMLSelectElement;
+
+  function updateHalfComboPreview() {
+    const p1 = productosList.find((p) => p.id === selectHalf1.value);
+    const p2 = productosList.find((p) => p.id === selectHalf2.value);
+    if (!p1 || !p2) return;
+
+    const unit1 =
+      metodoPago === 'efectivo' ? Number(p1.precio_mitad_efectivo || 0) : Number(p1.precio_mitad_lista || 0);
+    const unit2 =
+      metodoPago === 'efectivo' ? Number(p2.precio_mitad_efectivo || 0) : Number(p2.precio_mitad_lista || 0);
+
+    (document.getElementById('half-combo-price') as HTMLElement).textContent = formatMoney(unit1 + unit2);
+  }
+
+  function openHalfBuilder(catId: string) {
+    const halves = productosList.filter((p) => p.categoria_id === catId && Number(p.precio_mitad_efectivo) > 0);
+    if (halves.length < 2) return;
+
+    const optionsHtml = halves
+      .map((p) => {
+        const price =
+          metodoPago === 'efectivo' ? Number(p.precio_mitad_efectivo) : Number(p.precio_mitad_lista);
+        return `<option value="${p.id}">1/2 ${p.nombre} (${formatMoney(price)})</option>`;
+      })
+      .join('');
+
+    selectHalf1.innerHTML = optionsHtml;
+    selectHalf2.innerHTML = optionsHtml;
+    selectHalf2.selectedIndex = 1;
+    updateHalfComboPreview();
+
+    halfModal.classList.remove('hidden');
+    halfModal.classList.add('flex');
+  }
+
+  selectHalf1.addEventListener('change', updateHalfComboPreview);
+  selectHalf2.addEventListener('change', updateHalfComboPreview);
+
+  document.getElementById('btn-close-half')?.addEventListener('click', () => {
+    halfModal.classList.add('hidden');
+    halfModal.classList.remove('flex');
+  });
+
+  document.getElementById('btn-add-half-combo')?.addEventListener('click', () => {
+    const p1 = productosList.find((p) => p.id === selectHalf1.value);
+    const p2 = productosList.find((p) => p.id === selectHalf2.value);
+    if (!p1 || !p2) return;
+
+    const variante = `1/2 ${p1.nombre} + 1/2 ${p2.nombre}`;
+    const precioEfectivo = Number(p1.precio_mitad_efectivo || 0) + Number(p2.precio_mitad_efectivo || 0);
+    const precioLista = Number(p1.precio_mitad_lista || 0) + Number(p2.precio_mitad_lista || 0);
+    const key = `combo-${p1.id}-${p2.id}`;
+
+    const existing = cart.find((i) => i.key === key && !i.notasItem);
+    if (existing) {
+      existing.cantidad++;
+    } else {
+      cart.push({
+        key,
+        productoId: p1.id,
+        categoriaId: p1.categoria_id,
+        nombre: 'Pizza Mitad y Mitad',
+        variante,
+        notasItem: '',
+        precioEfectivo,
+        precioLista,
+        cantidad: 1,
+      });
+    }
+
+    halfModal.classList.add('hidden');
+    halfModal.classList.remove('flex');
+    updateCartUI();
+  });
+
   async function loadDireccionesSelect() {
     const select = document.getElementById('select-direccion') as HTMLSelectElement;
     const { data: dirs } = await supabase
@@ -743,8 +934,14 @@ if (!local) {
   btnEf.addEventListener('click', () => setMetodoPago('efectivo'));
   btnVi.addEventListener('click', () => setMetodoPago('virtual'));
 
-  // Agregar productos al carrito
+  // Clicks en catálogo (Agregar producto o abrir armador mitad y mitad)
   document.getElementById('menu-container')?.addEventListener('click', (e) => {
+    const halfBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-open-half-builder]');
+    if (halfBtn) {
+      openHalfBuilder(halfBtn.dataset.openHalfBuilder!);
+      return;
+    }
+
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-add]');
     if (!btn) return;
 
@@ -763,7 +960,7 @@ if (!local) {
     const precioLista = esMitad && prod.precio_mitad_lista ? prod.precio_mitad_lista : prod.precio_lista;
     const key = `${prod.id}-${variante}`;
 
-    const existing = cart.find((item) => item.key === key);
+    const existing = cart.find((item) => item.key === key && !item.notasItem);
     if (existing) {
       existing.cantidad++;
     } else {
@@ -773,6 +970,7 @@ if (!local) {
         categoriaId: prod.categoria_id,
         nombre: prod.nombre,
         variante,
+        notasItem: '',
         precioEfectivo,
         precioLista,
         cantidad: 1,
@@ -835,25 +1033,50 @@ if (!local) {
 
   function renderCheckoutItems() {
     checkoutItemsEl.innerHTML = cart
-      .map((item) => {
+      .map((item, idx) => {
         const { finalTotal, rawTotal, promoApplied } = calcItemTotals(item);
+        const chipsHtml = QUICK_MODS.map((mod) => {
+          const active = item.notasItem.includes(mod);
+          return `<button type="button" data-toggle-mod="${idx}" data-mod="${mod}" class="cursor-pointer rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+            active
+              ? 'border-amber-400 bg-amber-400 text-black'
+              : 'border-neutral-700 bg-neutral-900 text-neutral-400 hover:border-neutral-500'
+          }">${mod}</button>`;
+        }).join('');
+
         return `
-          <div class="flex items-center justify-between gap-2 border-b border-neutral-800/70 pb-2 last:border-0 last:pb-0">
-            <div>
-              <p class="font-bold text-white">
-                ${item.cantidad}x ${item.nombre} ${item.variante ? `<span class="text-xs text-amber-300">(${item.variante})</span>` : ''}
-              </p>
-              <div class="flex items-center gap-2 text-xs">
-                <span class="font-bold text-amber-400">${formatMoney(finalTotal)}</span>
-                ${finalTotal < rawTotal ? `<span class="text-neutral-500 line-through">${formatMoney(rawTotal)}</span>` : ''}
-                ${promoApplied ? `<span class="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">${promoApplied.nombre}</span>` : ''}
+          <div class="border-b border-neutral-800/70 pb-3 last:border-0 last:pb-0">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <p class="font-bold text-white">
+                  ${item.cantidad}x ${item.nombre} ${item.variante ? `<span class="text-xs text-amber-300">(${item.variante})</span>` : ''}
+                </p>
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                  <span class="font-bold text-amber-400">${formatMoney(finalTotal)}</span>
+                  ${finalTotal < rawTotal ? `<span class="text-neutral-500 line-through">${formatMoney(rawTotal)}</span>` : ''}
+                  ${promoApplied ? `<span class="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">${promoApplied.nombre}</span>` : ''}
+                </div>
+                ${item.notasItem ? `<p class="mt-1 text-[11px] font-semibold text-amber-300">✏️ ${item.notasItem}</p>` : ''}
+              </div>
+
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-toggle-edit-note="${idx}" class="cursor-pointer rounded-lg border border-neutral-700 px-2 py-1 text-[11px] font-bold text-neutral-300 hover:border-amber-400" title="Quitar ingredientes o aclarar">
+                  ✏️
+                </button>
+                <button type="button" data-qty-minus="${idx}" class="cursor-pointer rounded-lg bg-neutral-800 px-2.5 py-1 text-xs font-bold text-white">-</button>
+                <span class="w-5 text-center text-xs font-bold">${item.cantidad}</span>
+                <button type="button" data-qty-plus="${idx}" class="cursor-pointer rounded-lg bg-neutral-800 px-2.5 py-1 text-xs font-bold text-white">+</button>
               </div>
             </div>
-            <div class="flex items-center gap-1.5">
-              <button type="button" data-qty-minus="${item.key}" class="cursor-pointer rounded-lg bg-neutral-800 px-2.5 py-1 text-xs font-bold text-white">-</button>
-              <span class="w-5 text-center text-xs font-bold">${item.cantidad}</span>
-              <button type="button" data-qty-plus="${item.key}" class="cursor-pointer rounded-lg bg-neutral-800 px-2.5 py-1 text-xs font-bold text-white">+</button>
-            </div>
+
+            ${
+              item.editingNote
+                ? `<div class="mt-2.5 space-y-2 rounded-xl border border-neutral-800 bg-neutral-900/90 p-2.5">
+                     <div class="flex flex-wrap gap-1">${chipsHtml}</div>
+                     <input type="text" data-item-note-input="${idx}" value="${item.notasItem.replace(/"/g, '&quot;')}" placeholder="Otra aclaración para este plato..." class="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-2.5 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none" />
+                   </div>`
+                : ''
+            }
           </div>
         `;
       })
@@ -871,7 +1094,6 @@ if (!local) {
     (document.getElementById('checkout-pago-label') as HTMLElement).textContent =
       metodoPago === 'efectivo' ? 'Efectivo' : 'Transferencia / MP';
 
-    // Mostrar datos bancarios si corresponde
     const aliasStr = appEl.dataset.alias || '';
     const titularStr = appEl.dataset.titular || '';
     const boxTransf = document.getElementById('box-datos-transferencia')!;
@@ -915,19 +1137,34 @@ if (!local) {
 
   checkoutItemsEl.addEventListener('click', (e) => {
     const target = e.target as HTMLElement;
-    const plusKey = target.dataset.qtyPlus;
-    const minusKey = target.dataset.qtyMinus;
+    const plusIdx = target.dataset.qtyPlus;
+    const minusIdx = target.dataset.qtyMinus;
+    const editIdx = target.dataset.toggleEditNote;
+    const modIdx = target.dataset.toggleMod;
 
-    if (plusKey) {
-      const item = cart.find((i) => i.key === plusKey);
-      if (item) item.cantidad++;
+    if (plusIdx !== undefined) {
+      cart[Number(plusIdx)].cantidad++;
     }
-    if (minusKey) {
-      const idx = cart.findIndex((i) => i.key === minusKey);
-      if (idx >= 0) {
-        cart[idx].cantidad--;
-        if (cart[idx].cantidad <= 0) cart.splice(idx, 1);
-      }
+    if (minusIdx !== undefined) {
+      const idx = Number(minusIdx);
+      cart[idx].cantidad--;
+      if (cart[idx].cantidad <= 0) cart.splice(idx, 1);
+    }
+    if (editIdx !== undefined) {
+      const idx = Number(editIdx);
+      cart[idx].editingNote = !cart[idx].editingNote;
+    }
+    if (modIdx !== undefined) {
+      const idx = Number(modIdx);
+      const mod = target.dataset.mod!;
+      const parts = cart[idx].notasItem
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const existsAt = parts.indexOf(mod);
+      if (existsAt >= 0) parts.splice(existsAt, 1);
+      else parts.push(mod);
+      cart[idx].notasItem = parts.join(', ');
     }
 
     updateCartUI();
@@ -936,6 +1173,14 @@ if (!local) {
       checkoutModal.classList.remove('flex');
     } else {
       renderCheckoutItems();
+    }
+  });
+
+  checkoutItemsEl.addEventListener('input', (e) => {
+    const input = e.target as HTMLInputElement;
+    const idxStr = input.dataset.itemNoteInput;
+    if (idxStr !== undefined) {
+      cart[Number(idxStr)].notasItem = input.value;
     }
   });
 
@@ -1045,14 +1290,18 @@ if (!local) {
 
     const itemsPayload = cart.map((item) => {
       const { effectiveUnit, promoApplied } = calcItemTotals(item);
-      const varianteConPromo = [item.variante, promoApplied ? `Promo: ${promoApplied.nombre}` : '']
+      const varianteConExtras = [
+        item.variante,
+        item.notasItem.trim(),
+        promoApplied ? `Promo: ${promoApplied.nombre}` : '',
+      ]
         .filter(Boolean)
         .join(' • ');
       return {
         pedido_id: pedido.id,
         producto_id: item.productoId,
         nombre_producto: item.nombre,
-        variante: varianteConPromo || null,
+        variante: varianteConExtras || null,
         cantidad: item.cantidad,
         precio_unitario: effectiveUnit,
       };
