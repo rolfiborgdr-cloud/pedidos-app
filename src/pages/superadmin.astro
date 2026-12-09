@@ -1,16 +1,39 @@
 ---
+export const prerender = false;
+
 import Layout from '../layouts/Layout.astro';
+import { verifySessionToken } from '../lib/supabaseAdmin';
+
+const superCookie = Astro.cookies.get('mozza_superadmin')?.value;
+const rawSession = verifySessionToken(superCookie);
+let isSuperAuthenticated = false;
+
+if (rawSession) {
+  try {
+    const parsed = JSON.parse(rawSession);
+    if (parsed.role === 'superadmin' && parsed.exp > Date.now()) {
+      isSuperAuthenticated = true;
+    }
+  } catch {}
+}
 ---
 
-<Layout title="SuperAdmin | PedidosManager SaaS">
-  <!-- Bloqueo con PIN maestro -->
-  <div id="master-lock" class="flex min-h-screen items-center justify-center px-4">
-    <div class="w-full max-w-sm rounded-3xl border border-neutral-800 bg-neutral-900 p-8 text-center shadow-2xl">
-      <span class="rounded-full bg-amber-400/10 px-3 py-1 text-xs font-bold text-amber-300 uppercase">
-        Plataforma SaaS
+<Layout title="SuperAdmin | Control de Plataforma">
+  <!-- Bloqueo con PIN maestro validado en servidor -->
+  <div
+    id="master-lock"
+    data-unlocked={isSuperAuthenticated ? '1' : '0'}
+    class:list={[
+      'flex min-h-screen items-center justify-center px-4',
+      { hidden: isSuperAuthenticated },
+    ]}
+  >
+    <div class="glass-panel w-full max-w-sm rounded-3xl p-8 text-center">
+      <span class="rounded-full border border-yellow-400/40 bg-yellow-400/10 px-3 py-1 text-xs font-extrabold text-yellow-300 uppercase">
+        Dueño de Plataforma
       </span>
-      <h1 class="mt-3 text-2xl font-extrabold text-white">Panel SuperAdmin</h1>
-      <p class="mt-1 text-xs text-neutral-400">Ingresá tu PIN maestro</p>
+      <h1 class="font-neon mt-3 text-2xl uppercase">Panel SuperAdmin</h1>
+      <p class="mt-1 text-xs text-neutral-400">Ingresá el PIN maestro del servidor</p>
 
       <form id="form-master-pin" class="mt-6 space-y-4">
         <input
@@ -19,34 +42,38 @@ import Layout from '../layouts/Layout.astro';
           inputmode="numeric"
           placeholder="••••"
           required
-          class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-center text-xl tracking-[0.5em] text-white focus:border-amber-400 focus:outline-none"
+          class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-center text-xl tracking-[0.5em] text-white focus:border-[#FACC15] focus:outline-none"
         />
         <button
+          id="btn-master-login"
           type="submit"
-          class="w-full cursor-pointer rounded-xl bg-amber-400 py-3 text-sm font-extrabold text-black uppercase hover:bg-amber-300"
+          class="w-full cursor-pointer rounded-xl bg-[#FACC15] py-3 text-sm font-extrabold text-black uppercase hover:bg-yellow-300"
         >
-          Ingresar
+          Acceder
         </button>
       </form>
     </div>
   </div>
 
   <!-- Panel de gestión multi-local -->
-  <main id="master-panel" class="mx-auto hidden max-w-5xl px-4 py-8 sm:py-12">
-    <header class="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-neutral-800 pb-4">
+  <main
+    id="master-panel"
+    class:list={['mx-auto min-h-screen max-w-5xl px-4 py-8 sm:py-12', { hidden: !isSuperAuthenticated }]}
+  >
+    <header class="glass-panel mb-8 flex flex-wrap items-center justify-between gap-4 rounded-3xl p-6">
       <div>
-        <span class="text-xs font-bold tracking-wider text-amber-400 uppercase">Administración General SaaS</span>
-        <h1 class="text-2xl font-extrabold text-white">Locales adheridos al sistema</h1>
+        <span class="text-xs font-extrabold tracking-wider text-yellow-400 uppercase">Administración General SaaS</span>
+        <h1 class="font-neon mt-1 text-2xl uppercase sm:text-3xl">Locales adheridos al sistema</h1>
       </div>
-      <span id="saas-stats" class="rounded-full border border-neutral-800 bg-neutral-900 px-4 py-1.5 text-xs font-bold text-neutral-300">
-        Cargando métricas...
+      <span id="saas-stats" class="rounded-full border border-neutral-800 bg-neutral-950 px-4 py-1.5 text-xs font-bold text-neutral-300">
+        Cargando locales...
       </span>
     </header>
 
     <div class="grid gap-8 lg:grid-cols-5">
       <!-- Formulario nuevo local -->
-      <section class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6 lg:col-span-2">
-        <h2 class="mb-4 text-lg font-bold text-white">+ Dar de alta nuevo local</h2>
+      <section class="glass-panel rounded-3xl p-6 lg:col-span-2">
+        <h2 class="mb-4 text-base font-extrabold text-yellow-300 uppercase">+ Dar de alta nuevo local</h2>
 
         <form id="form-new-local" class="space-y-3.5">
           <div>
@@ -56,7 +83,7 @@ import Layout from '../layouts/Layout.astro';
               type="text"
               placeholder="Ej: Burger House"
               required
-              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-[#FACC15] focus:outline-none"
             />
           </div>
 
@@ -67,7 +94,7 @@ import Layout from '../layouts/Layout.astro';
               type="text"
               placeholder="Ej: burger-house"
               required
-              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-[#FACC15] focus:outline-none"
             />
           </div>
 
@@ -79,7 +106,7 @@ import Layout from '../layouts/Layout.astro';
                 type="time"
                 value="20:00"
                 required
-                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white focus:border-[#FACC15] focus:outline-none"
               />
             </div>
             <div>
@@ -89,7 +116,7 @@ import Layout from '../layouts/Layout.astro';
                 type="time"
                 value="23:59"
                 required
-                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white focus:border-[#FACC15] focus:outline-none"
               />
             </div>
           </div>
@@ -101,7 +128,7 @@ import Layout from '../layouts/Layout.astro';
                 id="loc-wsp"
                 type="text"
                 placeholder="5493764..."
-                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white focus:border-[#FACC15] focus:outline-none"
               />
             </div>
             <div>
@@ -109,21 +136,23 @@ import Layout from '../layouts/Layout.astro';
               <input
                 id="loc-pin"
                 type="text"
-                value="1234"
+                inputmode="numeric"
+                minlength="4"
+                placeholder="Ej: 4821"
                 required
-                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white focus:border-[#FACC15] focus:outline-none"
               />
             </div>
           </div>
 
           <label class="flex cursor-pointer items-center gap-2 pt-1 text-xs text-neutral-300 select-none">
-            <input id="loc-seed-menu" type="checkbox" checked class="h-4 w-4 accent-amber-400" />
+            <input id="loc-seed-menu" type="checkbox" checked class="h-4 w-4 accent-yellow-400" />
             Crear categorías y productos base de ejemplo
           </label>
 
           <button
             type="submit"
-            class="w-full cursor-pointer rounded-xl bg-amber-400 py-3 text-xs font-extrabold text-black uppercase hover:bg-amber-300"
+            class="w-full cursor-pointer rounded-xl bg-[#FACC15] py-3 text-xs font-extrabold text-black uppercase hover:bg-yellow-300"
           >
             Crear local en plataforma
           </button>
@@ -132,7 +161,7 @@ import Layout from '../layouts/Layout.astro';
 
       <!-- Lista de locales -->
       <section class="space-y-3 lg:col-span-3">
-        <h2 class="text-lg font-bold text-white">Locales registrados</h2>
+        <h2 class="text-base font-extrabold text-white uppercase">Locales registrados</h2>
         <div id="locales-list" class="space-y-3">
           <p class="text-sm text-neutral-500">Cargando locales...</p>
         </div>
@@ -142,11 +171,21 @@ import Layout from '../layouts/Layout.astro';
 </Layout>
 
 <script>
-  import { supabase } from '../lib/supabase';
+  import { escapeHtml } from '../lib/supabase';
 
-  const MASTER_PIN = '9999';
   const lockEl = document.getElementById('master-lock')!;
   const panelEl = document.getElementById('master-panel')!;
+
+  async function superApi(body: Record<string, unknown>) {
+    const res = await fetch('/api/superadmin/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || 'Error de autorización');
+    return json.data;
+  }
 
   function unlock() {
     lockEl.classList.add('hidden');
@@ -154,80 +193,95 @@ import Layout from '../layouts/Layout.astro';
     loadLocales();
   }
 
-  if (sessionStorage.getItem('superadmin_ok') === '1') {
+  if (lockEl.dataset.unlocked === '1') {
     unlock();
   }
 
-  document.getElementById('form-master-pin')?.addEventListener('submit', (e) => {
+  document.getElementById('form-master-pin')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const btn = document.getElementById('btn-master-login') as HTMLButtonElement;
     const val = (document.getElementById('input-master-pin') as HTMLInputElement).value.trim();
-    if (val === MASTER_PIN) {
-      sessionStorage.setItem('superadmin_ok', '1');
-      unlock();
-    } else {
-      alert('PIN maestro incorrecto');
+
+    btn.disabled = true;
+    btn.textContent = 'Verificando...';
+
+    const res = await fetch('/api/auth/superadmin-pin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin: val }),
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      btn.disabled = false;
+      btn.textContent = 'Acceder';
+      alert(data.error || 'PIN maestro incorrecto');
+      return;
     }
+
+    unlock();
   });
 
   async function loadLocales() {
     const list = document.getElementById('locales-list')!;
     const statsEl = document.getElementById('saas-stats')!;
-    const [{ data: locales }, { count: clientesCount }] = await Promise.all([
-      supabase.from('locales').select('*').order('created_at'),
-      supabase.from('clientes').select('id', { count: 'exact', head: true }),
-    ]);
 
-    const items = locales || [];
-    statsEl.textContent = `${items.filter((l) => l.activo).length} locales activos • ${clientesCount || 0} clientes registrados`;
+    try {
+      const locales = await superApi({ action: 'list_locales' });
+      const items = locales || [];
+      statsEl.textContent = `${items.filter((l: any) => l.activo).length} de ${items.length} locales activos`;
 
-    if (items.length === 0) {
-      list.innerHTML = `<p class="text-sm text-neutral-500">No hay locales cargados.</p>`;
-      return;
-    }
+      if (items.length === 0) {
+        list.innerHTML = `<p class="text-sm text-neutral-500">No hay locales cargados.</p>`;
+        return;
+      }
 
-    list.innerHTML = items
-      .map(
-        (l) => `
-        <div class="rounded-2xl border ${l.activo ? 'border-neutral-800 bg-neutral-900/80' : 'border-red-500/30 bg-neutral-950 opacity-65'} p-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div class="flex items-center gap-2">
-                <h3 class="font-bold text-white">${l.nombre}</h3>
-                <span class="rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase ${
-                  l.activo ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'
-                }">
-                  ${l.activo ? 'Activo' : 'Suspendido'}
-                </span>
+      list.innerHTML = items
+        .map(
+          (l: any) => `
+          <div class="glass-panel rounded-2xl border ${l.activo ? 'border-neutral-800' : 'border-red-500/30 opacity-65'} p-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h3 class="font-extrabold text-white">${escapeHtml(l.nombre)}</h3>
+                  <span class="rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase ${
+                    l.activo ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'
+                  }">
+                    ${l.activo ? 'Activo' : 'Suspendido'}
+                  </span>
+                </div>
+                <p class="mt-0.5 text-xs text-neutral-400">
+                  Carta: <code class="text-yellow-300">/${escapeHtml(l.slug)}</code> • Horario: ${escapeHtml(l.hora_apertura || '20:00')} a ${escapeHtml(l.hora_cierre || '23:59')}
+                </p>
               </div>
-              <p class="mt-0.5 text-xs text-neutral-400">
-                Carta: <code class="text-amber-300">/${l.slug}</code> • Horario: ${l.hora_apertura || '20:00'} a ${l.hora_cierre || '23:59'}
-              </p>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <a href="/${escapeHtml(l.slug)}" target="_blank" class="rounded-lg border border-neutral-700 px-2.5 py-1.5 text-xs font-semibold text-neutral-200 hover:border-yellow-400">Carta</a>
+                <a href="/admin/${escapeHtml(l.slug)}" target="_blank" class="rounded-lg bg-[#FACC15] px-2.5 py-1.5 text-xs font-extrabold text-black hover:bg-yellow-300">Mostrador</a>
+                <a href="/cadete/${escapeHtml(l.slug)}" target="_blank" class="rounded-lg bg-sky-400 px-2.5 py-1.5 text-xs font-extrabold text-black hover:bg-sky-300">Cadetes</a>
+              </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
-              <a href="/${l.slug}" target="_blank" class="rounded-lg border border-neutral-700 px-2.5 py-1.5 text-xs font-semibold text-neutral-200 hover:border-amber-400">Carta</a>
-              <a href="/admin/${l.slug}" target="_blank" class="rounded-lg bg-amber-400 px-2.5 py-1.5 text-xs font-extrabold text-black hover:bg-amber-300">Mostrador</a>
-              <a href="/cadete/${l.slug}" target="_blank" class="rounded-lg bg-sky-400 px-2.5 py-1.5 text-xs font-extrabold text-black hover:bg-sky-300">Cadetes</a>
-            </div>
-          </div>
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-800/80 pt-3">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs text-neutral-400">Nuevo PIN:</span>
+                <input type="password" inputmode="numeric" placeholder="••••" data-pin-input="${escapeHtml(l.id)}" class="w-24 rounded-lg border border-neutral-700 bg-neutral-950 px-2.5 py-1 text-xs font-bold text-white" />
+                <button type="button" data-save-pin="${escapeHtml(l.id)}" class="cursor-pointer rounded-lg bg-neutral-800 px-2.5 py-1 text-xs font-bold text-yellow-300 hover:bg-neutral-700">
+                  Cambiar PIN
+                </button>
+              </div>
 
-          <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-800/80 pt-3">
-            <div class="flex items-center gap-1.5">
-              <span class="text-xs text-neutral-400">PIN:</span>
-              <input type="text" data-pin-input="${l.id}" value="${l.admin_pin || '1234'}" class="w-20 rounded-lg border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs font-bold text-white" />
-              <button type="button" data-save-pin="${l.id}" class="cursor-pointer rounded-lg bg-neutral-800 px-2.5 py-1 text-xs font-bold text-amber-300 hover:bg-neutral-700">
-                Cambiar PIN
+              <button type="button" data-toggle-activo="${escapeHtml(l.id)}" data-activo="${l.activo}" class="cursor-pointer rounded-lg border border-neutral-700 px-3 py-1 text-xs font-bold text-neutral-300 hover:border-yellow-400">
+                ${l.activo ? 'Suspender suscripción' : 'Reactivar local'}
               </button>
             </div>
-
-            <button type="button" data-toggle-activo="${l.id}" data-activo="${l.activo}" class="cursor-pointer rounded-lg border border-neutral-700 px-3 py-1 text-xs font-bold text-neutral-300 hover:border-amber-400">
-              ${l.activo ? 'Suspender suscripción' : 'Reactivar local'}
-            </button>
           </div>
-        </div>
-      `
-      )
-      .join('');
+        `
+        )
+        .join('');
+    } catch (err: any) {
+      list.innerHTML = `<p class="text-sm text-red-400">${escapeHtml(err.message)}</p>`;
+    }
   }
 
   document.getElementById('locales-list')?.addEventListener('click', async (e) => {
@@ -235,19 +289,27 @@ import Layout from '../layouts/Layout.astro';
     const savePinId = target.dataset.savePin;
     const toggleId = target.dataset.toggleActivo;
 
-    if (savePinId) {
-      const input = document.querySelector<HTMLInputElement>(`[data-pin-input="${savePinId}"]`);
-      if (input && input.value.trim()) {
-        await supabase.from('locales').update({ admin_pin: input.value.trim() }).eq('id', savePinId);
+    try {
+      if (savePinId) {
+        const input = document.querySelector<HTMLInputElement>(`[data-pin-input="${savePinId}"]`);
+        const newPin = input?.value.trim() || '';
+        if (newPin.length < 4) {
+          alert('El PIN debe tener al menos 4 dígitos.');
+          return;
+        }
+        await superApi({ action: 'update_local', targetLocalId: savePinId, payload: { admin_pin: newPin } });
+        if (input) input.value = '';
         target.textContent = '✓ Guardado';
         setTimeout(() => (target.textContent = 'Cambiar PIN'), 1500);
       }
-    }
 
-    if (toggleId) {
-      const current = target.dataset.activo === 'true';
-      await supabase.from('locales').update({ activo: !current }).eq('id', toggleId);
-      loadLocales();
+      if (toggleId) {
+        const current = target.dataset.activo === 'true';
+        await superApi({ action: 'update_local', targetLocalId: toggleId, payload: { activo: !current } });
+        loadLocales();
+      }
+    } catch (err: any) {
+      alert(err.message);
     }
   });
 
@@ -264,48 +326,27 @@ import Layout from '../layouts/Layout.astro';
     const admin_pin = (document.getElementById('loc-pin') as HTMLInputElement).value.trim();
     const seedMenu = (document.getElementById('loc-seed-menu') as HTMLInputElement).checked;
 
-    const { data: nuevoLocal, error } = await supabase
-      .from('locales')
-      .insert({
-        nombre,
-        slug,
-        hora_apertura,
-        hora_cierre,
-        whatsapp: whatsapp || null,
-        admin_pin,
-        activo: true,
-        recepcion_activa: true,
-      })
-      .select('id')
-      .single();
+    try {
+      const nuevoLocal = await superApi({
+        action: 'create_local',
+        payload: {
+          nombre,
+          slug,
+          hora_apertura,
+          hora_cierre,
+          whatsapp: whatsapp || null,
+          admin_pin,
+        },
+      });
 
-    if (error || !nuevoLocal) {
-      alert('Error al crear local: ' + (error?.message || ''));
-      return;
-    }
-
-    if (seedMenu) {
-      const { data: cat } = await supabase
-        .from('categorias')
-        .insert({ local_id: nuevoLocal.id, nombre: 'Principales', orden: 1, activa: true })
-        .select('id')
-        .single();
-
-      if (cat) {
-        await supabase.from('productos').insert({
-          local_id: nuevoLocal.id,
-          categoria_id: cat.id,
-          nombre: 'Combo Clásico (Ejemplo)',
-          descripcion: 'Editá este producto o agregá tus platos desde el panel de Carta y Stock.',
-          precio_efectivo: 8000,
-          precio_lista: 10000,
-          disponible: true,
-          orden: 1,
-        });
+      if (seedMenu && nuevoLocal?.id) {
+        await superApi({ action: 'seed_menu', targetLocalId: nuevoLocal.id });
       }
-    }
 
-    (e.target as HTMLFormElement).reset();
-    loadLocales();
+      (e.target as HTMLFormElement).reset();
+      loadLocales();
+    } catch (err: any) {
+      alert('Error al crear local: ' + err.message);
+    }
   });
 </script>
