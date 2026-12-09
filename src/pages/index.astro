@@ -2,50 +2,59 @@
 import Layout from '../layouts/Layout.astro';
 ---
 
-<Layout title="Ingresar | Sistema de Pedidos">
-  <main class="flex min-h-screen flex-col items-center justify-center px-4 py-10">
-    <div class="w-full max-w-md rounded-3xl border border-neutral-800 bg-neutral-900/90 p-6 shadow-2xl sm:p-8">
-      <!-- Encabezado -->
+<Layout title="Ingresar | Mozza Pedidos Online">
+  <main class="relative flex min-h-screen flex-col items-center justify-center px-4 py-10">
+    <!-- Cápsula Glass + Neón -->
+    <div class="w-full max-w-md rounded-[2.5rem] border-2 border-yellow-400/65 bg-black/80 p-6 shadow-[0_0_50px_rgba(250,204,21,0.22)] backdrop-blur-md sm:p-9">
+      <!-- Encabezado de marca -->
       <div class="mb-6 text-center">
-        <span class="inline-block rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-bold tracking-wider text-amber-300 uppercase">
-          Acceso Rápido Clientes
+        <img
+          src="/logo-mozza.png"
+          alt="Mozza"
+          onerror="this.style.display='none'"
+          class="mx-auto -mt-4 -mb-6 w-48 sm:w-56"
+        />
+
+        <span class="inline-block rounded-full border border-yellow-400/40 bg-yellow-400/10 px-3.5 py-1 text-[11px] font-extrabold tracking-widest text-yellow-300 uppercase">
+          ⚡ Hasta 20% OFF en efectivo
         </span>
-        <h1 class="mt-3 text-2xl font-extrabold text-white sm:text-3xl">
-          Tu cuenta para pedir
+
+        <h1 class="font-neon mt-3 text-3xl uppercase sm:text-4xl">
+          Tu cuenta
         </h1>
-        <p class="mt-1 text-sm text-neutral-400">
-          Entrá con tu DNI y contraseña. Tu sesión queda guardada.
+        <p class="font-sub mt-1 text-xs font-semibold text-yellow-400/90 uppercase">
+          Comé Rico • Sin códigos al correo
         </p>
       </div>
 
-      <!-- Selector de pestañas: Ingresar / Registrarme -->
-      <div class="mb-6 grid grid-cols-2 gap-2 rounded-xl bg-neutral-950 p-1.5 border border-neutral-800">
+      <!-- Selector de pestañas -->
+      <div class="mb-6 grid grid-cols-2 gap-1.5 rounded-2xl border border-yellow-400/25 bg-neutral-950/90 p-1.5">
         <button
           id="tab-login"
           type="button"
-          class="cursor-pointer rounded-lg bg-amber-400 py-2 text-sm font-bold text-black transition"
+          class="cursor-pointer rounded-xl bg-[#FACC15] py-2.5 text-xs font-extrabold tracking-wider text-black uppercase shadow-[0_0_16px_rgba(250,204,21,0.35)] transition"
         >
           Ingresar
         </button>
         <button
           id="tab-register"
           type="button"
-          class="cursor-pointer rounded-lg py-2 text-sm font-semibold text-neutral-400 transition hover:text-white"
+          class="cursor-pointer rounded-xl py-2.5 text-xs font-bold tracking-wider text-neutral-400 uppercase transition hover:text-yellow-200"
         >
           Registrarme
         </button>
       </div>
 
-      <!-- Mensaje de error o éxito -->
+      <!-- Mensaje de alerta -->
       <div
         id="auth-alert"
-        class="mb-4 hidden rounded-xl border px-4 py-3 text-sm font-medium"
+        class="mb-4 hidden rounded-2xl border px-4 py-3 text-xs font-semibold"
       ></div>
 
       <!-- FORMULARIO DE LOGIN -->
       <form id="form-login" class="space-y-4">
         <div>
-          <label for="login-dni" class="mb-1.5 block text-xs font-semibold tracking-wider text-neutral-300 uppercase">
+          <label for="login-dni" class="mb-1.5 block text-[11px] font-bold tracking-wider text-yellow-300/90 uppercase">
             DNI (sin puntos)
           </label>
           <input
@@ -55,12 +64,12 @@ import Layout from '../layouts/Layout.astro';
             pattern="[0-9]{7,8}"
             placeholder="Ej: 38123456"
             required
-            class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-white placeholder-neutral-500 focus:border-amber-400 focus:outline-none"
+            class="w-full rounded-xl border border-neutral-800 bg-neutral-950/90 px-4 py-3 text-sm text-white placeholder-neutral-500 transition focus:border-[#FACC15] focus:outline-none"
           />
         </div>
 
         <div>
-          <label for="login-password" class="mb-1.5 block text-xs font-semibold tracking-wider text-neutral-300 uppercase">
+          <label for="login-password" class="mb-1.5 block text-[11px] font-bold tracking-wider text-yellow-300/90 uppercase">
             Contraseña
           </label>
           <input
@@ -68,23 +77,24 @@ import Layout from '../layouts/Layout.astro';
             type="password"
             placeholder="Tu contraseña"
             required
-            class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-white placeholder-neutral-500 focus:border-amber-400 focus:outline-none"
+            class="w-full rounded-xl border border-neutral-800 bg-neutral-950/90 px-4 py-3 text-sm text-white placeholder-neutral-500 transition focus:border-[#FACC15] focus:outline-none"
           />
         </div>
 
         <button
           id="btn-login"
           type="submit"
-          class="mt-2 w-full cursor-pointer rounded-xl bg-amber-400 py-3.5 text-sm font-extrabold text-black uppercase shadow-lg transition hover:bg-amber-300 disabled:opacity-50"
+          class="mt-2 w-full cursor-pointer rounded-xl bg-[#FACC15] py-3.5 text-sm font-extrabold tracking-wide text-black uppercase shadow-[0_0_22px_rgba(250,204,21,0.35)] transition hover:scale-[1.01] hover:bg-yellow-300 disabled:opacity-50"
         >
-          Entrar a pedir
+          🍔 Entrar a pedir
         </button>
-		<div class="pt-1 text-center">
+
+        <div class="pt-1 text-center">
           <a
             href="https://wa.me/5493764119633?text=Hola!%20Olvid%C3%A9%20mi%20contrase%C3%B1a%20para%20hacer%20pedidos%20online.%20Mi%20DNI%20es:%20"
             target="_blank"
             rel="noopener noreferrer"
-            class="text-xs text-neutral-400 underline-offset-4 hover:text-amber-300 hover:underline"
+            class="text-xs text-neutral-400 underline-offset-4 transition hover:text-yellow-300 hover:underline"
           >
             ¿Olvidaste tu contraseña? Pedí blanqueo por WhatsApp
           </a>
@@ -92,9 +102,9 @@ import Layout from '../layouts/Layout.astro';
       </form>
 
       <!-- FORMULARIO DE REGISTRO -->
-      <form id="form-register" class="hidden space-y-4">
+      <form id="form-register" class="hidden space-y-3.5">
         <div>
-          <label for="reg-dni" class="mb-1.5 block text-xs font-semibold tracking-wider text-neutral-300 uppercase">
+          <label for="reg-dni" class="mb-1 block text-[11px] font-bold tracking-wider text-yellow-300/90 uppercase">
             DNI (sin puntos)
           </label>
           <input
@@ -104,13 +114,13 @@ import Layout from '../layouts/Layout.astro';
             pattern="[0-9]{7,8}"
             placeholder="Ej: 38123456"
             required
-            class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-white placeholder-neutral-500 focus:border-amber-400 focus:outline-none"
+            class="w-full rounded-xl border border-neutral-800 bg-neutral-950/90 px-4 py-2.5 text-sm text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
           />
         </div>
 
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label for="reg-nombre" class="mb-1.5 block text-xs font-semibold tracking-wider text-neutral-300 uppercase">
+            <label for="reg-nombre" class="mb-1 block text-[11px] font-bold tracking-wider text-yellow-300/90 uppercase">
               Nombre
             </label>
             <input
@@ -118,12 +128,12 @@ import Layout from '../layouts/Layout.astro';
               type="text"
               placeholder="Ej: Juan"
               required
-              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-white placeholder-neutral-500 focus:border-amber-400 focus:outline-none"
+              class="w-full rounded-xl border border-neutral-800 bg-neutral-950/90 px-3.5 py-2.5 text-sm text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
             />
           </div>
 
           <div>
-            <label for="reg-apellido" class="mb-1.5 block text-xs font-semibold tracking-wider text-neutral-300 uppercase">
+            <label for="reg-apellido" class="mb-1 block text-[11px] font-bold tracking-wider text-yellow-300/90 uppercase">
               Apellido
             </label>
             <input
@@ -131,13 +141,13 @@ import Layout from '../layouts/Layout.astro';
               type="text"
               placeholder="Ej: Pérez"
               required
-              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-white placeholder-neutral-500 focus:border-amber-400 focus:outline-none"
+              class="w-full rounded-xl border border-neutral-800 bg-neutral-950/90 px-3.5 py-2.5 text-sm text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
             />
           </div>
         </div>
 
         <div>
-          <label for="reg-telefono" class="mb-1.5 block text-xs font-semibold tracking-wider text-neutral-300 uppercase">
+          <label for="reg-telefono" class="mb-1 block text-[11px] font-bold tracking-wider text-yellow-300/90 uppercase">
             Teléfono (WhatsApp)
           </label>
           <input
@@ -145,12 +155,12 @@ import Layout from '../layouts/Layout.astro';
             type="tel"
             placeholder="Ej: 3764123456"
             required
-            class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-white placeholder-neutral-500 focus:border-amber-400 focus:outline-none"
+            class="w-full rounded-xl border border-neutral-800 bg-neutral-950/90 px-4 py-2.5 text-sm text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
           />
         </div>
 
         <div>
-          <label for="reg-password" class="mb-1.5 block text-xs font-semibold tracking-wider text-neutral-300 uppercase">
+          <label for="reg-password" class="mb-1 block text-[11px] font-bold tracking-wider text-yellow-300/90 uppercase">
             Creá una contraseña (mín. 6 caracteres)
           </label>
           <input
@@ -159,14 +169,14 @@ import Layout from '../layouts/Layout.astro';
             minlength="6"
             placeholder="Mínimo 6 caracteres"
             required
-            class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-white placeholder-neutral-500 focus:border-amber-400 focus:outline-none"
+            class="w-full rounded-xl border border-neutral-800 bg-neutral-950/90 px-4 py-2.5 text-sm text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
           />
         </div>
 
         <button
           id="btn-register"
           type="submit"
-          class="mt-2 w-full cursor-pointer rounded-xl bg-amber-400 py-3.5 text-sm font-extrabold text-black uppercase shadow-lg transition hover:bg-amber-300 disabled:opacity-50"
+          class="mt-2 w-full cursor-pointer rounded-xl bg-[#FACC15] py-3.5 text-sm font-extrabold tracking-wide text-black uppercase shadow-[0_0_22px_rgba(250,204,21,0.35)] transition hover:scale-[1.01] hover:bg-yellow-300 disabled:opacity-50"
         >
           Crear mi cuenta
         </button>
@@ -178,16 +188,17 @@ import Layout from '../layouts/Layout.astro';
 <script>
   import { supabase, dniToEmail } from '../lib/supabase';
 
-  // 1. Si el cliente ya tiene sesión guardada, pasa directo a su perfil
+  const params = new URLSearchParams(window.location.search);
+  const nextUrl = params.get('next') || '/mozza';
+
   async function checkExistingSession() {
     const { data } = await supabase.auth.getSession();
     if (data.session) {
-      window.location.href = '/perfil';
+      window.location.href = nextUrl;
     }
   }
   checkExistingSession();
 
-  // Elementos del DOM
   const tabLogin = document.getElementById('tab-login') as HTMLButtonElement;
   const tabRegister = document.getElementById('tab-register') as HTMLButtonElement;
   const formLogin = document.getElementById('form-login') as HTMLFormElement;
@@ -196,7 +207,15 @@ import Layout from '../layouts/Layout.astro';
 
   function showAlert(message: string, isError = true) {
     alertBox.textContent = message;
-    alertBox.classList.remove('hidden', 'border-red-500/40', 'bg-red-500/10', 'text-red-300', 'border-emerald-500/40', 'bg-emerald-500/10', 'text-emerald-300');
+    alertBox.classList.remove(
+      'hidden',
+      'border-red-500/40',
+      'bg-red-500/10',
+      'text-red-300',
+      'border-emerald-500/40',
+      'bg-emerald-500/10',
+      'text-emerald-300'
+    );
     if (isError) {
       alertBox.classList.add('border-red-500/40', 'bg-red-500/10', 'text-red-300');
     } else {
@@ -208,28 +227,27 @@ import Layout from '../layouts/Layout.astro';
     alertBox.classList.add('hidden');
   }
 
-  // Cambio entre pestañas
+  const activeTabClass =
+    'cursor-pointer rounded-xl bg-[#FACC15] py-2.5 text-xs font-extrabold tracking-wider text-black uppercase shadow-[0_0_16px_rgba(250,204,21,0.35)] transition';
+  const inactiveTabClass =
+    'cursor-pointer rounded-xl py-2.5 text-xs font-bold tracking-wider text-neutral-400 uppercase transition hover:text-yellow-200';
+
   tabLogin.addEventListener('click', () => {
     hideAlert();
-    tabLogin.classList.add('bg-amber-400', 'text-black', 'font-bold');
-    tabLogin.classList.remove('text-neutral-400', 'font-semibold');
-    tabRegister.classList.remove('bg-amber-400', 'text-black', 'font-bold');
-    tabRegister.classList.add('text-neutral-400', 'font-semibold');
+    tabLogin.className = activeTabClass;
+    tabRegister.className = inactiveTabClass;
     formLogin.classList.remove('hidden');
     formRegister.classList.add('hidden');
   });
 
   tabRegister.addEventListener('click', () => {
     hideAlert();
-    tabRegister.classList.add('bg-amber-400', 'text-black', 'font-bold');
-    tabRegister.classList.remove('text-neutral-400', 'font-semibold');
-    tabLogin.classList.remove('bg-amber-400', 'text-black', 'font-bold');
-    tabLogin.classList.add('text-neutral-400', 'font-semibold');
+    tabRegister.className = activeTabClass;
+    tabLogin.className = inactiveTabClass;
     formRegister.classList.remove('hidden');
     formLogin.classList.add('hidden');
   });
 
-  // 2. Manejo de Inicio de Sesión con DNI
   formLogin.addEventListener('submit', async (e) => {
     e.preventDefault();
     hideAlert();
@@ -254,15 +272,14 @@ import Layout from '../layouts/Layout.astro';
 
     if (error) {
       btn.disabled = false;
-      btn.textContent = 'Entrar a pedir';
+      btn.textContent = '🍔 Entrar a pedir';
       showAlert('DNI o contraseña incorrectos. Si aún no tenés cuenta, tocá "Registrarme".');
       return;
     }
 
-    window.location.href = '/perfil';
+    window.location.href = nextUrl;
   });
 
-  // 3. Manejo de Registro con DNI + Datos personales
   formRegister.addEventListener('submit', async (e) => {
     e.preventDefault();
     hideAlert();
@@ -283,7 +300,6 @@ import Layout from '../layouts/Layout.astro';
     btn.disabled = true;
     btn.textContent = 'Creando cuenta...';
 
-    // Paso A: Crear credenciales en Supabase Auth
     const { data: authData, error: authError } = await supabase.auth.signUp({
       email: dniToEmail(cleanDni),
       password,
@@ -300,7 +316,6 @@ import Layout from '../layouts/Layout.astro';
       return;
     }
 
-    // Paso B: Guardar Nombre, Apellido, Teléfono y DNI en la tabla public.clientes
     const { error: profileError } = await supabase.from('clientes').insert({
       id: authData.user.id,
       dni: cleanDni,
@@ -318,7 +333,7 @@ import Layout from '../layouts/Layout.astro';
 
     showAlert('¡Cuenta creada con éxito! Entrando...', false);
     setTimeout(() => {
-      window.location.href = '/perfil';
-    }, 600);
+      window.location.href = nextUrl;
+    }, 500);
   });
 </script>
