@@ -1,0 +1,130 @@
+import type { APIRoute } from 'astro';
+import { supabaseAdmin, verifySessionToken } from '../../../lib/supabaseAdmin';
+
+export const prerender = false;
+
+export const POST: APIRoute = async ({ request, cookies }) => {
+  try {
+    const cookieVal = cookies.get('mozza_superadmin')?.value;
+    const rawPayload = verifySessionToken(cookieVal);
+    if (!rawPayload) {
+      return new Response(JSON.stringify({ error: 'Sesión SuperAdmin expirada.' }), { status: 401 });
+    }
+
+    const session = JSON.parse(rawPayload);
+    if (session.role !== 'superadmin' || session.exp <= Date.now()) {
+      return new Response(JSON.stringify({ error: 'Sesión SuperAdmin vencida.' }), { status: 401 });
+    }
+
+    const body = await request.json();
+    const { action, payload, targetLocalId } = body;
+
+    if (action === 'list_locales') {
+      const { data, error } = await supabaseAdmin
+        .from('locales')
+        .select('id, slug, nombre, whatsapp, activo, hora_apertura, hora_cierre, created_at')
+        .order('created_at', { ascending: true });
+
+      if (error) return new Response(JSON.stringify({ error: error.message }), { status: 400 });
+      return new Response(JSON.stringify({ data }), { status: 200 });
+    }
+
+    if (action === 'create_local') {
+      const { nombre, slug, whatsapp, admin_pin, hora_apertura, hora_cierre } = payload || {};
+      const cleanSlug = String(slug || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9-]/g, '-');
+
+      if (!nombre || !cleanSlug) {
+        return new Response(JSON.stringify({ error: 'Nombre y slug son obligatorios.' }), { status: 400 });
+      }
+
+      const { data, error } = await supabaseAdmin
+        .from('locales')
+        .insert({
+          nombre: String(nombre).trim(),
+          slug: cleanSlug,
+          whatsapp: whatsapp ? String(whatsapp).trim() : null,
+          admin_pin: String(admin_pin || '1234').trim(),
+          hora_apertura: String(hora_apertura || '20:00'),
+          hora_cierre: String(hora_cierre || '23:59'),
+          activo: true,
+        })
+        .select('id, slug, nombre')
+        .single();
+
+      if (error) return new Response(JSON.stringify({ error: error.message }), { status: 400 });
+      return new Response(JSON.stringify({ data }), { status: 200 });
+    }
+
+    if (action === 'update_local' && targetLocalId) {
+      const patch: Record<string, unknown> = {};
+      if (typeof payload?.activo === 'boolean') patch.activo = payload.activo;
+      if (payload?.admin_pin && String(payload.admin_pin).trim().length >= 4) {
+        patch.admin_pin = String(payload.admin_pin).trim();
+      }
+
+      const { error } = await supabaseAdmin.from('locales').update(patch).eq('id', targetLocalId);
+      if (error) return new Response(JSON.stringify({ error: error.message }), { status: 400 });
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }
+
+    if (action === 'seed_menu' && targetLocalId) {
+      const { count } = await supabaseAdmin
+        .from('categorias')
+        .select('id', { count: 'exact', head: true })
+        .eq('local_id', targetLocalId);
+
+      if ((count || 0) > 0) {
+        return new Response(
+          JSON.stringify({ error: 'Este local ya tiene categorías cargadas.' }),
+          { status: 400 }
+        );
+      }
+
+      const { data: catBur } = await supabaseAdmin
+        .from('categorias')
+        .insert({ local_id: targetLocalId, nombre: 'Hamburguesas', orden: 1, activa: true })
+        .select('id')
+        .single();
+
+      const { data: catBeb } = await supabaseAdmin
+        .from('categorias')
+        .insert({ local_id: targetLocalId, nombre: 'Bebidas', orden: 2, activa: true })
+        .select('id')
+        .single();
+
+      if (catBur && catBeb) {
+        await supabaseAdmin.from('productos').insert([
+          {
+            local_id: targetLocalId,
+            categoria_id: catBur.id,
+            nombre: 'Burger Clásica',
+            descripcion: 'Medallón doble, cheddar, lechuga, tomate y papas fritas.',
+            precio_efectivo: 9500,
+            precio_lista: 11500,
+            disponible: true,
+            orden: 1,
+          },
+          {
+            local_id: targetLocalId,
+            categoria_id: catBeb.id,
+            nombre: 'Gaseosa 500 ml',
+            descripcion: 'Bien fría.',
+            precio_efectivo: 3000,
+            precio_lista: 3600,
+            disponible: true,
+            orden: 1,
+          },
+        ]);
+      }
+
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }
+
+    return new Response(JSON.stringify({ error: 'Acción no soportada.' }), { status: 400 });
+  } catch {
+    return new Response(JSON.stringify({ error: 'Error interno en SuperAdmin.' }), { status: 500 });
+  }
+};
