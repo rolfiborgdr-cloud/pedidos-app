@@ -8,7 +8,7 @@ const { local: slug } = Astro.params;
 
 const { data: local } = await supabase
   .from('locales')
-  .select('id, slug, nombre, admin_pin, lat, lng, hora_apertura, hora_cierre, recepcion_activa, alias_transferencia, titular_transferencia')
+  .select('id, slug, nombre, admin_pin, lat, lng')
   .eq('slug', slug)
   .eq('activo', true)
   .single();
@@ -50,11 +50,6 @@ if (!local) {
     data-local-nombre={local.nombre}
     data-lat={local.lat ?? -27.3671}
     data-lng={local.lng ?? -55.8961}
-    data-apertura={local.hora_apertura || '20:00'}
-    data-cierre={local.hora_cierre || '23:59'}
-    data-recepcion={local.recepcion_activa ? '1' : '0'}
-    data-alias={local.alias_transferencia || ''}
-    data-titular={local.titular_transferencia || ''}
     class="flex min-h-screen items-center justify-center px-4"
   >
     <div class="w-full max-w-sm rounded-3xl border border-neutral-800 bg-neutral-900 p-8 text-center shadow-2xl">
@@ -93,7 +88,7 @@ if (!local) {
         </span>
         <div>
           <h1 class="text-2xl font-extrabold text-white">Mostrador — {local.nombre}</h1>
-          <p class="text-xs text-neutral-400">Pedidos, cadetes, caja, estadísticas, tickets y promociones</p>
+          <p class="text-xs text-neutral-400">Operación en vivo, cadetes, caja, estadísticas y tickets</p>
         </div>
       </div>
 
@@ -122,7 +117,7 @@ if (!local) {
           </button>
           <button
             type="button"
-            data-admin-tab="stats"
+            data-admin-tab="estadisticas"
             class="cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold text-neutral-400 hover:text-white"
           >
             📊 Estadísticas
@@ -152,14 +147,6 @@ if (!local) {
 
         <button
           type="button"
-          id="btn-toggle-store"
-          class="cursor-pointer rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs font-extrabold text-emerald-300 transition hover:brightness-110"
-        >
-          🟢 Local Abierto
-        </button>
-
-        <button
-          type="button"
           id="btn-test-sound"
           class="cursor-pointer rounded-xl border border-neutral-700 bg-neutral-900 px-3 py-2 text-xs font-semibold text-neutral-300 hover:border-amber-400 hover:text-amber-300"
           title="Probar alerta sonora"
@@ -175,26 +162,55 @@ if (!local) {
       class="mx-auto mb-4 hidden max-w-6xl rounded-2xl border border-sky-400/50 bg-sky-500/15 px-4 py-3 text-sm font-bold text-sky-200"
     ></div>
 
-    <!-- VISTA 1: Pedidos en vivo -->
-    <main id="view-pedidos" class="mx-auto grid max-w-6xl gap-8 lg:grid-cols-2">
-      <section>
-        <h2 class="mb-4 flex items-center gap-2 text-lg font-extrabold text-amber-400 uppercase">
-          ⏳ Nuevos por aceptar
-          <span id="count-pendientes" class="rounded-full bg-amber-400 px-2.5 py-0.5 text-xs text-black">0</span>
-        </h2>
-        <div id="list-pendientes" class="space-y-4"></div>
-      </section>
+    <!-- ===================================================================== -->
+    <!-- VISTA 1: PEDIDOS EN VIVO (Optimizado para hora pico ~500 pedidos/día) -->
+    <!-- ===================================================================== -->
+    <main id="view-pedidos" class="mx-auto max-w-6xl space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neutral-800 bg-neutral-900/90 p-3">
+        <div class="relative min-w-[240px] flex-1">
+          <input
+            id="orders-search"
+            type="search"
+            placeholder="🔍 Buscar por # pedido, cliente, teléfono, dirección o cadete..."
+            class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2 text-xs text-white placeholder-neutral-500 focus:border-amber-400 focus:outline-none"
+          />
+        </div>
 
-      <section>
-        <h2 class="mb-4 flex items-center gap-2 text-lg font-extrabold text-emerald-400 uppercase">
-          👨‍🍳 Cocina y Envíos
-          <span id="count-aceptados" class="rounded-full bg-emerald-400 px-2.5 py-0.5 text-xs text-black">0</span>
-        </h2>
-        <div id="list-aceptados" class="space-y-4"></div>
-      </section>
+        <div class="flex flex-wrap items-center gap-1.5 text-xs">
+          <button type="button" data-filter-active="all" class="cursor-pointer rounded-lg bg-amber-400 px-3 py-1.5 font-extrabold text-black">
+            Todos
+          </button>
+          <button type="button" data-filter-active="preparando" class="cursor-pointer rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-1.5 font-bold text-neutral-300 hover:border-amber-400">
+            👨‍🍳 En cocina
+          </button>
+          <button type="button" data-filter-active="en_camino" class="cursor-pointer rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-1.5 font-bold text-neutral-300 hover:border-sky-400">
+            🛵 En camino
+          </button>
+        </div>
+      </div>
+
+      <div class="grid gap-8 lg:grid-cols-2">
+        <section>
+          <h2 class="mb-4 flex items-center gap-2 text-lg font-extrabold text-amber-400 uppercase">
+            ⏳ Nuevos por aceptar
+            <span id="count-pendientes" class="rounded-full bg-amber-400 px-2.5 py-0.5 text-xs text-black">0</span>
+          </h2>
+          <div id="list-pendientes" class="space-y-4"></div>
+        </section>
+
+        <section>
+          <h2 class="mb-4 flex items-center gap-2 text-lg font-extrabold text-emerald-400 uppercase">
+            👨‍🍳 Cocina y Envíos
+            <span id="count-aceptados" class="rounded-full bg-emerald-400 px-2.5 py-0.5 text-xs text-black">0</span>
+          </h2>
+          <div id="list-aceptados" class="space-y-4"></div>
+        </section>
+      </div>
     </main>
 
-    <!-- VISTA 2: Gestor de Cadetes + Mapa de Cobertura y Tarifas -->
+    <!-- ===================================================================== -->
+    <!-- VISTA 2: CADETES Y MAPA DE ENVÍOS                                     -->
+    <!-- ===================================================================== -->
     <section id="view-cadetes" class="mx-auto hidden max-w-5xl space-y-10">
       <div class="grid gap-8 lg:grid-cols-5">
         <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6 lg:col-span-2">
@@ -245,7 +261,6 @@ if (!local) {
         </div>
       </div>
 
-      <!-- Mapa de Cobertura + Tarifas de Envío -->
       <div class="space-y-6 border-t border-neutral-800 pt-8">
         <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6">
           <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -343,7 +358,9 @@ if (!local) {
       </div>
     </section>
 
-    <!-- VISTA 3: Caja, Configuración y Cierre de Turno -->
+    <!-- ===================================================================== -->
+    <!-- VISTA 3: CAJA Y CIERRE DE TURNO                                       -->
+    <!-- ===================================================================== -->
     <section id="view-caja" class="mx-auto hidden max-w-5xl space-y-8">
       <div class="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-neutral-800 bg-neutral-900/90 p-6">
         <div>
@@ -361,60 +378,7 @@ if (!local) {
         </button>
       </div>
 
-      <!-- Configuración de Alias Transferencia y Horarios del Local -->
-      <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6">
-        <h3 class="mb-1 text-base font-extrabold text-white">⚙️ Datos de Transferencia y Horarios</h3>
-        <p class="mb-4 text-xs text-neutral-400">
-          Se muestran al cliente cuando elige pagar por transferencia y controlan la apertura automática.
-        </p>
-        <form id="form-local-settings" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <div>
-            <label class="mb-1 block text-[11px] font-bold text-neutral-400 uppercase">Alias / CVU</label>
-            <input
-              id="set-alias"
-              type="text"
-              placeholder="Ej: mozza.posadas"
-              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs font-bold text-white focus:border-amber-400 focus:outline-none"
-            />
-          </div>
-          <div>
-            <label class="mb-1 block text-[11px] font-bold text-neutral-400 uppercase">Titular de cuenta</label>
-            <input
-              id="set-titular"
-              type="text"
-              placeholder="Ej: Mozza SRL"
-              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
-            />
-          </div>
-          <div>
-            <label class="mb-1 block text-[11px] font-bold text-neutral-400 uppercase">Apertura</label>
-            <input
-              id="set-apertura"
-              type="time"
-              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs font-bold text-white focus:border-amber-400 focus:outline-none"
-            />
-          </div>
-          <div>
-            <label class="mb-1 block text-[11px] font-bold text-neutral-400 uppercase">Cierre</label>
-            <input
-              id="set-cierre"
-              type="time"
-              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs font-bold text-white focus:border-amber-400 focus:outline-none"
-            />
-          </div>
-          <div class="flex items-end">
-            <button
-              type="submit"
-              class="w-full cursor-pointer rounded-xl bg-amber-400 py-2.5 text-xs font-extrabold text-black uppercase hover:bg-amber-300"
-            >
-              Guardar datos
-            </button>
-          </div>
-        </form>
-      </div>
-
-      <!-- Métricas principales -->
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <div class="rounded-2xl border border-neutral-800 bg-neutral-900/80 p-5">
           <p class="text-xs font-semibold text-neutral-400 uppercase">💵 Dinero Efectivo</p>
           <p id="stat-efectivo" class="mt-2 text-2xl font-extrabold text-emerald-400">$0</p>
@@ -428,14 +392,18 @@ if (!local) {
         <div class="rounded-2xl border border-amber-400/40 bg-amber-400/5 p-5">
           <p class="text-xs font-semibold text-amber-300 uppercase">💰 Total Recaudado</p>
           <p id="stat-total" class="mt-2 text-2xl font-extrabold text-amber-400">$0</p>
-          <p id="stat-regalos" class="mt-1 text-[11px] font-semibold text-purple-300">🎁 Canjes/Regalos: $0</p>
         </div>
 
         <div class="rounded-2xl border border-neutral-800 bg-neutral-900/80 p-5">
-          <p class="text-xs font-semibold text-neutral-400 uppercase">📦 Modalidad de Entrega</p>
+          <p class="text-xs font-semibold text-neutral-400 uppercase">🎟️ Regalos / Tickets</p>
+          <p id="stat-tickets-bonif" class="mt-2 text-2xl font-extrabold text-pink-400">$0</p>
+        </div>
+
+        <div class="rounded-2xl border border-neutral-800 bg-neutral-900/80 p-5">
+          <p class="text-xs font-semibold text-neutral-400 uppercase">📦 Entregas</p>
           <div class="mt-2 flex items-baseline justify-between">
-            <span class="text-sm font-bold text-white">🛵 Envío: <strong id="stat-delivery" class="text-sky-300">0</strong></span>
-            <span class="text-sm font-bold text-white">🏪 Local: <strong id="stat-retiro" class="text-purple-300">0</strong></span>
+            <span class="text-sm font-bold text-white">🛵 <strong id="stat-delivery" class="text-sky-300">0</strong></span>
+            <span class="text-sm font-bold text-white">🏪 <strong id="stat-retiro" class="text-purple-300">0</strong></span>
           </div>
           <p class="mt-1 text-[11px] text-neutral-500">Total pedidos: <span id="stat-pedidos-total">0</span></p>
         </div>
@@ -463,20 +431,22 @@ if (!local) {
       </div>
     </section>
 
-    <!-- VISTA 4: Estadísticas y Métricas del Negocio -->
-    <section id="view-stats" class="mx-auto hidden max-w-5xl space-y-8">
+    <!-- ===================================================================== -->
+    <!-- VISTA 4: ESTADÍSTICAS Y MÉTRICAS DEL NEGOCIO                          -->
+    <!-- ===================================================================== -->
+    <section id="view-estadisticas" class="mx-auto hidden max-w-6xl space-y-8">
       <div class="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-neutral-800 bg-neutral-900/90 p-6">
         <div>
           <span class="text-xs font-bold tracking-wider text-amber-400 uppercase">Inteligencia Comercial</span>
-          <h2 class="mt-1 text-2xl font-extrabold text-white">Estadísticas y Rendimiento</h2>
-          <p class="mt-0.5 text-xs text-neutral-400">Analizá platos estrella, horarios de máxima demanda y evolución entre cierres.</p>
+          <h2 class="mt-1 text-2xl font-extrabold text-white">Estadísticas y Métricas del Negocio</h2>
+          <p class="mt-0.5 text-xs text-neutral-400">Platos más vendidos, horarios pico y evolución entre cierres de caja</p>
         </div>
 
         <div class="flex items-center gap-2">
           <label for="stats-period" class="text-xs font-bold text-neutral-400 uppercase">Período:</label>
           <select
             id="stats-period"
-            class="cursor-pointer rounded-xl border border-amber-400/50 bg-neutral-950 px-4 py-2.5 text-xs font-extrabold text-amber-300 focus:border-amber-400 focus:outline-none"
+            class="rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-2.5 text-xs font-extrabold text-amber-300 focus:border-amber-400 focus:outline-none"
           >
             <option value="mes">Este mes</option>
             <option value="7d">Últimos 7 días</option>
@@ -486,157 +456,128 @@ if (!local) {
         </div>
       </div>
 
+      <!-- KPIs -->
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div class="rounded-2xl border border-amber-400/40 bg-amber-400/5 p-5">
           <p class="text-xs font-semibold text-amber-300 uppercase">💰 Facturación Período</p>
           <p id="kpi-facturacion" class="mt-2 text-2xl font-extrabold text-amber-400">$0</p>
-          <p id="kpi-ticket-prom" class="mt-1 text-[11px] text-neutral-400">Ticket prom: $0</p>
         </div>
 
         <div class="rounded-2xl border border-neutral-800 bg-neutral-900/80 p-5">
-          <p class="text-xs font-semibold text-neutral-400 uppercase">🧾 Pedidos Realizados</p>
-          <p id="kpi-pedidos" class="mt-2 text-2xl font-extrabold text-white">0</p>
-          <p id="kpi-unidades" class="mt-1 text-[11px] text-neutral-400">0 ítems vendidos</p>
+          <p class="text-xs font-semibold text-neutral-400 uppercase">🧾 Ticket Promedio</p>
+          <p id="kpi-ticket-promedio" class="mt-2 text-2xl font-extrabold text-white">$0</p>
         </div>
 
         <div class="rounded-2xl border border-neutral-800 bg-neutral-900/80 p-5">
-          <p class="text-xs font-semibold text-neutral-400 uppercase">💳 Cobros (Ef vs Virt)</p>
-          <div class="mt-2 flex items-baseline justify-between text-xs font-bold">
-            <span class="text-emerald-400">Ef: <strong id="kpi-pct-ef">0%</strong></span>
-            <span class="text-sky-400">Virt: <strong id="kpi-pct-vi">0%</strong></span>
-          </div>
-          <div class="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-neutral-800">
-            <div id="bar-pct-ef" class="bg-emerald-400 transition-all" style="width: 50%"></div>
-            <div id="bar-pct-vi" class="bg-sky-400 transition-all" style="width: 50%"></div>
-          </div>
+          <p class="text-xs font-semibold text-neutral-400 uppercase">📦 Pedidos Válidos</p>
+          <p id="kpi-pedidos-count" class="mt-2 text-2xl font-extrabold text-emerald-400">0</p>
         </div>
 
         <div class="rounded-2xl border border-neutral-800 bg-neutral-900/80 p-5">
-          <p class="text-xs font-semibold text-neutral-400 uppercase">🛵 Canal (Envío vs Local)</p>
-          <div class="mt-2 flex items-baseline justify-between text-xs font-bold">
-            <span class="text-sky-300">Envío: <strong id="kpi-pct-del">0%</strong></span>
-            <span class="text-purple-300">Local: <strong id="kpi-pct-ret">0%</strong></span>
-          </div>
-          <div class="mt-2 flex h-2 w-full overflow-hidden rounded-full bg-neutral-800">
-            <div id="bar-pct-del" class="bg-sky-400 transition-all" style="width: 50%"></div>
-            <div id="bar-pct-ret" class="bg-purple-400 transition-all" style="width: 50%"></div>
-          </div>
+          <p class="text-xs font-semibold text-neutral-400 uppercase">⚖️ Mix de Cobro y Entrega</p>
+          <p id="kpi-mix-pago" class="mt-2 text-xs font-bold text-neutral-200">Efectivo 0% • Virtual 0%</p>
+          <p id="kpi-mix-entrega" class="mt-1 text-xs font-bold text-sky-300">Delivery 0% • Retiro 0%</p>
         </div>
       </div>
 
+      <!-- Evolución entre cierres de caja -->
       <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 class="text-lg font-extrabold text-white">📈 Evolución de Facturación entre Cierres de Caja</h3>
-            <p class="text-xs text-neutral-400">Últimos 14 cierres registrados (Efectivo + Virtual)</p>
-          </div>
-          <div class="flex items-center gap-3 text-xs">
-            <span id="stats-cierres-delta" class="rounded-full bg-neutral-800 px-3 py-1 font-bold text-neutral-300">
-              Sin comparación aún
-            </span>
-            <span class="flex items-center gap-1 text-emerald-400"><span class="h-2.5 w-2.5 rounded-sm bg-emerald-400"></span> Efectivo</span>
-            <span class="flex items-center gap-1 text-sky-400"><span class="h-2.5 w-2.5 rounded-sm bg-sky-400"></span> Virtual</span>
+          <h3 class="text-lg font-extrabold text-white">📈 Evolución de Facturación entre Cierres de Caja</h3>
+          <div class="flex items-center gap-4 text-xs">
+            <span class="flex items-center gap-1.5 text-emerald-300"><span class="h-2.5 w-2.5 rounded-full bg-emerald-400"></span> Efectivo</span>
+            <span class="flex items-center gap-1.5 text-sky-300"><span class="h-2.5 w-2.5 rounded-full bg-sky-400"></span> Virtual</span>
           </div>
         </div>
-
-        <div id="chart-cierres-container" class="pt-4">
+        <div id="stats-cierres-chart" class="space-y-3">
           <p class="text-sm text-neutral-500">Cargando evolución de cierres...</p>
         </div>
       </div>
 
-      <div class="grid gap-8 lg:grid-cols-5">
-        <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6 lg:col-span-3">
-          <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="text-lg font-extrabold text-white">⏰ Horarios Pico de Pedidos</h3>
-              <p class="text-xs text-neutral-400">Cantidad de pedidos ingresados por franja horaria</p>
-            </div>
-            <span id="badge-hora-pico" class="rounded-full bg-amber-400/15 px-3 py-1 text-xs font-extrabold text-amber-300">
-              ---
-            </span>
+      <!-- Horarios Pico + Ranking de Platos -->
+      <div class="grid gap-8 lg:grid-cols-2">
+        <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6">
+          <div class="mb-4 flex items-center justify-between gap-2">
+            <h3 class="text-lg font-extrabold text-white">⏰ Horarios Pico (Demanda)</h3>
+            <span id="stats-peak-badge" class="rounded-full bg-amber-400/15 px-3 py-1 text-xs font-extrabold text-amber-300">Pico: -- hs</span>
           </div>
-          <div id="chart-horas-container" class="space-y-2.5">
-            <p class="text-sm text-neutral-500">Analizando horarios...</p>
+          <div id="stats-horarios-chart" class="space-y-2.5">
+            <p class="text-sm text-neutral-500">Calculando franjas horarias...</p>
           </div>
         </div>
 
-        <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6 lg:col-span-2">
-          <h3 class="mb-1 text-lg font-extrabold text-white">📅 Demanda por Día</h3>
-          <p class="mb-4 text-xs text-neutral-400">Detectá días flojos para lanzar promos</p>
-          <div id="chart-dias-container" class="space-y-2.5">
-            <p class="text-sm text-neutral-500">Calculando días...</p>
+        <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6">
+          <h3 class="mb-4 text-lg font-extrabold text-white">🏆 Top 10 Platos Más Vendidos</h3>
+          <div id="stats-top-productos" class="space-y-3">
+            <p class="text-sm text-neutral-500">Calculando ranking...</p>
           </div>
         </div>
       </div>
 
+      <!-- Ventas por día de la semana -->
       <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6">
-        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 class="text-lg font-extrabold text-white">🏆 Platos Más Vendidos del Período</h3>
-            <p class="text-xs text-neutral-400">Ranking ordenado por unidades vendidas e impacto en facturación</p>
-          </div>
-        </div>
-        <div id="ranking-platos-container" class="space-y-3">
-          <p class="text-sm text-neutral-500">Calculando ranking...</p>
-        </div>
+        <h3 class="mb-4 text-lg font-extrabold text-white">📅 Rendimiento por Día de la Semana</h3>
+        <div id="stats-dias-semana" class="grid grid-cols-2 gap-3 sm:grid-cols-7"></div>
       </div>
     </section>
 
-    <!-- VISTA 5: Tickets de Regalo y Cupones Canjeables -->
+    <!-- ===================================================================== -->
+    <!-- VISTA 5: TICKETS DE REGALO Y CUPONES CANJEABLES                       -->
+    <!-- ===================================================================== -->
     <section id="view-tickets" class="mx-auto hidden max-w-5xl">
       <div class="grid gap-8 lg:grid-cols-5">
-        <!-- Creador de Ticket -->
         <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6 lg:col-span-2">
-          <h2 class="mb-1 text-lg font-extrabold text-white">🎟️ Generar Ticket / Regalo</h2>
+          <h2 class="mb-1 text-lg font-extrabold text-white">+ Crear Ticket / Voucher</h2>
           <p class="mb-4 text-xs text-neutral-400">
-            Creá códigos para sorteos de Instagram, regalos VIP o compensaciones.
+            Regalá combos por sorteo, saldo a favor o descuentos exclusivos.
           </p>
 
-          <form id="form-new-ticket" class="space-y-3.5">
+          <form id="form-new-ticket" class="space-y-4">
             <div>
-              <div class="mb-1 flex items-center justify-between">
-                <label class="text-xs font-bold text-neutral-400 uppercase">Código del Ticket</label>
+              <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Código del Ticket</label>
+              <div class="flex gap-2">
+                <input
+                  id="ticket-codigo"
+                  type="text"
+                  placeholder="Ej: SORTEO-842"
+                  required
+                  class="flex-1 rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 font-mono text-sm font-bold text-amber-300 uppercase focus:border-amber-400 focus:outline-none"
+                />
                 <button
                   type="button"
-                  id="btn-gen-ticket-code"
-                  class="cursor-pointer text-[11px] font-bold text-amber-400 hover:underline"
+                  id="btn-random-ticket"
+                  class="cursor-pointer rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs font-bold text-neutral-300 hover:border-amber-400 hover:text-amber-300"
+                  title="Generar código aleatorio"
                 >
-                  🎲 Generar aleatorio
+                  🎲 Aleatorio
                 </button>
               </div>
-              <input
-                id="ticket-codigo"
-                type="text"
-                placeholder="Ej: SORTEO-842 o VIP20"
-                required
-                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 font-mono text-sm font-extrabold tracking-wider text-amber-300 uppercase focus:border-amber-400 focus:outline-none"
-              />
             </div>
 
             <div>
-              <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Motivo / Destinatario (interno)</label>
+              <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Motivo / Destinatario</label>
               <input
                 id="ticket-motivo"
                 type="text"
-                placeholder="Ej: Ganador sorteo IG @juanperez"
+                placeholder="Ej: Ganador Sorteo Instagram / Cliente VIP"
                 class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
               />
             </div>
 
             <div>
-              <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Tipo de beneficio</label>
+              <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Tipo de regalo</label>
               <select
                 id="ticket-tipo"
-                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm font-semibold text-white focus:border-amber-400 focus:outline-none"
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
               >
-                <option value="producto_gratis">🎁 Producto / Combo Gratis (100%)</option>
-                <option value="saldo_fijo">💸 Saldo a favor ($ Gift Card)</option>
-                <option value="porcentaje">🏷️ Descuento porcentual (% OFF)</option>
+                <option value="producto_gratis">🎁 Producto o Combo Gratis (100% bonificado)</option>
+                <option value="saldo_fijo">💸 Voucher por Saldo ($ Gift Card)</option>
+                <option value="porcentaje">🏷️ Cupón Porcentual (% OFF)</option>
               </select>
             </div>
 
             <div id="box-ticket-prod">
-              <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Elegí el producto regalado</label>
+              <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Elegí el plato de regalo</label>
               <select
                 id="ticket-prod-select"
                 class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
@@ -649,54 +590,50 @@ if (!local) {
                 id="ticket-valor"
                 type="number"
                 min="1"
-                placeholder="Ej: 5000"
+                placeholder="Ej: 10000"
                 class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
               />
             </div>
 
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Límite de usos</label>
+                <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Usos máximos</label>
                 <input
                   id="ticket-usos"
                   type="number"
                   min="1"
                   value="1"
                   required
-                  class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2 text-sm font-bold text-white focus:border-amber-400 focus:outline-none"
+                  class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
                 />
               </div>
 
               <div>
-                <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Vence (opcional)</label>
+                <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Vencimiento (opc.)</label>
                 <input
                   id="ticket-vence"
                   type="date"
-                  class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+                  class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-xs text-white focus:border-amber-400 focus:outline-none"
                 />
               </div>
             </div>
 
-            <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-neutral-800 bg-neutral-950 p-3 text-xs font-semibold text-neutral-200 select-none">
+            <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-neutral-800 bg-neutral-950 p-3 text-xs font-semibold text-neutral-200">
               <input id="ticket-envio-gratis" type="checkbox" class="h-4 w-4 accent-amber-400" />
-              <span>🛵 Incluir envío gratis (si no, paga el envío de su zona)</span>
+              <span>🛵 Incluir envío gratis bonificado</span>
             </label>
 
             <button
               type="submit"
-              class="w-full cursor-pointer rounded-xl bg-purple-500 py-3.5 text-xs font-extrabold text-white uppercase shadow-lg hover:bg-purple-400"
+              class="w-full cursor-pointer rounded-xl bg-amber-400 py-3 text-xs font-extrabold text-black uppercase hover:bg-amber-300"
             >
-              Crear Ticket Canjeable
+              Emitir Ticket de Regalo
             </button>
           </form>
         </div>
 
-        <!-- Listado de Tickets emitidos -->
         <div class="space-y-3 lg:col-span-3">
-          <div class="flex items-center justify-between">
-            <h2 class="text-lg font-extrabold text-white">Tickets emitidos y canjes</h2>
-            <span class="text-xs text-neutral-400">Copiá la invitación para enviar por IG / WhatsApp</span>
-          </div>
+          <h2 class="text-lg font-extrabold text-white">Tickets emitidos</h2>
           <div id="tickets-list" class="space-y-3">
             <p class="text-sm text-neutral-500">Cargando tickets...</p>
           </div>
@@ -704,7 +641,9 @@ if (!local) {
       </div>
     </section>
 
-    <!-- VISTA 6: Promociones por días de la semana -->
+    <!-- ===================================================================== -->
+    <!-- VISTA 6: PROMOCIONES POR DÍAS DE LA SEMANA                            -->
+    <!-- ===================================================================== -->
     <section id="view-promos" class="mx-auto hidden max-w-5xl">
       <div class="grid gap-8 lg:grid-cols-5">
         <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6 lg:col-span-2">
@@ -826,7 +765,9 @@ if (!local) {
       </div>
     </section>
 
-    <!-- VISTA 7: Carta, Alta de Platos y Stock -->
+    <!-- ===================================================================== -->
+    <!-- VISTA 7: CARTA, ALTA DE PLATOS Y STOCK                                -->
+    <!-- ===================================================================== -->
     <section id="view-carta" class="mx-auto hidden max-w-4xl space-y-8">
       <div class="grid gap-6 md:grid-cols-2">
         <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-5">
@@ -905,13 +846,6 @@ if (!local) {
               />
             </div>
 
-            <input
-              id="new-prod-opciones"
-              type="text"
-              placeholder="Opciones separadas por coma (Ej: Con Cheddar, Con Mozzarella)"
-              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
-            />
-
             <button
               type="submit"
               class="w-full cursor-pointer rounded-xl bg-emerald-500 py-2.5 text-xs font-extrabold text-black uppercase hover:bg-emerald-400"
@@ -946,8 +880,6 @@ if (!local) {
 
   let localLat = Number(pinScreen.dataset.lat || -27.3671);
   let localLng = Number(pinScreen.dataset.lng || -55.8961);
-  let recepcionActiva = pinScreen.dataset.recepcion === '1';
-
   let adminMap: any = null;
   let adminLocalMarker: any = null;
   let adminCirclesLayer: any = null;
@@ -956,11 +888,12 @@ if (!local) {
   let ordersCache: any[] = [];
   let cadetesCache: any[] = [];
   let currentCajaSummary: any = null;
-  let statsOrdersCache: any[] = [];
-  let statsCierresCache: any[] = [];
+  let searchQuery = '';
+  let activeSubFilter = 'all';
+  let reloadTimer: ReturnType<typeof setTimeout> | null = null;
+  let isInteractingWithSelect = false;
 
   const formatMoney = (n: number) => '$' + Math.round(Number(n)).toLocaleString('es-AR');
-
   const DIAS_LABEL: Record<number, string> = { 0: 'Dom', 1: 'Lun', 2: 'Mar', 3: 'Mié', 4: 'Jue', 5: 'Vie', 6: 'Sáb' };
 
   function showToast(msg: string) {
@@ -989,79 +922,13 @@ if (!local) {
 
   document.getElementById('btn-test-sound')?.addEventListener('click', playBell);
 
-  // Interruptor Abierto / Cerrado del local
-  const btnToggleStore = document.getElementById('btn-toggle-store') as HTMLButtonElement;
-
-  function renderStoreStatusBtn() {
-    if (recepcionActiva) {
-      btnToggleStore.textContent = '🟢 Local Abierto';
-      btnToggleStore.className =
-        'cursor-pointer rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs font-extrabold text-emerald-300 transition hover:brightness-110';
-    } else {
-      btnToggleStore.textContent = '🔴 Local Cerrado';
-      btnToggleStore.className =
-        'cursor-pointer rounded-xl border border-red-500/40 bg-red-500/15 px-3 py-2 text-xs font-extrabold text-red-300 transition hover:brightness-110';
-    }
-  }
-  renderStoreStatusBtn();
-
-  btnToggleStore.addEventListener('click', async () => {
-    const nextState = !recepcionActiva;
-    const { error } = await supabase
-      .from('locales')
-      .update({ recepcion_activa: nextState })
-      .eq('id', localId);
-
-    if (error) {
-      alert('No se pudo cambiar el estado del local.');
-      return;
-    }
-    recepcionActiva = nextState;
-    renderStoreStatusBtn();
-    showToast(
-      recepcionActiva
-        ? '🟢 Local abierto: los clientes ya pueden pedir inmediato.'
-        : '🔴 Local cerrado: solo se aceptan pedidos programados.'
-    );
-  });
-
-  // Inicializar campos de configuración (Alias / Horarios)
-  (document.getElementById('set-alias') as HTMLInputElement).value = pinScreen.dataset.alias || '';
-  (document.getElementById('set-titular') as HTMLInputElement).value = pinScreen.dataset.titular || '';
-  (document.getElementById('set-apertura') as HTMLInputElement).value = pinScreen.dataset.apertura || '20:00';
-  (document.getElementById('set-cierre') as HTMLInputElement).value = pinScreen.dataset.cierre || '23:59';
-
-  document.getElementById('form-local-settings')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const alias_transferencia = (document.getElementById('set-alias') as HTMLInputElement).value.trim();
-    const titular_transferencia = (document.getElementById('set-titular') as HTMLInputElement).value.trim();
-    const hora_apertura = (document.getElementById('set-apertura') as HTMLInputElement).value;
-    const hora_cierre = (document.getElementById('set-cierre') as HTMLInputElement).value;
-
-    const { error } = await supabase
-      .from('locales')
-      .update({
-        alias_transferencia: alias_transferencia || null,
-        titular_transferencia: titular_transferencia || null,
-        hora_apertura,
-        hora_cierre,
-      })
-      .eq('id', localId);
-
-    if (error) {
-      alert('Error al guardar configuración: ' + error.message);
-      return;
-    }
-    showToast('✓ Datos de transferencia y horarios actualizados.');
-  });
-
   // Navegación entre las 7 pestañas
   const tabButtons = document.querySelectorAll<HTMLButtonElement>('[data-admin-tab]');
   const views: Record<string, HTMLElement> = {
     pedidos: document.getElementById('view-pedidos')!,
     cadetes: document.getElementById('view-cadetes')!,
     caja: document.getElementById('view-caja')!,
-    stats: document.getElementById('view-stats')!,
+    estadisticas: document.getElementById('view-estadisticas')!,
     tickets: document.getElementById('view-tickets')!,
     promos: document.getElementById('view-promos')!,
     carta: document.getElementById('view-carta')!,
@@ -1087,7 +954,7 @@ if (!local) {
         loadZonas();
       }
       if (target === 'caja') loadCajaData();
-      if (target === 'stats') loadStatsData();
+      if (target === 'estadisticas') loadStats();
       if (target === 'tickets') loadTicketsData();
       if (target === 'promos') loadPromosData();
       if (target === 'carta') loadAdminMenu();
@@ -1471,8 +1338,29 @@ if (!local) {
   }
 
   // ==========================================
-  // 2. PEDIDOS EN VIVO
+  // 2. PEDIDOS EN VIVO (CON DEBOUNCE Y BUSCADOR)
   // ==========================================
+  adminPanel.addEventListener('focusin', (e) => {
+    if ((e.target as HTMLElement).tagName === 'SELECT') isInteractingWithSelect = true;
+  });
+  adminPanel.addEventListener('focusout', (e) => {
+    if ((e.target as HTMLElement).tagName === 'SELECT') {
+      isInteractingWithSelect = false;
+      renderOrders();
+    }
+  });
+
+  function scheduleOrdersReload(delayMs = 1500) {
+    if (reloadTimer) clearTimeout(reloadTimer);
+    reloadTimer = setTimeout(() => {
+      if (!isInteractingWithSelect) {
+        loadOrders();
+      } else {
+        scheduleOrdersReload(1000);
+      }
+    }, delayMs);
+  }
+
   async function loadOrders() {
     const { data, error } = await supabase
       .from('pedidos')
@@ -1499,15 +1387,48 @@ if (!local) {
         { event: 'INSERT', schema: 'public', table: 'pedidos', filter: `local_id=eq.${localId}` },
         () => {
           playBell();
-          setTimeout(loadOrders, 600);
+          scheduleOrdersReload(900);
         }
       )
       .on(
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'pedidos', filter: `local_id=eq.${localId}` },
-        () => loadOrders()
+        () => scheduleOrdersReload(1500)
       )
       .subscribe();
+
+    setInterval(() => {
+      if (!isInteractingWithSelect) renderOrders();
+    }, 30_000);
+  }
+
+  document.getElementById('orders-search')?.addEventListener('input', (e) => {
+    searchQuery = (e.target as HTMLInputElement).value.trim().toLowerCase();
+    renderOrders();
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-filter-active]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeSubFilter = btn.dataset.filterActive || 'all';
+      document.querySelectorAll<HTMLButtonElement>('[data-filter-active]').forEach((b) => {
+        b.className =
+          b.dataset.filterActive === activeSubFilter
+            ? 'cursor-pointer rounded-lg bg-amber-400 px-3 py-1.5 font-extrabold text-black'
+            : 'cursor-pointer rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-1.5 font-bold text-neutral-300 hover:border-amber-400';
+      });
+      renderOrders();
+    });
+  });
+
+  function getElapsedBadge(createdAt: string) {
+    const mins = Math.max(0, Math.floor((Date.now() - new Date(createdAt).getTime()) / 60000));
+    if (mins >= 35) {
+      return `<span class="ml-2 rounded-md bg-red-500/20 px-1.5 py-0.5 text-[11px] font-extrabold text-red-300">⚠️ ${mins} min</span>`;
+    }
+    if (mins >= 20) {
+      return `<span class="ml-2 rounded-md bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-bold text-amber-300">⏱ ${mins} min</span>`;
+    }
+    return `<span class="ml-2 text-[11px] text-neutral-400">(${mins} min)</span>`;
   }
 
   function renderCard(p: any, isPending: boolean) {
@@ -1566,13 +1487,9 @@ if (!local) {
           <div>
             <span class="font-mono text-lg font-extrabold text-white">#${p.numero_pedido}</span>
             <span class="ml-2 text-xs text-neutral-400">${hora} hs</span>
+            ${getElapsedBadge(p.created_at)}
           </div>
           <div class="flex items-center gap-1.5">
-            ${
-              p.ticket_codigo
-                ? `<span class="rounded-full bg-purple-500/25 px-2.5 py-0.5 text-[11px] font-extrabold text-purple-300 uppercase">🎟️ ${p.ticket_codigo}</span>`
-                : ''
-            }
             ${
               p.estado === 'en_camino'
                 ? `<span class="rounded-full bg-sky-400 px-2.5 py-0.5 text-[11px] font-black text-black uppercase">En camino</span>`
@@ -1593,6 +1510,11 @@ if (!local) {
             ? `<p class="mt-1 inline-block rounded-lg bg-amber-400/20 px-2.5 py-0.5 text-xs font-extrabold text-amber-300">🕒 Programado: ${p.hora_entrega}</p>`
             : ''
         }
+        ${
+          p.ticket_codigo
+            ? `<p class="mt-1.5 rounded-lg border border-pink-400/40 bg-pink-500/15 px-2.5 py-1 text-xs font-extrabold text-pink-300">🎟️ Ticket Canjeado: ${p.ticket_codigo} (-${formatMoney(p.monto_descuento_ticket || 0)})</p>`
+            : ''
+        }
         ${p.notas ? `<p class="mt-1.5 rounded-lg bg-amber-400/10 px-2.5 py-1 text-xs text-amber-300">📝 Nota: ${p.notas}</p>` : ''}
 
         <ul class="my-3 space-y-1.5 border-y border-neutral-800 py-3 text-neutral-200">
@@ -1600,11 +1522,6 @@ if (!local) {
           ${
             Number(p.costo_envio) > 0
               ? `<li class="flex justify-between pt-1 text-xs font-bold text-sky-300"><span>🛵 Costo de envío</span><span>${formatMoney(p.costo_envio)}</span></li>`
-              : ''
-          }
-          ${
-            Number(p.monto_descuento_ticket) > 0
-              ? `<li class="flex justify-between pt-1 text-xs font-bold text-purple-300"><span>🎟️ Descuento Ticket (${p.ticket_codigo})</span><span>-${formatMoney(p.monto_descuento_ticket)}</span></li>`
               : ''
           }
         </ul>
@@ -1622,8 +1539,29 @@ if (!local) {
   }
 
   function renderOrders() {
-    const pendientes = ordersCache.filter((o) => o.estado === 'pendiente');
-    const aceptados = ordersCache.filter((o) => o.estado !== 'pendiente');
+    const filtered = ordersCache.filter((o) => {
+      if (!searchQuery) return true;
+      const haystack = [
+        String(o.numero_pedido),
+        o.clientes?.nombre,
+        o.clientes?.apellido,
+        o.clientes?.telefono,
+        o.direccion_texto,
+        o.cadetes?.nombre,
+        o.ticket_codigo,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(searchQuery);
+    });
+
+    const pendientes = filtered.filter((o) => o.estado === 'pendiente');
+    let aceptados = filtered.filter((o) => o.estado !== 'pendiente');
+
+    if (activeSubFilter !== 'all') {
+      aceptados = aceptados.filter((o) => o.estado === activeSubFilter);
+    }
 
     (document.getElementById('count-pendientes') as HTMLElement).textContent = String(pendientes.length);
     (document.getElementById('count-aceptados') as HTMLElement).textContent = String(aceptados.length);
@@ -1636,7 +1574,7 @@ if (!local) {
     document.getElementById('list-aceptados')!.innerHTML =
       aceptados.length > 0
         ? aceptados.map((p) => renderCard(p, false)).join('')
-        : `<p class="rounded-2xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-500">Ningún pedido en cocina o envío.</p>`;
+        : `<p class="rounded-2xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-500">Ningún pedido en esta vista.</p>`;
   }
 
   function printComanda(pedidoId: string) {
@@ -1662,12 +1600,16 @@ if (!local) {
       )
       .join('');
 
+    const ticketBanner = p.ticket_codigo
+      ? `<div style="border: 1px solid #000; padding: 4px; margin-top: 6px; font-weight: bold; font-size: 13px;">*** CANJE TICKET: ${p.ticket_codigo} ***</div>`
+      : '';
+
     ticketEl.innerHTML = `
       <div style="text-align: center; border-bottom: 1px dashed #000; padding-bottom: 8px; margin-bottom: 8px;">
         <div style="font-size: 18px; font-weight: bold;">${localNombre.toUpperCase()}</div>
         <div style="font-size: 16px; font-weight: bold;">PEDIDO #${p.numero_pedido}</div>
         <div style="font-size: 12px;">${fechaHora} hs</div>
-        ${p.ticket_codigo ? `<div style="font-size: 13px; font-weight: bold; margin-top: 4px;">*** CANJE TICKET: ${p.ticket_codigo} ***</div>` : ''}
+        ${ticketBanner}
       </div>
 
       <div style="font-size: 13px; border-bottom: 1px dashed #000; padding-bottom: 8px; margin-bottom: 8px;">
@@ -1683,12 +1625,12 @@ if (!local) {
       <div style="font-size: 13px; border-bottom: 1px dashed #000; padding-bottom: 8px; margin-bottom: 8px;">
         ${itemsRows}
         ${Number(p.costo_envio) > 0 ? `<div style="margin-top: 6px;"><strong>ENVÍO:</strong> ${formatMoney(p.costo_envio)}</div>` : ''}
-        ${Number(p.monto_descuento_ticket) > 0 ? `<div style="margin-top: 6px;"><strong>DESC. TICKET:</strong> -${formatMoney(p.monto_descuento_ticket)}</div>` : ''}
+        ${Number(p.monto_descuento_ticket) > 0 ? `<div style="margin-top: 4px;"><strong>BONIF. TICKET:</strong> -${formatMoney(p.monto_descuento_ticket)}</div>` : ''}
       </div>
 
       <div style="font-size: 15px; font-weight: bold; text-align: right;">
         <div>PAGO: ${p.metodo_pago.toUpperCase()}</div>
-        <div style="font-size: 18px; margin-top: 4px;">TOTAL A COBRAR: ${formatMoney(p.total)}</div>
+        <div style="font-size: 18px; margin-top: 4px;">A COBRAR: ${formatMoney(p.total)}</div>
       </div>
     `;
 
@@ -1758,7 +1700,7 @@ if (!local) {
     const validOrders = openOrders || [];
     let totalEfectivo = 0;
     let totalVirtual = 0;
-    let totalRegalos = 0;
+    let totalBonificadoTickets = 0;
     let cantDelivery = 0;
     let cantRetiro = 0;
 
@@ -1767,7 +1709,7 @@ if (!local) {
 
     for (const p of validOrders) {
       const monto = Number(p.total) || 0;
-      totalRegalos += Number(p.monto_descuento_ticket) || 0;
+      totalBonificadoTickets += Number(p.monto_descuento_ticket) || 0;
 
       if (p.metodo_pago === 'efectivo') totalEfectivo += monto;
       else totalVirtual += monto;
@@ -1810,6 +1752,7 @@ if (!local) {
       totalEfectivo,
       totalVirtual,
       totalGeneral: totalEfectivo + totalVirtual,
+      totalBonificadoTickets,
       cantDelivery,
       cantRetiro,
       cantPedidos: validOrders.length,
@@ -1819,7 +1762,7 @@ if (!local) {
     (document.getElementById('stat-efectivo') as HTMLElement).textContent = formatMoney(totalEfectivo);
     (document.getElementById('stat-virtual') as HTMLElement).textContent = formatMoney(totalVirtual);
     (document.getElementById('stat-total') as HTMLElement).textContent = formatMoney(totalEfectivo + totalVirtual);
-    (document.getElementById('stat-regalos') as HTMLElement).textContent = `🎁 Canjes/Regalos: ${formatMoney(totalRegalos)}`;
+    (document.getElementById('stat-tickets-bonif') as HTMLElement).textContent = formatMoney(totalBonificadoTickets);
     (document.getElementById('stat-delivery') as HTMLElement).textContent = String(cantDelivery);
     (document.getElementById('stat-retiro') as HTMLElement).textContent = String(cantRetiro);
     (document.getElementById('stat-pedidos-total') as HTMLElement).textContent = String(validOrders.length);
@@ -2056,294 +1999,216 @@ if (!local) {
   // ==========================================
   // 4. ESTADÍSTICAS Y MÉTRICAS DEL NEGOCIO
   // ==========================================
-  function getArgentinaParts(isoDate: string) {
-    const d = new Date(isoDate);
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'America/Argentina/Buenos_Aires',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      weekday: 'short',
-      hour12: false,
-    }).formatToParts(d);
-    const get = (type: string) => parts.find((p) => p.type === type)?.value || '';
-    const hourNum = Number(get('hour')) % 24;
-    const dayMap: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
-    return {
-      year: get('year'),
-      month: get('month'),
-      hour: hourNum,
-      dow: dayMap[get('weekday')] ?? d.getDay(),
-    };
-  }
+  document.getElementById('stats-period')?.addEventListener('change', loadStats);
 
-  async function loadStatsData() {
-    const [{ data: allOrders }, { data: cierres }] = await Promise.all([
-      supabase
-        .from('pedidos')
-        .select(`
-          id, total, metodo_pago, tipo_entrega, estado, created_at,
-          pedido_items ( nombre_producto, cantidad, precio_unitario )
-        `)
-        .eq('local_id', localId)
-        .neq('estado', 'cancelado')
-        .order('created_at', { ascending: true }),
+  async function loadStats() {
+    const period = (document.getElementById('stats-period') as HTMLSelectElement).value;
+    const now = new Date();
+    let sinceIso: string | null = null;
+
+    if (period === '7d') {
+      sinceIso = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    } else if (period === '30d') {
+      sinceIso = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    } else if (period === 'mes') {
+      const startMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      sinceIso = startMonth.toISOString();
+    }
+
+    let query = supabase
+      .from('pedidos')
+      .select('id, total, metodo_pago, tipo_entrega, created_at, pedido_items(nombre_producto, variante, cantidad, precio_unitario)')
+      .eq('local_id', localId)
+      .neq('estado', 'cancelado');
+
+    if (sinceIso) {
+      query = query.gte('created_at', sinceIso);
+    }
+
+    const [{ data: pedidosStats }, { data: cierresStats }] = await Promise.all([
+      query,
       supabase
         .from('cierres_caja')
-        .select('id, fecha_cierre, total_efectivo, total_virtual, total_general, cant_pedidos')
+        .select('*')
         .eq('local_id', localId)
-        .order('fecha_cierre', { ascending: false })
+        .order('fecha_cierre', { ascending: true })
         .limit(14),
     ]);
 
-    statsOrdersCache = allOrders || [];
-    statsCierresCache = (cierres || []).reverse();
-    renderStatsDashboard();
-  }
+    const list = pedidosStats || [];
+    const totalFact = list.reduce((acc, p) => acc + (Number(p.total) || 0), 0);
+    const countOrders = list.length;
+    const avgTicket = countOrders > 0 ? totalFact / countOrders : 0;
 
-  document.getElementById('stats-period')?.addEventListener('change', renderStatsDashboard);
+    const totalEf = list.filter((p) => p.metodo_pago === 'efectivo').reduce((a, p) => a + (Number(p.total) || 0), 0);
+    const totalVirt = totalFact - totalEf;
+    const pctEf = totalFact > 0 ? Math.round((totalEf / totalFact) * 100) : 0;
+    const pctVirt = totalFact > 0 ? 100 - pctEf : 0;
 
-  function renderStatsDashboard() {
-    const period = (document.getElementById('stats-period') as HTMLSelectElement).value;
-    const now = new Date();
-    const nowParts = getArgentinaParts(now.toISOString());
+    const delivCount = list.filter((p) => p.tipo_entrega === 'delivery').length;
+    const pctDeliv = countOrders > 0 ? Math.round((delivCount / countOrders) * 100) : 0;
+    const pctRet = countOrders > 0 ? 100 - pctDeliv : 0;
 
-    const filteredOrders = statsOrdersCache.filter((o) => {
-      if (period === 'todo') return true;
-      const diffMs = now.getTime() - new Date(o.created_at).getTime();
-      if (period === '7d') return diffMs <= 7 * 24 * 60 * 60 * 1000;
-      if (period === '30d') return diffMs <= 30 * 24 * 60 * 60 * 1000;
-      const oParts = getArgentinaParts(o.created_at);
-      return oParts.year === nowParts.year && oParts.month === nowParts.month;
-    });
+    (document.getElementById('kpi-facturacion') as HTMLElement).textContent = formatMoney(totalFact);
+    (document.getElementById('kpi-ticket-promedio') as HTMLElement).textContent = formatMoney(avgTicket);
+    (document.getElementById('kpi-pedidos-count') as HTMLElement).textContent = String(countOrders);
+    (document.getElementById('kpi-mix-pago') as HTMLElement).textContent = `Efectivo ${pctEf}% • Virtual ${pctVirt}%`;
+    (document.getElementById('kpi-mix-entrega') as HTMLElement).textContent = `Delivery ${pctDeliv}% • Retiro ${pctRet}%`;
 
-    let facturacion = 0;
-    let totalEfectivo = 0;
-    let totalVirtual = 0;
-    let cantDelivery = 0;
-    let cantRetiro = 0;
-    let totalUnidades = 0;
-
-    const hourCounts = new Map<number, number>();
-    const dowCounts = new Map<number, { pedidos: number; total: number }>();
-    const prodStats = new Map<string, { nombre: string; cantidad: number; ingresos: number }>();
-
-    for (const p of filteredOrders) {
-      const monto = Number(p.total) || 0;
-      facturacion += monto;
-
-      if (p.metodo_pago === 'efectivo') totalEfectivo += monto;
-      else totalVirtual += monto;
-
-      if (p.tipo_entrega === 'delivery') cantDelivery++;
-      else cantRetiro++;
-
-      const parts = getArgentinaParts(p.created_at);
-      hourCounts.set(parts.hour, (hourCounts.get(parts.hour) || 0) + 1);
-
-      const prevDow = dowCounts.get(parts.dow) || { pedidos: 0, total: 0 };
-      prevDow.pedidos++;
-      prevDow.total += monto;
-      dowCounts.set(parts.dow, prevDow);
-
-      for (const item of p.pedido_items || []) {
-        const qty = Number(item.cantidad) || 0;
-        const rev = (Number(item.precio_unitario) || 0) * qty;
-        totalUnidades += qty;
-
-        const prevProd = prodStats.get(item.nombre_producto) || {
-          nombre: item.nombre_producto,
-          cantidad: 0,
-          ingresos: 0,
-        };
-        prevProd.cantidad += qty;
-        prevProd.ingresos += rev;
-        prodStats.set(item.nombre_producto, prevProd);
-      }
-    }
-
-    const totalPedidos = filteredOrders.length;
-    const ticketProm = totalPedidos > 0 ? facturacion / totalPedidos : 0;
-
-    const pctEf = facturacion > 0 ? Math.round((totalEfectivo / facturacion) * 100) : 0;
-    const pctVi = facturacion > 0 ? 100 - pctEf : 0;
-    const pctDel = totalPedidos > 0 ? Math.round((cantDelivery / totalPedidos) * 100) : 0;
-    const pctRet = totalPedidos > 0 ? 100 - pctDel : 0;
-
-    (document.getElementById('kpi-facturacion') as HTMLElement).textContent = formatMoney(facturacion);
-    (document.getElementById('kpi-ticket-prom') as HTMLElement).textContent = `Ticket prom: ${formatMoney(ticketProm)}`;
-    (document.getElementById('kpi-pedidos') as HTMLElement).textContent = String(totalPedidos);
-    (document.getElementById('kpi-unidades') as HTMLElement).textContent = `${totalUnidades} ítems vendidos`;
-
-    (document.getElementById('kpi-pct-ef') as HTMLElement).textContent = `${pctEf}%`;
-    (document.getElementById('kpi-pct-vi') as HTMLElement).textContent = `${pctVi}%`;
-    (document.getElementById('bar-pct-ef') as HTMLElement).style.width = `${pctEf}%`;
-    (document.getElementById('bar-pct-vi') as HTMLElement).style.width = `${pctVi}%`;
-
-    (document.getElementById('kpi-pct-del') as HTMLElement).textContent = `${pctDel}%`;
-    (document.getElementById('kpi-pct-ret') as HTMLElement).textContent = `${pctRet}%`;
-    (document.getElementById('bar-pct-del') as HTMLElement).style.width = `${pctDel}%`;
-    (document.getElementById('bar-pct-ret') as HTMLElement).style.width = `${pctRet}%`;
-
-    const cierresEl = document.getElementById('chart-cierres-container')!;
-    const deltaBadge = document.getElementById('stats-cierres-delta')!;
-
-    if (statsCierresCache.length === 0) {
-      deltaBadge.textContent = 'Sin cierres aún';
-      cierresEl.innerHTML = `<p class="rounded-2xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-500">Realizá tu primer cierre en "💰 Caja" para ver la evolución histórica acá.</p>`;
+    // Evolución entre cierres de caja
+    const cierresEl = document.getElementById('stats-cierres-chart')!;
+    const cierres = cierresStats || [];
+    if (cierres.length === 0) {
+      cierresEl.innerHTML = `<p class="text-sm text-neutral-500">Todavía no hay cierres de caja registrados para graficar evolución.</p>`;
     } else {
-      if (statsCierresCache.length >= 2) {
-        const last = Number(statsCierresCache[statsCierresCache.length - 1].total_general) || 0;
-        const prev = Number(statsCierresCache[statsCierresCache.length - 2].total_general) || 0;
-        if (prev > 0) {
-          const diffPct = Math.round(((last - prev) / prev) * 100);
-          deltaBadge.textContent = `${diffPct >= 0 ? '▲ +' : '▼ '}${diffPct}% vs cierre anterior`;
-          deltaBadge.className = `rounded-full px-3 py-1 font-bold ${
-            diffPct >= 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'
-          }`;
-        }
-      } else {
-        deltaBadge.textContent = '1 cierre registrado';
-      }
+      const maxCierre = Math.max(...cierres.map((c) => Number(c.total_general) || 1), 1);
+      cierresEl.innerHTML = cierres
+        .map((c, idx) => {
+          const tot = Number(c.total_general) || 0;
+          const ef = Number(c.total_efectivo) || 0;
+          const virt = Number(c.total_virtual) || 0;
+          const wEf = Math.round((ef / maxCierre) * 100);
+          const wVirt = Math.round((virt / maxCierre) * 100);
 
-      const maxCierre = Math.max(1, ...statsCierresCache.map((c) => Number(c.total_general) || 0));
+          let diffBadge = '';
+          if (idx > 0) {
+            const prevTot = Number(cierres[idx - 1].total_general) || 0;
+            if (prevTot > 0) {
+              const pctChange = Math.round(((tot - prevTot) / prevTot) * 100);
+              diffBadge =
+                pctChange >= 0
+                  ? `<span class="text-[11px] font-bold text-emerald-400">▲ +${pctChange}%</span>`
+                  : `<span class="text-[11px] font-bold text-red-400">▼ ${pctChange}%</span>`;
+            }
+          }
 
-      cierresEl.innerHTML = `
-        <div class="flex h-56 items-end gap-2 overflow-x-auto border-b border-neutral-800 px-2 pb-2 pt-8">
-          ${statsCierresCache
-            .map((c) => {
-              const tot = Number(c.total_general) || 0;
-              const ef = Number(c.total_efectivo) || 0;
-              const vi = Number(c.total_virtual) || 0;
-              const totalPct = Math.max(6, Math.round((tot / maxCierre) * 100));
-              const efShare = tot > 0 ? Math.round((ef / tot) * 100) : 0;
-              const viShare = 100 - efShare;
-              const labelFecha = new Date(c.fecha_cierre).toLocaleDateString('es-AR', {
-                day: '2-digit',
-                month: '2-digit',
-              });
-
-              return `
-                <div class="group flex min-w-[54px] flex-1 flex-col items-center justify-end h-full">
-                  <span class="mb-1.5 text-[10px] font-extrabold text-amber-300">${formatMoney(tot)}</span>
-                  <div class="flex w-8 flex-col justify-end overflow-hidden rounded-t-lg bg-neutral-800 transition-all group-hover:brightness-110" style="height: ${totalPct}%">
-                    <div class="w-full bg-sky-400" style="height: ${viShare}%" title="Virtual: ${formatMoney(vi)}"></div>
-                    <div class="w-full bg-emerald-400" style="height: ${efShare}%" title="Efectivo: ${formatMoney(ef)}"></div>
-                  </div>
-                  <span class="mt-2 text-[10px] font-semibold text-neutral-400">${labelFecha}</span>
-                </div>
-              `;
-            })
-            .join('')}
-        </div>
-      `;
-    }
-
-    const horasEl = document.getElementById('chart-horas-container')!;
-    const peakBadge = document.getElementById('badge-hora-pico')!;
-
-    if (totalPedidos === 0) {
-      peakBadge.textContent = 'Sin datos';
-      horasEl.innerHTML = `<p class="text-sm text-neutral-500">Sin pedidos en este período.</p>`;
-    } else {
-      const hoursSet = new Set<number>([19, 20, 21, 22, 23, 0]);
-      hourCounts.forEach((_, h) => hoursSet.add(h));
-      const orderedHours = Array.from(hoursSet).sort((a, b) => {
-        const normA = a < 6 ? a + 24 : a;
-        const normB = b < 6 ? b + 24 : b;
-        return normA - normB;
-      });
-
-      let peakHour = orderedHours[0];
-      let maxHourCount = 0;
-      orderedHours.forEach((h) => {
-        const cnt = hourCounts.get(h) || 0;
-        if (cnt > maxHourCount) {
-          maxHourCount = cnt;
-          peakHour = h;
-        }
-      });
-
-      const pad = (n: number) => String(n).padStart(2, '0');
-      peakBadge.textContent = `🔥 Pico: ${pad(peakHour)}:00 a ${pad(peakHour)}:59 hs (${maxHourCount} ped.)`;
-
-      horasEl.innerHTML = orderedHours
-        .map((h) => {
-          const cnt = hourCounts.get(h) || 0;
-          const pct = maxHourCount > 0 ? Math.round((cnt / maxHourCount) * 100) : 0;
-          const isPeak = h === peakHour && cnt > 0;
+          const fechaLbl = new Date(c.fecha_cierre).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' });
           return `
-            <div class="flex items-center gap-3 text-xs">
-              <span class="w-14 shrink-0 font-mono font-bold ${isPeak ? 'text-amber-300' : 'text-neutral-400'}">${pad(h)}:00 hs</span>
-              <div class="h-3 flex-1 overflow-hidden rounded-full bg-neutral-950">
-                <div class="h-full rounded-full ${isPeak ? 'bg-amber-400' : 'bg-sky-400/80'}" style="width: ${pct}%"></div>
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-neutral-300">${fechaLbl} <span class="text-neutral-500">(${c.cant_pedidos} ped.)</span></span>
+                <div class="flex items-center gap-2">
+                  ${diffBadge}
+                  <span class="font-extrabold text-amber-400">${formatMoney(tot)}</span>
+                </div>
               </div>
-              <span class="w-12 text-right font-mono font-extrabold ${isPeak ? 'text-amber-300' : 'text-neutral-300'}">${cnt}</span>
+              <div class="flex h-3 w-full overflow-hidden rounded-full bg-neutral-950">
+                <div style="width: ${wEf}%" class="bg-emerald-400" title="Efectivo: ${formatMoney(ef)}"></div>
+                <div style="width: ${wVirt}%" class="bg-sky-400" title="Virtual: ${formatMoney(virt)}"></div>
+              </div>
             </div>
           `;
         })
         .join('');
     }
 
-    const diasEl = document.getElementById('chart-dias-container')!;
-    const diasOrden = [1, 2, 3, 4, 5, 6, 0];
-    const maxDowPedidos = Math.max(1, ...diasOrden.map((d) => dowCounts.get(d)?.pedidos || 0));
+    // Horarios pico (hora Argentina)
+    const hourCounts = new Map<number, number>();
+    for (const p of list) {
+      const hr = Number(
+        new Intl.DateTimeFormat('es-AR', {
+          timeZone: 'America/Argentina/Buenos_Aires',
+          hour: 'numeric',
+          hour12: false,
+        }).format(new Date(p.created_at))
+      );
+      hourCounts.set(hr, (hourCounts.get(hr) || 0) + 1);
+    }
 
-    diasEl.innerHTML = diasOrden
-      .map((d) => {
-        const info = dowCounts.get(d) || { pedidos: 0, total: 0 };
-        const pct = Math.round((info.pedidos / maxDowPedidos) * 100);
-        return `
-          <div class="flex items-center gap-2.5 text-xs">
-            <span class="w-9 shrink-0 font-bold text-neutral-300">${DIAS_LABEL[d]}</span>
-            <div class="h-2.5 flex-1 overflow-hidden rounded-full bg-neutral-950">
-              <div class="h-full rounded-full bg-emerald-400" style="width: ${pct}%"></div>
+    const hoursSorted = Array.from(hourCounts.entries()).sort((a, b) => a[0] - b[0]);
+    const horariosEl = document.getElementById('stats-horarios-chart')!;
+    const peakBadge = document.getElementById('stats-peak-badge')!;
+
+    if (hoursSorted.length === 0) {
+      peakBadge.textContent = 'Pico: -- hs';
+      horariosEl.innerHTML = `<p class="text-sm text-neutral-500">Sin pedidos en el período elegido.</p>`;
+    } else {
+      const peakEntry = [...hoursSorted].sort((a, b) => b[1] - a[1])[0];
+      const maxH = peakEntry[1] || 1;
+      peakBadge.textContent = `Pico: ${String(peakEntry[0]).padStart(2, '0')}:00 hs (${peakEntry[1]} ped.)`;
+
+      horariosEl.innerHTML = hoursSorted
+        .map(([hr, cnt]) => {
+          const pct = Math.round((cnt / maxH) * 100);
+          const isPeak = hr === peakEntry[0];
+          return `
+            <div class="flex items-center gap-3 text-xs">
+              <span class="w-14 font-mono font-bold ${isPeak ? 'text-amber-300' : 'text-neutral-400'}">${String(hr).padStart(2, '0')}:00</span>
+              <div class="h-2.5 flex-1 overflow-hidden rounded-full bg-neutral-950">
+                <div style="width: ${pct}%" class="h-full rounded-full ${isPeak ? 'bg-amber-400' : 'bg-neutral-600'}"></div>
+              </div>
+              <span class="w-10 text-right font-extrabold ${isPeak ? 'text-amber-400' : 'text-neutral-300'}">${cnt}</span>
             </div>
-            <span class="w-24 text-right text-[11px] text-neutral-400">
-              <strong class="text-white">${info.pedidos}</strong> (${formatMoney(info.total)})
-            </span>
+          `;
+        })
+        .join('');
+    }
+
+    // Ranking de platos más vendidos
+    const prodRanking = new Map<string, { nombre: string; cantidad: number; ingresos: number }>();
+    for (const p of list) {
+      for (const item of p.pedido_items || []) {
+        const label = item.variante ? `${item.nombre_producto} (${item.variante})` : item.nombre_producto;
+        const prev = prodRanking.get(label) || { nombre: label, cantidad: 0, ingresos: 0 };
+        prev.cantidad += Number(item.cantidad) || 0;
+        prev.ingresos += (Number(item.precio_unitario) || 0) * (Number(item.cantidad) || 0);
+        prodRanking.set(label, prev);
+      }
+    }
+
+    const top10 = Array.from(prodRanking.values())
+      .sort((a, b) => b.cantidad - a.cantidad)
+      .slice(0, 10);
+
+    const topEl = document.getElementById('stats-top-productos')!;
+    if (top10.length === 0) {
+      topEl.innerHTML = `<p class="text-sm text-neutral-500">Sin productos vendidos en este período.</p>`;
+    } else {
+      topEl.innerHTML = top10
+        .map(
+          (item, i) => `
+          <div class="flex items-center justify-between rounded-xl border border-neutral-800 bg-neutral-950 px-3.5 py-2.5 text-xs">
+            <div class="flex items-center gap-2.5">
+              <span class="flex h-6 w-6 items-center justify-center rounded-full ${
+                i === 0 ? 'bg-amber-400 font-black text-black' : 'bg-neutral-800 font-bold text-neutral-300'
+              }">${i + 1}</span>
+              <span class="font-bold text-white">${item.nombre}</span>
+            </div>
+            <div class="text-right">
+              <span class="font-mono text-sm font-extrabold text-amber-400">${item.cantidad} u.</span>
+              <span class="ml-2 text-neutral-400">${formatMoney(item.ingresos)}</span>
+            </div>
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    // Ventas por día de la semana
+    const daysOrder = [1, 2, 3, 4, 5, 6, 0];
+    const dayTotals = new Map<number, { pedidos: number; total: number }>();
+    daysOrder.forEach((d) => dayTotals.set(d, { pedidos: 0, total: 0 }));
+
+    for (const p of list) {
+      const dow = new Date(p.created_at).getDay();
+      const prev = dayTotals.get(dow)!;
+      prev.pedidos++;
+      prev.total += Number(p.total) || 0;
+    }
+
+    const diasEl = document.getElementById('stats-dias-semana')!;
+    diasEl.innerHTML = daysOrder
+      .map((d) => {
+        const info = dayTotals.get(d)!;
+        return `
+          <div class="rounded-2xl border border-neutral-800 bg-neutral-950 p-3.5 text-center">
+            <p class="text-xs font-extrabold text-amber-400 uppercase">${DIAS_LABEL[d]}</p>
+            <p class="mt-1.5 text-sm font-extrabold text-white">${formatMoney(info.total)}</p>
+            <p class="mt-0.5 text-[11px] text-neutral-400">${info.pedidos} ped.</p>
           </div>
         `;
       })
       .join('');
-
-    const rankingEl = document.getElementById('ranking-platos-container')!;
-    const sortedProds = Array.from(prodStats.values()).sort((a, b) => b.cantidad - a.cantidad);
-
-    if (sortedProds.length === 0) {
-      rankingEl.innerHTML = `<p class="text-sm text-neutral-500">Todavía no hay platos vendidos en el período seleccionado.</p>`;
-    } else {
-      const topQty = Math.max(1, sortedProds[0].cantidad);
-      const medals = ['🥇', '🥈', '🥉'];
-
-      rankingEl.innerHTML = sortedProds
-        .slice(0, 15)
-        .map((item, idx) => {
-          const pct = Math.round((item.cantidad / topQty) * 100);
-          const badge = medals[idx] || `#${idx + 1}`;
-          return `
-            <div class="rounded-2xl border border-neutral-800/80 bg-neutral-950 p-3.5">
-              <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <div class="flex items-center gap-2.5">
-                  <span class="w-7 text-center font-mono text-sm font-extrabold text-amber-400">${badge}</span>
-                  <span class="font-bold text-white">${item.nombre}</span>
-                </div>
-                <div class="flex items-center gap-4 text-xs">
-                  <span class="rounded-full bg-amber-400/15 px-2.5 py-0.5 font-extrabold text-amber-300">
-                    ${item.cantidad} unid.
-                  </span>
-                  <span class="w-24 text-right font-bold text-emerald-400">${formatMoney(item.ingresos)}</span>
-                </div>
-              </div>
-              <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-neutral-900">
-                <div class="h-full rounded-full bg-amber-400" style="width: ${pct}%"></div>
-              </div>
-            </div>
-          `;
-        })
-        .join('');
-    }
   }
 
   // ==========================================
@@ -2352,24 +2217,16 @@ if (!local) {
   const ticketTipoSelect = document.getElementById('ticket-tipo') as HTMLSelectElement;
 
   ticketTipoSelect.addEventListener('change', () => {
-    const tipo = ticketTipoSelect.value;
-    const boxProd = document.getElementById('box-ticket-prod')!;
-    const boxValor = document.getElementById('box-ticket-valor')!;
-    const lblValor = document.getElementById('lbl-ticket-valor')!;
-
-    if (tipo === 'producto_gratis') {
-      boxProd.classList.remove('hidden');
-      boxValor.classList.add('hidden');
-    } else {
-      boxProd.classList.add('hidden');
-      boxValor.classList.remove('hidden');
-      lblValor.textContent = tipo === 'saldo_fijo' ? 'Saldo de regalo ($)' : 'Porcentaje de descuento (%)';
-    }
+    const val = ticketTipoSelect.value;
+    document.getElementById('box-ticket-prod')!.classList.toggle('hidden', val !== 'producto_gratis');
+    document.getElementById('box-ticket-valor')!.classList.toggle('hidden', val === 'producto_gratis');
+    const lbl = document.getElementById('lbl-ticket-valor')!;
+    lbl.textContent = val === 'porcentaje' ? 'Porcentaje de descuento (%)' : 'Saldo a favor ($)';
   });
 
-  document.getElementById('btn-gen-ticket-code')?.addEventListener('click', () => {
-    const randNum = Math.floor(100 + Math.random() * 900);
-    (document.getElementById('ticket-codigo') as HTMLInputElement).value = `REGALO-${randNum}`;
+  document.getElementById('btn-random-ticket')?.addEventListener('click', () => {
+    const num = Math.floor(100 + Math.random() * 900);
+    (document.getElementById('ticket-codigo') as HTMLInputElement).value = `MOZZA-${num}`;
   });
 
   async function loadTicketsData() {
@@ -2377,7 +2234,7 @@ if (!local) {
       supabase.from('productos').select('id, nombre').eq('local_id', localId).order('nombre'),
       supabase
         .from('tickets_regalo')
-        .select('*, productos ( nombre )')
+        .select('*, productos(nombre)')
         .eq('local_id', localId)
         .order('created_at', { ascending: false }),
     ]);
@@ -2387,77 +2244,50 @@ if (!local) {
 
     const listEl = document.getElementById('tickets-list')!;
     if (!tickets || tickets.length === 0) {
-      listEl.innerHTML = `<p class="rounded-2xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-500">Todavía no emitiste ningún ticket de regalo o descuento.</p>`;
+      listEl.innerHTML = `<p class="rounded-2xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-500">Aún no emitiste ningún ticket de regalo.</p>`;
       return;
     }
 
     listEl.innerHTML = tickets
-      .map((t: any) => {
+      .map((t) => {
         const agotado = t.usos_actuales >= t.usos_maximos;
-        const beneficioStr =
+        const descBeneficio =
           t.tipo === 'producto_gratis'
             ? `🎁 1x ${t.productos?.nombre || 'Producto gratis'}`
             : t.tipo === 'saldo_fijo'
-              ? `💸 ${formatMoney(t.valor)} de regalo`
+              ? `💸 ${formatMoney(t.valor)} a favor`
               : `🏷️ ${t.valor}% OFF`;
 
-        const inviteMsg = `¡Hola! 🎁 Tenés un regalo de *${localNombre}*: ${beneficioStr}${
-          t.envio_gratis ? ' + Envío Gratis' : ''
-        }. Entrá a ${window.location.origin}/${localSlug} e ingresá el código *${t.codigo}* en tu pedido.`;
+        const inviteMsg = `¡Hola! 🎉 Ganaste un ticket de regalo en *${localNombre}* (${descBeneficio}${t.envio_gratis ? ' + envío gratis' : ''}).\nEntrá a pedir acá 👉 ${window.location.origin}/${localSlug}\nUsá tu código al finalizar el pedido: *${t.codigo}*`;
 
         return `
-          <div class="rounded-2xl border ${
-            t.activo && !agotado ? 'border-purple-400/40 bg-neutral-900' : 'border-neutral-800 bg-neutral-950 opacity-60'
+          <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border ${
+            t.activo && !agotado ? 'border-pink-400/40 bg-neutral-900' : 'border-neutral-800 bg-neutral-950 opacity-60'
           } p-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <span class="rounded-lg bg-purple-500/20 px-2.5 py-1 font-mono text-sm font-black text-purple-300">${t.codigo}</span>
-                <span class="text-xs font-bold text-white">${beneficioStr}</span>
-                ${
-                  t.envio_gratis
-                    ? `<span class="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-300">+ Envío Gratis</span>`
-                    : ''
-                }
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="rounded-lg bg-amber-400 px-2.5 py-0.5 font-mono text-xs font-black text-black">${t.codigo}</span>
+                <span class="text-sm font-bold text-white">${descBeneficio}</span>
+                ${t.envio_gratis ? `<span class="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-300">+ Envío gratis</span>` : ''}
               </div>
-
-              <span class="text-xs font-bold ${agotado ? 'text-amber-400' : 'text-emerald-400'}">
-                Usos: ${t.usos_actuales}/${t.usos_maximos}
-              </span>
+              ${t.motivo ? `<p class="mt-1 text-xs text-neutral-300">Motivo: ${t.motivo}</p>` : ''}
+              <p class="mt-1 text-[11px] text-neutral-400">
+                Usos: <strong class="text-white">${t.usos_actuales}/${t.usos_maximos}</strong>
+                ${t.fecha_vencimiento ? ` • Vence: ${t.fecha_vencimiento}` : ''}
+                ${agotado ? ' • <strong class="text-red-400">CANJEADO</strong>' : ''}
+              </p>
             </div>
 
-            ${t.motivo ? `<p class="mt-1.5 text-xs text-neutral-400">📝 ${t.motivo}</p>` : ''}
-
-            <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-800/80 pt-2.5">
-              <span class="text-[11px] text-neutral-500">
-                ${t.fecha_vencimiento ? `Vence: ${t.fecha_vencimiento}` : 'Sin vencimiento'}
-              </span>
-
-              <div class="flex items-center gap-2">
-                <button
-                  type="button"
-                  data-copy-invite="${inviteMsg.replace(/"/g, '&quot;')}"
-                  class="cursor-pointer rounded-lg bg-sky-500/20 px-2.5 py-1 text-xs font-bold text-sky-300 hover:bg-sky-500/30"
-                >
-                  📲 Copiar invitación
-                </button>
-                <button
-                  type="button"
-                  data-toggle-ticket="${t.id}"
-                  data-active="${t.activo}"
-                  class="cursor-pointer rounded-lg px-2.5 py-1 text-xs font-extrabold ${
-                    t.activo ? 'bg-emerald-500/20 text-emerald-300' : 'bg-neutral-800 text-neutral-400'
-                  }"
-                >
-                  ${t.activo ? 'Activo' : 'Pausado'}
-                </button>
-                <button
-                  type="button"
-                  data-delete-ticket="${t.id}"
-                  class="cursor-pointer rounded-lg border border-neutral-800 px-2 py-1 text-xs font-bold text-neutral-400 hover:border-red-500/50 hover:text-red-400"
-                >
-                  ✕
-                </button>
-              </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" data-copy-invite='${inviteMsg.replace(/'/g, '&apos;')}' class="cursor-pointer rounded-lg bg-emerald-500/20 px-3 py-1.5 text-xs font-extrabold text-emerald-300 hover:bg-emerald-500/30">
+                📲 Copiar invitación
+              </button>
+              <button type="button" data-toggle-ticket="${t.id}" data-active="${t.activo}" class="cursor-pointer rounded-lg bg-neutral-800 px-2.5 py-1.5 text-xs font-bold text-neutral-300">
+                ${t.activo ? 'Pausar' : 'Activar'}
+              </button>
+              <button type="button" data-delete-ticket="${t.id}" class="cursor-pointer rounded-lg border border-neutral-800 px-2.5 py-1.5 text-xs font-bold text-neutral-400 hover:border-red-500/50 hover:text-red-400">
+                ✕
+              </button>
             </div>
           </div>
         `;
@@ -2467,16 +2297,11 @@ if (!local) {
 
   document.getElementById('form-new-ticket')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const codigo = (document.getElementById('ticket-codigo') as HTMLInputElement).value
-      .trim()
-      .toUpperCase()
-      .replace(/\s+/g, '-');
+    const codigo = (document.getElementById('ticket-codigo') as HTMLInputElement).value.trim().toUpperCase();
     const motivo = (document.getElementById('ticket-motivo') as HTMLInputElement).value.trim();
     const tipo = ticketTipoSelect.value;
-    const producto_id =
-      tipo === 'producto_gratis' ? (document.getElementById('ticket-prod-select') as HTMLSelectElement).value : null;
-    const valor =
-      tipo === 'producto_gratis' ? 0 : Number((document.getElementById('ticket-valor') as HTMLInputElement).value || 0);
+    const producto_id = tipo === 'producto_gratis' ? (document.getElementById('ticket-prod-select') as HTMLSelectElement).value : null;
+    const valor = tipo === 'producto_gratis' ? 0 : Number((document.getElementById('ticket-valor') as HTMLInputElement).value || 0);
     const usos_maximos = Number((document.getElementById('ticket-usos') as HTMLInputElement).value || 1);
     const fecha_vencimiento = (document.getElementById('ticket-vence') as HTMLInputElement).value || null;
     const envio_gratis = (document.getElementById('ticket-envio-gratis') as HTMLInputElement).checked;
@@ -2488,9 +2313,9 @@ if (!local) {
       tipo,
       producto_id,
       valor,
+      envio_gratis,
       usos_maximos,
       fecha_vencimiento,
-      envio_gratis,
       activo: true,
     });
 
@@ -2502,7 +2327,6 @@ if (!local) {
     (e.target as HTMLFormElement).reset();
     document.getElementById('box-ticket-prod')!.classList.remove('hidden');
     document.getElementById('box-ticket-valor')!.classList.add('hidden');
-    showToast(`🎟️ Ticket ${codigo} creado y listo para canjear.`);
     loadTicketsData();
   });
 
@@ -2514,15 +2338,14 @@ if (!local) {
 
     if (inviteText) {
       await navigator.clipboard.writeText(inviteText);
-      target.textContent = '✓ ¡Copiado!';
-      setTimeout(() => (target.textContent = '📲 Copiar invitación'), 2000);
+      showToast('📲 Invitación copiada al portapapeles. Pegala en WhatsApp o Instagram.');
     }
     if (toggleId) {
       const current = target.dataset.active === 'true';
       await supabase.from('tickets_regalo').update({ activo: !current }).eq('id', toggleId);
       loadTicketsData();
     }
-    if (deleteId && confirm('¿Eliminar este ticket?')) {
+    if (deleteId && confirm('¿Eliminar este ticket de regalo?')) {
       await supabase.from('tickets_regalo').delete().eq('id', deleteId);
       loadTicketsData();
     }
@@ -2698,11 +2521,6 @@ if (!local) {
                         <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-800 bg-neutral-950 p-3">
                           <div class="min-w-[180px] flex-1">
                             <p class="text-sm font-bold ${p.disponible ? 'text-white' : 'text-neutral-500 line-through'}">${p.nombre}</p>
-                            ${
-                              Array.isArray(p.opciones) && p.opciones.length > 0
-                                ? `<p class="text-[11px] text-amber-300/80">Opciones: ${p.opciones.join(' • ')}</p>`
-                                : ''
-                            }
                           </div>
 
                           <div class="flex flex-wrap items-center gap-2">
@@ -2754,11 +2572,6 @@ if (!local) {
     const precio_lista = Number((document.getElementById('new-prod-li') as HTMLInputElement).value);
     const mitadEfRaw = (document.getElementById('new-prod-mitad-ef') as HTMLInputElement).value;
     const mitadLiRaw = (document.getElementById('new-prod-mitad-li') as HTMLInputElement).value;
-    const opcionesRaw = (document.getElementById('new-prod-opciones') as HTMLInputElement).value.trim();
-
-    const opciones = opcionesRaw
-      ? opcionesRaw.split(',').map((s) => s.trim()).filter(Boolean)
-      : [];
 
     const { error } = await supabase.from('productos').insert({
       local_id: localId,
@@ -2769,7 +2582,6 @@ if (!local) {
       precio_lista,
       precio_mitad_efectivo: mitadEfRaw ? Number(mitadEfRaw) : null,
       precio_mitad_lista: mitadLiRaw ? Number(mitadLiRaw) : null,
-      opciones,
       disponible: true,
     });
 
