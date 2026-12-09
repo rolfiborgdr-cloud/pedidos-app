@@ -497,6 +497,7 @@ if (!local) {
   interface CartItem {
     key: string;
     productoId: string;
+    half2ProductoId?: string;
     categoriaId: string;
     nombre: string;
     variante: string;
@@ -953,6 +954,7 @@ if (!local) {
       cart.push({
         key,
         productoId: p1.id,
+        half2ProductoId: p2.id,
         categoriaId: p1.categoria_id,
         nombre: 'Pizza Mitad y Mitad',
         variante,
@@ -1445,6 +1447,7 @@ if (!local) {
       | 'delivery'
       | 'retiro';
     const direccionBase = (document.getElementById('select-direccion') as HTMLSelectElement).value;
+    const zonaId = (document.getElementById('select-zona') as HTMLSelectElement)?.value || '';
     const notas = (document.getElementById('checkout-notas') as HTMLInputElement).value.trim();
 
     const cuandoVal = (document.querySelector('input[name="cuando_entrega"]:checked') as HTMLInputElement).value;
@@ -1459,65 +1462,52 @@ if (!local) {
     }
 
     btn.disabled = true;
-    btn.textContent = 'Enviando al mostrador...';
+    btn.textContent = 'Validando y enviando...';
 
-    const { afterTicket, ticketDiscount } = getCartSummaryForMethod(method);
-    const { costo: costoEnvio, zonaNombre } = getSelectedShipping();
-    const direccionCompleta =
-      tipoEntrega === 'delivery'
-        ? `${direccionBase}${zonaNombre ? ` [${zonaNombre}]` : ''}`
-        : null;
+    const { data: sessionData } = await supabase.auth.getSession();
+    const accessToken = sessionData.session?.access_token;
 
-    const { data: pedido, error } = await supabase
-      .from('pedidos')
-      .insert({
-        local_id: localId,
-        cliente_id: currentUserId,
-        tipo_entrega: tipoEntrega,
-        direccion_texto: direccionCompleta,
-        metodo_pago: method,
-        costo_envio: costoEnvio,
-        total: afterTicket + costoEnvio,
-        hora_entrega: horaEntrega,
-        ticket_codigo: appliedTicket ? appliedTicket.codigo : null,
-        monto_descuento_ticket: ticketDiscount,
-        notas: notas || null,
-        estado: 'pendiente',
-      })
-      .select('id, numero_pedido')
-      .single();
-
-    if (error || !pedido) {
-      btn.disabled = false;
-      btn.textContent = 'Enviar pedido al local ✓';
-      alert('Error al enviar el pedido: ' + (error?.message || ''));
+    if (!accessToken) {
+      window.location.href = `/?next=/${localSlug}`;
       return;
     }
 
-    const itemsPayload = cart.map((item) => {
-      const { effectiveUnit, promoApplied } = calcItemTotalsForMethod(item, method);
-      const varianteConExtras = [
-        item.variante,
-        item.notaItem ? `Nota: ${item.notaItem}` : '',
-        promoApplied ? `Promo: ${promoApplied.nombre}` : '',
-      ]
-        .filter(Boolean)
-        .join(' • ');
+    const itemsToSend = cart
+      .filter((i) => !i.esRegaloTicket)
+      .map((i) => ({
+        productoId: i.productoId,
+        half2ProductoId: i.half2ProductoId || null,
+        variante: i.variante,
+        notaItem: i.notaItem,
+        cantidad: i.cantidad,
+      }));
 
-      return {
-        pedido_id: pedido.id,
-        producto_id: item.productoId,
-        nombre_producto: item.nombre,
-        variante: varianteConExtras || null,
-        cantidad: item.cantidad,
-        precio_unitario: effectiveUnit,
-      };
+    const res = await fetch('/api/pedidos/crear', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({
+        localId,
+        tipoEntrega,
+        direccionBase,
+        zonaId,
+        metodoPago: method,
+        horaEntrega,
+        notas,
+        ticketCodigo: appliedTicket ? appliedTicket.codigo : null,
+        items: itemsToSend,
+      }),
     });
 
-    await supabase.from('pedido_items').insert(itemsPayload);
+    const result = await res.json();
 
-    if (appliedTicket) {
-      await supabase.rpc('consumir_ticket_regalo', { p_ticket_id: appliedTicket.id });
+    if (!res.ok || !result.ok) {
+      btn.disabled = false;
+      btn.textContent = 'Enviar pedido al local ✓';
+      alert(result.error || 'Error al enviar el pedido.');
+      return;
     }
 
     cart = [];
@@ -1531,7 +1521,7 @@ if (!local) {
     checkoutModal.classList.add('hidden');
     checkoutModal.classList.remove('flex');
 
-    (document.getElementById('success-numero') as HTMLElement).textContent = `Pedido #${pedido.numero_pedido}`;
+    (document.getElementById('success-numero') as HTMLElement).textContent = `Pedido #${result.numero_pedido}`;
     const successModal = document.getElementById('success-modal')!;
     successModal.classList.remove('hidden');
     successModal.classList.add('flex');

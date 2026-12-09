@@ -10,3 +10,12 @@ export function dniToEmail(dni: string): string {
   const cleanDni = dni.replace(/\D/g, '');
   return `${cleanDni}@clientes.pedidosapp.com`;
 }
+export function escapeHtml(unsafe: unknown): string {
+  if (unsafe === null || unsafe === undefined) return '';
+  return String(unsafe)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
