@@ -717,7 +717,7 @@ if (rawSession) {
                 id="promo-tipo"
                 class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
               >
-                <option value="precio_fijo">💵 Precio Promocional Exacto (Efvo + Lista)</option>
+                <option value="precio_fijo">💵 Precio Promocional Exacto (efectivo + Lista)</option>
                 <option value="porcentaje">% Descuento</option>
                 <option value="monto_fijo">$ Descuento fijo</option>
                 <option value="2x1">2x1 (llevá 2 pagá 1)</option>
@@ -2556,7 +2556,7 @@ if (rawSession) {
     prodSelect.innerHTML = (prods || [])
       .map(
         (p: any) =>
-          `<option value="${escapeHtml(p.id)}">${escapeHtml(p.nombre)} (Efvo: ${formatMoney(p.precio_efectivo)} / Lista: ${formatMoney(p.precio_lista)})</option>`
+          `<option value="${escapeHtml(p.id)}">${escapeHtml(p.nombre)} (efectivo: ${formatMoney(p.precio_efectivo)} / Lista: ${formatMoney(p.precio_lista)})</option>`
       )
       .join('');
 
@@ -2571,7 +2571,7 @@ if (rawSession) {
         const diasStr = (pr.dias_semana || []).map((d: number) => DIAS_LABEL[d]).join(', ') || 'Sin días';
         const badgeTipo =
           pr.tipo_descuento === 'precio_fijo'
-            ? `${formatMoney(pr.precio_promo_efectivo)} efvo / ${formatMoney(pr.precio_promo_lista)} lista`
+            ? `${formatMoney(pr.precio_promo_efectivo)} efectivo / ${formatMoney(pr.precio_promo_lista)} lista`
             : pr.tipo_descuento === '2x1'
               ? '2x1'
               : pr.tipo_descuento === 'porcentaje'
