@@ -433,22 +433,15 @@ if (!local) {
   // Inicialización con protección anti-bucle de sesión
   async function init() {
     const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+      data: { session },
+    } = await supabase.auth.getSession();
 
-    if (authError || !user) {
-      await supabase.auth.signOut();
-      const lastRedirect = Number(sessionStorage.getItem('mozza_redirect_guard') || '0');
-      if (Date.now() - lastRedirect > 3000) {
-        sessionStorage.setItem('mozza_redirect_guard', String(Date.now()));
-        window.location.replace(`/?next=/${localSlug}`);
-      }
+    if (!session?.user) {
+      window.location.replace(`/?next=/${localSlug}`);
       return;
     }
 
-    sessionStorage.removeItem('mozza_redirect_guard');
-    currentUserId = user.id;
+    currentUserId = session.user.id;
 
     const { data: cliente } = await supabase.from('clientes').select('nombre').eq('id', currentUserId).single();
     if (cliente) {

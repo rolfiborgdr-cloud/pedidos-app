@@ -219,19 +219,12 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.
   // Verificar sesión real contra servidor
   (async function checkExistingSession() {
     try {
-      const { data: { user }, error } = await supabase.auth.getUser();
-      if (error || !user) {
-        await supabase.auth.signOut();
-        sessionStorage.removeItem('mozza_redirect_guard');
-        return;
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (session?.user) {
+        window.location.replace(getTargetDestination());
       }
-      const lastRedirect = Number(sessionStorage.getItem('mozza_redirect_guard') || '0');
-      if (Date.now() - lastRedirect < 5000) {
-        sessionStorage.removeItem('mozza_redirect_guard');
-        return;
-      }
-      sessionStorage.setItem('mozza_redirect_guard', String(Date.now()));
-      window.location.replace(getTargetDestination());
     } catch {}
   })();
 
