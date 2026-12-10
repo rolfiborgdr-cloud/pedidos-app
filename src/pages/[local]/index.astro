@@ -394,7 +394,7 @@ if (!local) {
 
   const formatMoney = (n: number) => '$' + Number(n).toLocaleString('es-AR');
 
-  function slugifyNombre(nombre: string): string {
+ function slugifyNombre(nombre: string): string {
     return nombre
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -403,9 +403,45 @@ if (!local) {
       .replace(/^-+|-+$/g, '');
   }
 
+  // Control manual: 1 línea por producto (izquierda: nombre en Supabase sin tildes ni mayúsculas | derecha: archivo en public/productos/)
+  const PRODUCT_IMAGES: Record<string, string> = {
+    // Empanadas
+    'jamon-y-queso': '/productos/jamon-y-queso.png',
+    'carne': '/productos/carne.png',
+    'empaburger': '/productos/empaburger.png',
+
+    // Hamburguesas
+    'criolla': '/productos/criolla.png',
+    'onion': '/productos/onion.png',
+    'doble-queso': '/productos/doble-queso.png',
+    'la-de-carrito': '/productos/la-de-carrito.png',
+    'doble-bacon': '/productos/doble-bacon.png',
+    'doble-huevo': '/productos/doble-huevo.png',
+    'triple-bacon': '/productos/triple-bacon.png',
+
+    // Pizzas
+    'mozzarella': '/productos/mozzarella.png',
+    'mozzarella-con-jamon': '/productos/mozzarella-con-jamon.png',
+    'fugazzeta': '/productos/fugazzeta.png',
+    'fugazzeta-con-jamon': '/productos/fugazzeta-con-jamon.png',
+    'fuga-rellena-con-jamon': '/productos/fuga-rellena-con-jamon.png',
+    'verdura': '/productos/verdura.png',
+    'napolitana-con-ajo': '/productos/napolitana-con-ajo.png',
+    'napolitana-con-jamon': '/productos/napolitana-con-jamon.png',
+    'jamon-y-morron': '/productos/jamon-y-morron.png',
+    'primavera': '/productos/primavera.png',
+    'tomate-y-morron': '/productos/tomate-y-morron.png',
+
+    // Papas Fritas
+    'clasicas': '/productos/papas-clasicas.png',
+    'gratinadas': '/productos/papas-gratinadas.png',
+    'de-la-casa': '/productos/papas-de-la-casa.png',
+  };
+
   function getProductImageSrc(prod: Producto): string {
     if (prod.imagen_url) return prod.imagen_url;
-    return `/productos/${slugifyNombre(prod.nombre)}.png`;
+    const slug = slugifyNombre(prod.nombre);
+    return PRODUCT_IMAGES[slug] || `/productos/${slug}.png`;
   }
 
   function getArgentinaDayOfWeek(): number {
