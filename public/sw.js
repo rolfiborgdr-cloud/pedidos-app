@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mozza-pwa-v8';
+const CACHE_NAME = 'mozza-pwa-v9';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -10,6 +10,3 @@ self.addEventListener('activate', (event) => {
   );
   self.clients.claim();
 });
-
-// No interceptar peticiones para evitar servir bundles JS viejos tras un deploy
-self.addEventListener('fetch', () => {});

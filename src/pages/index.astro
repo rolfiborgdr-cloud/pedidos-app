@@ -243,8 +243,16 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.
     formLogin.classList.add('hidden');
   });
 
-  async function handleLogin() {
+  console.log('[MOZZA-LOGIN] Script cargado correctamente');
+
+  async function handleLogin(e?: Event) {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    console.log('[MOZZA-LOGIN] Click en Entrar a pedir');
     hideAlert();
+
     const cleanDni = loginDniInput.value.replace(/\D/g, '');
     const password = loginPassInput.value;
 
@@ -261,10 +269,15 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.
     btnLogin.textContent = 'Ingresando...';
 
     try {
+      const email = dniToEmail(cleanDni);
+      console.log('[MOZZA-LOGIN] Autenticando en Supabase:', email);
+
       const { data, error } = await supabase.auth.signInWithPassword({
-        email: dniToEmail(cleanDni),
+        email,
         password,
       });
+
+      console.log('[MOZZA-LOGIN] Respuesta Supabase:', { hasSession: !!data?.session, error });
 
       if (error || !data.session) {
         btnLogin.disabled = false;
@@ -273,9 +286,12 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.
         return;
       }
 
-      btnLogin.textContent = 'Entrando...';
-      window.location.href = getTargetDestination();
+      btnLogin.textContent = 'Entrando a Mozza...';
+      const dest = getTargetDestination();
+      console.log('[MOZZA-LOGIN] Redirigiendo a:', dest);
+      window.location.assign(dest);
     } catch (err: any) {
+      console.error('[MOZZA-LOGIN] Excepción:', err);
       btnLogin.disabled = false;
       btnLogin.textContent = 'Entrar a pedir';
       showAlert('Error de conexión: ' + (err?.message || 'Intentá de nuevo.'));
