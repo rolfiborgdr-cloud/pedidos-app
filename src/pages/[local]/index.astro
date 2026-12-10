@@ -8,33 +8,17 @@ const { local: slug } = Astro.params;
 
 const { data: local } = await supabase
   .from('locales')
-  .select('id, slug, nombre, lat, lng')
+  .select('id, slug, nombre, lat, lng, horarios, alias_transferencia, titular_transferencia')
   .eq('slug', slug)
   .eq('activo', true)
   .single();
 
 if (!local) {
-  if (slug === 'mozza') {
-    const { data: fallbackLocal } = await supabase
-      .from('locales')
-      .select('slug')
-      .eq('activo', true)
-      .order('created_at', { ascending: true })
-      .limit(1)
-      .maybeSingle();
-
-    if (fallbackLocal?.slug && fallbackLocal.slug !== slug) {
-      return Astro.redirect(`/${fallbackLocal.slug}`);
-    }
-
-    return Astro.redirect('/perfil');
-  }
-
   return Astro.redirect('/');
 }
 ---
 
-<Layout title={`Pedir en ${local.nombre} | PedidosManager`}>
+<Layout title={`Pedir en ${local.nombre} | Mozza Online`}>
   <div
     id="app-local"
     data-local-id={local.id}
@@ -42,74 +26,85 @@ if (!local) {
     data-local-nombre={local.nombre}
     data-local-lat={local.lat ?? ''}
     data-local-lng={local.lng ?? ''}
-    class="min-h-screen pb-32"
+    data-local-alias={local.alias_transferencia ?? ''}
+    data-local-titular={local.titular_transferencia ?? ''}
+    class="min-h-screen pb-36"
   >
-    <!-- Barra superior -->
-    <header class="sticky top-0 z-30 border-b border-neutral-800 bg-neutral-950/90 backdrop-blur-md">
-      <div class="mx-auto flex max-w-4xl items-center justify-between px-4 py-3.5">
-        <div>
-          <span class="text-[11px] font-bold tracking-wider text-amber-400 uppercase">Pedido Online</span>
-          <h1 class="text-xl font-extrabold text-white">{local.nombre}</h1>
+    <!-- Barra superior glass + neón -->
+    <header class="sticky top-0 z-30 border-b border-yellow-400/35 bg-[#0D0D0D]/85 shadow-[0_8px_30px_rgba(0,0,0,0.85)] backdrop-blur-md">
+      <div class="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
+        <div class="flex items-center gap-3">
+          <img
+            src="/logo-mozza.png"
+            alt={local.nombre}
+            onerror="this.style.display='none'"
+            class="h-10 w-auto object-contain mix-blend-screen drop-shadow-[0_0_12px_rgba(250,204,21,0.35)]"
+          />
+          <div>
+            <span class="font-sub block text-[10px] font-bold tracking-[0.22em] text-yellow-400 uppercase">
+              Pedido Online · Delivery & Take Away
+            </span>
+            <h1 class="font-neon text-xl tracking-wider uppercase sm:text-2xl">{local.nombre}</h1>
+          </div>
         </div>
 
         <a
           href="/perfil"
           id="user-badge"
-          class="rounded-xl border border-neutral-700 bg-neutral-900 px-3.5 py-2 text-xs font-semibold text-neutral-200 transition hover:border-amber-400"
+          class="rounded-full border border-yellow-400/45 bg-black/70 px-4 py-2 text-xs font-extrabold tracking-wide text-yellow-200 shadow-[0_0_15px_rgba(250,204,21,0.12)] transition hover:border-yellow-300 hover:bg-yellow-400 hover:text-black"
         >
           Mi Perfil
         </a>
       </div>
 
-      <!-- Selector de medio de pago -->
-      <div class="border-t border-neutral-900 bg-neutral-900/60 px-4 py-2.5">
-        <div class="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2">
-          <span class="text-xs text-neutral-400">Medio de pago:</span>
-          <div class="grid grid-cols-2 gap-1.5 rounded-xl border border-neutral-800 bg-neutral-950 p-1">
-            <button
-              type="button"
-              id="pay-efectivo"
-              class="cursor-pointer rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-black transition"
-            >
-              💵 Efectivo (-20% OFF)
-            </button>
-            <button
-              type="button"
-              id="pay-virtual"
-              class="cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold text-neutral-400 transition hover:text-white"
-            >
-              💳 Transferencia / MP / Tarjeta
-            </button>
-          </div>
-        </div>
+      <!-- Barra de navegación rápida de categorías -->
+      <div class="border-t border-yellow-400/15 bg-black/50 px-4 py-2.5">
+        <nav id="cat-nav" class="no-scrollbar mx-auto flex max-w-5xl gap-2 overflow-x-auto"></nav>
       </div>
     </header>
 
-    <main class="mx-auto max-w-4xl px-4 pt-5">
+    <main class="mx-auto max-w-5xl px-4 pt-6">
       <!-- Banner de Promos de Hoy -->
-      <div id="promos-hoy-banner" class="mb-5 hidden rounded-2xl border border-amber-400/40 bg-gradient-to-r from-amber-500/15 via-yellow-400/10 to-neutral-900 p-4">
-        <p class="text-xs font-extrabold tracking-wider text-amber-400 uppercase">🔥 Promos activas hoy</p>
-        <div id="promos-hoy-list" class="mt-2 flex flex-wrap gap-2"></div>
+      <div
+        id="promos-hoy-banner"
+        class="glass-panel mb-6 hidden rounded-3xl p-4 sm:p-5"
+      >
+        <div class="flex items-center gap-2">
+          <span class="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-yellow-400 shadow-[0_0_10px_#facc15]"></span>
+          <p class="font-sub text-xs font-extrabold tracking-widest text-yellow-300 uppercase">
+            Promos Activas de Hoy
+          </p>
+        </div>
+        <div id="promos-hoy-list" class="mt-3 flex flex-wrap gap-2"></div>
       </div>
 
-      <!-- Navegación rápida de categorías -->
-      <nav id="cat-nav" class="mb-5 flex gap-2 overflow-x-auto pb-2"></nav>
-
       <!-- Armador Pizza Mitad y Mitad -->
-      <div id="box-half-pizza" class="mb-6 hidden rounded-2xl border border-neutral-800 bg-neutral-900/80 p-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
+      <div id="box-half-pizza" class="glass-panel mb-8 hidden rounded-3xl p-5">
+        <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div>
-            <h2 class="text-sm font-extrabold text-amber-400 uppercase">🍕 Armá tu Pizza Mitad y Mitad</h2>
-            <p class="text-xs text-neutral-400">Combiná dos sabores de pizza a elección</p>
+            <span class="rounded-full border border-yellow-400/40 bg-yellow-400/10 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-yellow-300 uppercase">
+              Combiná a tu gusto
+            </span>
+            <h2 class="font-neon mt-1.5 text-lg uppercase sm:text-xl">🍕 Pizza Mitad y Mitad</h2>
+            <p class="mt-0.5 text-xs text-neutral-300">
+              Elegí dos mitades distintas. Se calcula automáticamente el valor en Efectivo y Lista.
+            </p>
           </div>
+
           <div class="flex flex-wrap items-center gap-2">
-            <select id="select-half-1" class="rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-white"></select>
-            <span class="text-xs font-bold text-neutral-500">+</span>
-            <select id="select-half-2" class="rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-white"></select>
+            <select
+              id="select-half-1"
+              class="min-w-[160px] flex-1 rounded-xl border border-yellow-400/35 bg-neutral-950/90 px-3 py-2.5 text-xs font-semibold text-white focus:border-yellow-400 focus:outline-none"
+            ></select>
+            <span class="text-sm font-extrabold text-yellow-400">+</span>
+            <select
+              id="select-half-2"
+              class="min-w-[160px] flex-1 rounded-xl border border-yellow-400/35 bg-neutral-950/90 px-3 py-2.5 text-xs font-semibold text-white focus:border-yellow-400 focus:outline-none"
+            ></select>
             <button
               type="button"
               id="btn-add-half-combo"
-              class="cursor-pointer rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-black hover:bg-amber-300"
+              class="cursor-pointer rounded-xl bg-[#FACC15] px-4 py-2.5 text-xs font-extrabold text-black uppercase shadow-[0_0_16px_rgba(250,204,21,0.35)] transition hover:bg-yellow-300"
             >
               + Agregar Mitades
             </button>
@@ -117,51 +112,77 @@ if (!local) {
         </div>
       </div>
 
-      <!-- Listado de productos -->
-      <div id="menu-container" class="space-y-10">
-        <p class="text-sm text-neutral-400">Cargando carta...</p>
+      <!-- Listado de categorías y productos -->
+      <div id="menu-container" class="space-y-12">
+        <div class="glass-panel rounded-3xl p-8 text-center">
+          <p class="font-sub text-sm font-semibold text-yellow-300 uppercase">Cargando la carta de {local.nombre}...</p>
+        </div>
       </div>
     </main>
 
     <!-- Barra flotante inferior del carrito -->
-    <div id="cart-bar" class="fixed inset-x-0 bottom-0 z-40 hidden border-t border-amber-400/40 bg-neutral-900/95 p-4 shadow-2xl backdrop-blur-md">
-      <div class="mx-auto flex max-w-4xl items-center justify-between gap-4">
+    <div
+      id="cart-bar"
+      class="fixed inset-x-0 bottom-0 z-40 hidden border-t border-yellow-400/60 bg-[#0D0D0D]/95 p-4 shadow-[0_-10px_40px_rgba(0,0,0,0.9)] backdrop-blur-md"
+    >
+      <div class="mx-auto flex max-w-5xl items-center justify-between gap-4">
         <div>
-          <p id="cart-count" class="text-xs font-semibold text-neutral-400">0 productos</p>
-          <p id="cart-total" class="text-xl font-extrabold text-amber-400">$0</p>
+          <p id="cart-count" class="text-xs font-bold tracking-wider text-yellow-300 uppercase">0 productos</p>
+          <div class="mt-0.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <p id="cart-total-efvo" class="text-xl font-extrabold text-[#FACC15] sm:text-2xl">$0 Efvo</p>
+            <p id="cart-total-lista" class="text-xs font-semibold text-neutral-400 sm:text-sm">($0 Lista)</p>
+          </div>
         </div>
 
         <button
           type="button"
           id="btn-open-checkout"
-          class="cursor-pointer rounded-xl bg-amber-400 px-6 py-3.5 text-sm font-extrabold text-black uppercase shadow-lg transition hover:bg-amber-300"
+          class="cursor-pointer rounded-2xl bg-[#FACC15] px-6 py-3.5 text-xs font-extrabold tracking-wider text-black uppercase shadow-[0_0_24px_rgba(250,204,21,0.45)] transition hover:scale-[1.02] hover:bg-yellow-300 sm:text-sm"
         >
-          Continuar pedido →
+          Ver Pedido →
         </button>
       </div>
     </div>
 
     <!-- Modal de Checkout -->
-    <div id="checkout-modal" class="fixed inset-0 z-50 hidden items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4">
-      <div class="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-neutral-800 bg-neutral-900 p-6 shadow-2xl sm:rounded-3xl">
-        <div class="mb-4 flex items-center justify-between border-b border-neutral-800 pb-3">
-          <h2 class="text-lg font-extrabold text-white">Confirmar tu pedido</h2>
-          <button type="button" id="btn-close-checkout" class="cursor-pointer rounded-lg px-2.5 py-1 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-white">✕</button>
+    <div
+      id="checkout-modal"
+      class="fixed inset-0 z-50 hidden items-end justify-center bg-black/85 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+    >
+      <div class="glass-panel max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-6 sm:rounded-3xl">
+        <div class="mb-4 flex items-center justify-between border-b border-yellow-400/25 pb-3">
+          <div>
+            <span class="font-sub text-[10px] font-bold tracking-widest text-yellow-400 uppercase">Último paso</span>
+            <h2 class="font-neon text-xl uppercase">Confirmar Pedido</h2>
+          </div>
+          <button
+            type="button"
+            id="btn-close-checkout"
+            class="cursor-pointer rounded-xl border border-neutral-700 bg-black/60 px-3 py-1.5 text-sm font-bold text-neutral-300 hover:border-yellow-400 hover:text-white"
+          >
+            ✕
+          </button>
         </div>
 
         <!-- Resumen de ítems -->
-        <div id="checkout-items" class="mb-5 space-y-2 rounded-2xl border border-neutral-800 bg-neutral-950 p-3.5 text-sm"></div>
+        <div id="checkout-items" class="mb-5 space-y-2.5 rounded-2xl border border-yellow-400/20 bg-black/60 p-4 text-sm"></div>
 
-        <form id="form-checkout" class="space-y-4">
+        <form id="form-checkout" onsubmit="return false;" class="space-y-4">
           <!-- Tipo de entrega -->
           <div>
-            <label class="mb-1.5 block text-xs font-bold text-neutral-400 uppercase">¿Cómo lo recibís?</label>
-            <div class="grid grid-cols-2 gap-2">
-              <label class="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-amber-400 bg-amber-400/10 p-3 text-xs font-bold text-amber-300" id="lbl-delivery">
+            <label class="mb-1.5 block text-xs font-bold tracking-wider text-yellow-300 uppercase">¿Cómo lo recibís?</label>
+            <div class="grid grid-cols-2 gap-2.5">
+              <label
+                class="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-yellow-400 bg-yellow-400/15 p-3 text-xs font-extrabold text-yellow-300 shadow-[0_0_14px_rgba(250,204,21,0.15)]"
+                id="lbl-delivery"
+              >
                 <input type="radio" name="tipo_entrega" value="delivery" checked class="hidden" />
                 🛵 Delivery
               </label>
-              <label class="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-950 p-3 text-xs font-bold text-neutral-400" id="lbl-retiro">
+              <label
+                class="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-950/90 p-3 text-xs font-bold text-neutral-400"
+                id="lbl-retiro"
+              >
                 <input type="radio" name="tipo_entrega" value="retiro" class="hidden" />
                 🏪 Retiro en local
               </label>
@@ -171,44 +192,62 @@ if (!local) {
           <!-- Selector de dirección -->
           <div id="box-direcciones">
             <div class="mb-1.5 flex items-center justify-between">
-              <label for="select-direccion" class="text-xs font-bold text-neutral-400 uppercase">Dirección de envío</label>
-              <a href="/perfil" class="text-[11px] font-semibold text-amber-400 hover:underline">+ Agregar otra en mi perfil</a>
+              <label for="select-direccion" class="text-xs font-bold tracking-wider text-yellow-300 uppercase">
+                Dirección de envío
+              </label>
+              <a href="/perfil" class="text-[11px] font-bold text-yellow-400 underline-offset-2 hover:underline">
+                + Cargar otra en Mi Perfil
+              </a>
             </div>
             <select
               id="select-direccion"
-              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-3 text-sm text-white focus:border-amber-400 focus:outline-none"
+              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-3 text-sm text-white focus:border-yellow-400 focus:outline-none"
             ></select>
           </div>
 
           <!-- Forma de pago detallada -->
           <div>
-            <label for="select-metodo-pago" class="mb-1.5 block text-xs font-bold text-neutral-400 uppercase">Forma de pago</label>
+            <label for="select-metodo-pago" class="mb-1.5 block text-xs font-bold tracking-wider text-yellow-300 uppercase">
+              Elegí cómo pagás
+            </label>
             <select
               id="select-metodo-pago"
-              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-3 text-sm font-semibold text-white focus:border-yellow-400 focus:outline-none"
             >
-              <option value="efectivo">💵 Efectivo</option>
-              <option value="transferencia">📲 Transferencia / Mercado Pago</option>
-              <option value="tarjeta_debito" class="only-retiro hidden">💳 Tarjeta de Débito (Solo en local)</option>
-              <option value="tarjeta_credito" class="only-retiro hidden">💳 Tarjeta de Crédito (Solo en local)</option>
-              <option value="qr" class="only-retiro hidden">📱 Pago con QR (Solo en local)</option>
+              <option value="efectivo">💵 Efectivo (Precio con descuento aplicado)</option>
+              <option value="transferencia">📲 Transferencia / Mercado Pago (Precio Lista)</option>
+              <option value="tarjeta_debito" class="only-retiro hidden">💳 Tarjeta de Débito (Solo retiro en local)</option>
+              <option value="tarjeta_credito" class="only-retiro hidden">💳 Tarjeta de Crédito (Solo retiro en local)</option>
+              <option value="qr" class="only-retiro hidden">📱 Pago con QR (Solo retiro en local)</option>
             </select>
+
+            <!-- Caja de Alias para transferencia -->
+            <div
+              id="box-alias-transferencia"
+              class="mt-2.5 hidden rounded-xl border border-yellow-400/40 bg-yellow-400/10 p-3 text-xs text-yellow-100"
+            >
+              <p class="font-bold text-yellow-300">Datos para transferir:</p>
+              <p id="texto-alias-transferencia" class="mt-1 font-mono text-sm font-extrabold text-white select-all"></p>
+              <p class="mt-1 text-[11px] text-neutral-300">Enviá el comprobante por WhatsApp luego de confirmar el pedido.</p>
+            </div>
           </div>
 
           <!-- Ticket de regalo / cupón -->
-          <div class="rounded-xl border border-neutral-800 bg-neutral-950 p-3">
-            <label for="input-ticket-codigo" class="mb-1.5 block text-xs font-bold text-neutral-400 uppercase">🎟️ ¿Tenés un Ticket de Regalo o Cupón?</label>
+          <div class="rounded-2xl border border-neutral-800 bg-black/60 p-3.5">
+            <label for="input-ticket-codigo" class="mb-1.5 block text-xs font-bold tracking-wider text-neutral-300 uppercase">
+              🎟️ Ticket de Regalo o Cupón
+            </label>
             <div class="flex gap-2">
               <input
                 id="input-ticket-codigo"
                 type="text"
                 placeholder="Ej: MOZZA-VIP"
-                class="flex-1 rounded-xl border border-neutral-700 bg-neutral-900 px-3 py-2 text-xs font-bold uppercase text-white focus:border-amber-400 focus:outline-none"
+                class="flex-1 rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs font-bold text-white uppercase focus:border-yellow-400 focus:outline-none"
               />
               <button
                 type="button"
                 id="btn-aplicar-ticket"
-                class="cursor-pointer rounded-xl border border-amber-400/50 bg-amber-400/10 px-3.5 py-2 text-xs font-bold text-amber-300 hover:bg-amber-400/20"
+                class="cursor-pointer rounded-xl border border-yellow-400/50 bg-yellow-400/15 px-3.5 py-2 text-xs font-extrabold text-yellow-300 hover:bg-yellow-400/25"
               >
                 Aplicar
               </button>
@@ -216,66 +255,67 @@ if (!local) {
             <p id="ticket-feedback" class="mt-1.5 hidden text-xs font-semibold"></p>
           </div>
 
-          <!-- Info demora -->
-          <div class="rounded-xl border border-yellow-400/30 bg-yellow-400/10 px-3.5 py-2.5 text-xs text-yellow-200">
-            ⏱️ <strong>Tiempo de entrega:</strong> Apenas aceptemos tu pedido en cocina te confirmamos en tu perfil la demora estimada.
-          </div>
-
-          <!-- Notas -->
+          <!-- Notas generales -->
           <div>
-            <label for="checkout-notas" class="mb-1.5 block text-xs font-bold text-neutral-400 uppercase">
-              Aclaraciones (opcional)
+            <label for="checkout-notas" class="mb-1.5 block text-xs font-bold tracking-wider text-yellow-300 uppercase">
+              Aclaraciones del pedido (opcional)
             </label>
             <input
               id="checkout-notas"
               type="text"
-              placeholder="Ej: Sin cebolla, pago con $20.000, tocar timbre..."
-              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white placeholder-neutral-500 focus:border-amber-400 focus:outline-none"
+              placeholder="Ej: Pago con $20.000, tocar timbre, etc."
+              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white placeholder-neutral-500 focus:border-yellow-400 focus:outline-none"
             />
           </div>
 
-          <!-- Total final -->
-          <div class="rounded-2xl border border-neutral-800 bg-neutral-950 px-4 py-3">
+          <!-- Resumen de totales -->
+          <div class="rounded-2xl border border-yellow-400/35 bg-black/75 px-4 py-3.5">
             <div class="flex items-center justify-between text-xs text-neutral-400">
-              <span>Envío:</span>
-              <span id="checkout-envio-label">$0</span>
+              <span>Envío estimado:</span>
+              <span id="checkout-envio-label" class="font-semibold text-neutral-200">$0</span>
             </div>
-            <div class="mt-1 flex items-center justify-between">
-              <p class="text-xs font-bold text-neutral-300">Total a pagar</p>
-              <span id="checkout-total" class="text-2xl font-extrabold text-amber-400">$0</span>
+            <div class="mt-1.5 flex items-center justify-between border-t border-neutral-800 pt-2">
+              <p class="text-xs font-extrabold tracking-wider text-yellow-300 uppercase">Total a pagar</p>
+              <span id="checkout-total" class="text-2xl font-extrabold text-[#FACC15]">$0</span>
             </div>
           </div>
 
           <button
-            type="submit"
+            type="button"
             id="btn-confirmar-pedido"
-            class="w-full cursor-pointer rounded-xl bg-emerald-500 py-4 text-sm font-extrabold text-black uppercase shadow-lg transition hover:bg-emerald-400 disabled:opacity-50"
+            class="w-full cursor-pointer rounded-2xl bg-emerald-400 py-4 text-sm font-extrabold tracking-wider text-black uppercase shadow-[0_0_24px_rgba(52,211,153,0.35)] transition hover:bg-emerald-300 disabled:opacity-50"
           >
-            Enviar pedido al local ✓
+            Enviar pedido a cocina ✓
           </button>
         </form>
       </div>
     </div>
 
-    <!-- Pantalla de confirmación exitosa -->
-    <div id="success-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 p-4 backdrop-blur-sm">
-      <div class="w-full max-w-md rounded-3xl border border-emerald-500/40 bg-neutral-900 p-8 text-center shadow-2xl">
-        <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/20 text-3xl">
+    <!-- Modal de confirmación exitosa -->
+    <div
+      id="success-modal"
+      class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+    >
+      <div class="glass-panel w-full max-w-md rounded-3xl p-8 text-center">
+        <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-emerald-400/40 bg-emerald-500/20 text-3xl">
           ✅
         </div>
-        <h2 class="text-2xl font-extrabold text-white">¡Pedido enviado!</h2>
-        <p id="success-numero" class="mt-1 font-mono text-sm font-bold text-amber-400">Pedido #---</p>
-        <p class="mt-3 text-sm text-neutral-300">
-          Ya entró en la pantalla del mostrador de <strong class="text-white">{local.nombre}</strong>. Podés ver en vivo el estado y la demora en <strong class="text-amber-300">Mi Perfil</strong>.
+        <h2 class="font-neon text-2xl uppercase">¡Pedido Recibido!</h2>
+        <p id="success-numero" class="mt-1 font-mono text-sm font-extrabold text-yellow-400">Pedido #---</p>
+        <p class="mt-3 text-sm leading-relaxed text-neutral-300">
+          Ya entró en el mostrador de <strong class="text-white">{local.nombre}</strong>. Seguí el estado en vivo y la demora confirmada desde <strong class="text-yellow-300">Mi Perfil</strong>.
         </p>
-        <div class="mt-6 flex flex-col gap-2">
-          <a href="/perfil" class="rounded-xl bg-amber-400 py-3 text-xs font-extrabold text-black uppercase hover:bg-amber-300">
+        <div class="mt-6 flex flex-col gap-2.5">
+          <a
+            href="/perfil"
+            class="rounded-xl bg-[#FACC15] py-3.5 text-xs font-extrabold tracking-wider text-black uppercase shadow-[0_0_20px_rgba(250,204,21,0.35)] hover:bg-yellow-300"
+          >
             Seguir mi pedido en Mi Perfil →
           </a>
           <button
             type="button"
             id="btn-nuevo-pedido"
-            class="cursor-pointer rounded-xl border border-neutral-700 py-3 text-xs font-semibold text-neutral-300 hover:text-white"
+            class="cursor-pointer rounded-xl border border-neutral-700 bg-black/50 py-3 text-xs font-semibold text-neutral-300 hover:border-yellow-400/50 hover:text-white"
           >
             Hacer otro pedido
           </button>
@@ -293,6 +333,8 @@ if (!local) {
   const localSlug = appEl.dataset.localSlug!;
   const localLat = appEl.dataset.localLat ? Number(appEl.dataset.localLat) : null;
   const localLng = appEl.dataset.localLng ? Number(appEl.dataset.localLng) : null;
+  const localAlias = appEl.dataset.localAlias || '';
+  const localTitular = appEl.dataset.localTitular || '';
 
   interface Producto {
     id: string;
@@ -324,7 +366,6 @@ if (!local) {
   }
 
   let currentUserId = '';
-  let metodoPago: 'efectivo' | 'virtual' = 'efectivo';
   let categoriasList: any[] = [];
   let productosList: Producto[] = [];
   let promosHoy: any[] = [];
@@ -389,6 +430,7 @@ if (!local) {
     return { ef, li, origEf, origLi, promo };
   }
 
+  // Inicialización con protección anti-bucle de sesión
   async function init() {
     const {
       data: { user },
@@ -397,11 +439,15 @@ if (!local) {
 
     if (authError || !user) {
       await supabase.auth.signOut();
-      if (window.location.pathname !== '/') {
+      const lastRedirect = Number(sessionStorage.getItem('mozza_redirect_guard') || '0');
+      if (Date.now() - lastRedirect > 3000) {
+        sessionStorage.setItem('mozza_redirect_guard', String(Date.now()));
         window.location.replace(`/?next=/${localSlug}`);
       }
       return;
     }
+
+    sessionStorage.removeItem('mozza_redirect_guard');
     currentUserId = user.id;
 
     const { data: cliente } = await supabase.from('clientes').select('nombre').eq('id', currentUserId).single();
@@ -442,8 +488,8 @@ if (!local) {
     list.innerHTML = promosHoy
       .map(
         (pr) => `
-          <span class="rounded-xl border border-amber-400/30 bg-neutral-950/90 px-3 py-1.5 text-xs font-bold text-white">
-            🏷️ ${escapeHtml(pr.nombre)}${pr.descripcion ? ` — <span class="font-normal text-amber-300">${escapeHtml(pr.descripcion)}</span>` : ''}
+          <span class="rounded-full border border-yellow-400/40 bg-black/70 px-3.5 py-1.5 text-xs font-bold text-white">
+            🔥 ${escapeHtml(pr.nombre)}${pr.descripcion ? ` — <span class="font-normal text-yellow-300">${escapeHtml(pr.descripcion)}</span>` : ''}
           </span>
         `
       )
@@ -459,10 +505,10 @@ if (!local) {
     }
     box.classList.remove('hidden');
     const opts = halfProds
-      .map((p) => {
-        const val = metodoPago === 'efectivo' ? p.precio_mitad_efectivo : p.precio_mitad_lista;
-        return `<option value="${p.id}">1/2 ${escapeHtml(p.nombre)} (${formatMoney(Number(val))})</option>`;
-      })
+      .map(
+        (p) =>
+          `<option value="${p.id}">1/2 ${escapeHtml(p.nombre)} (${formatMoney(Number(p.precio_mitad_efectivo))} efvo)</option>`
+      )
       .join('');
     document.getElementById('select-half-1')!.innerHTML = opts;
     document.getElementById('select-half-2')!.innerHTML = opts;
@@ -475,7 +521,7 @@ if (!local) {
     nav.innerHTML = categoriasList
       .map(
         (c) =>
-          `<a href="#cat-${c.id}" class="shrink-0 rounded-full border border-neutral-800 bg-neutral-900 px-4 py-1.5 text-xs font-bold text-neutral-300 hover:border-amber-400 hover:text-amber-300">${escapeHtml(c.nombre)}</a>`
+          `<a href="#cat-${c.id}" class="shrink-0 rounded-full border border-yellow-400/25 bg-neutral-950/90 px-4 py-1.5 text-xs font-extrabold tracking-wider text-neutral-200 uppercase transition hover:border-yellow-400 hover:bg-yellow-400 hover:text-black">${escapeHtml(c.nombre)}</a>`
       )
       .join('');
 
@@ -483,43 +529,52 @@ if (!local) {
       .map((cat) => {
         const items = productosList.filter((p) => p.categoria_id === cat.id);
         return `
-          <section id="cat-${cat.id}" class="scroll-mt-32">
-            <h2 class="mb-4 border-b border-neutral-800 pb-2 text-xl font-extrabold text-amber-400 uppercase">${escapeHtml(cat.nombre)}</h2>
-            <div class="grid gap-3 sm:grid-cols-2">
+          <section id="cat-${cat.id}" class="scroll-mt-36">
+            <div class="mb-5 flex items-center gap-3 border-b border-yellow-400/30 pb-2.5">
+              <h2 class="font-neon text-2xl uppercase sm:text-3xl">${escapeHtml(cat.nombre)}</h2>
+            </div>
+            <div class="grid gap-4 sm:grid-cols-2">
               ${items
                 .map((p) => {
-                  const { ef, li, origEf, origLi, promo } = getProductUnitPrices(p, false);
-                  const precio = metodoPago === 'efectivo' ? ef : li;
-                  const precioOrig = metodoPago === 'efectivo' ? origEf : origLi;
-                  const tieneDescuentoPromo = promo && precio < precioOrig;
-                  const precioMitad = metodoPago === 'efectivo' ? p.precio_mitad_efectivo : p.precio_mitad_lista;
+                  const { ef, li, origEf, promo } = getProductUnitPrices(p, false);
+                  const tieneDescuentoPromo = promo && ef < origEf;
+                  const tieneMitad = Number(p.precio_mitad_efectivo) > 0;
 
                   return `
-                    <article class="flex flex-col justify-between rounded-2xl border ${promo ? 'border-amber-400/50 bg-neutral-900' : 'border-neutral-800 bg-neutral-900/80'} p-4">
+                    <article class="glass-panel flex flex-col justify-between rounded-3xl p-5 transition hover:border-yellow-400/60">
                       <div>
                         <div class="flex items-start justify-between gap-2">
-                          <h3 class="font-bold text-white">${escapeHtml(p.nombre)}</h3>
-                          <div class="flex flex-wrap gap-1">
-                            ${promo ? `<span class="rounded-full bg-emerald-400 px-2 py-0.5 text-[10px] font-extrabold text-black uppercase">${promo.tipo_descuento === '2x1' ? '2x1 HOY' : 'PROMO HOY'}</span>` : ''}
-                            ${p.destacado ? `<span class="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-black uppercase">${escapeHtml(p.destacado)}</span>` : ''}
+                          <h3 class="text-base font-extrabold text-white sm:text-lg">${escapeHtml(p.nombre)}</h3>
+                          <div class="flex shrink-0 flex-wrap gap-1">
+                            ${promo ? `<span class="rounded-full bg-emerald-400 px-2.5 py-0.5 text-[10px] font-extrabold text-black uppercase">${promo.tipo_descuento === '2x1' ? '2x1 HOY' : 'PROMO'}</span>` : ''}
+                            ${p.destacado ? `<span class="rounded-full bg-[#FACC15] px-2.5 py-0.5 text-[10px] font-extrabold text-black uppercase shadow-[0_0_10px_rgba(250,204,21,0.4)]">${escapeHtml(p.destacado)}</span>` : ''}
                           </div>
                         </div>
-                        ${p.descripcion ? `<p class="mt-1 text-xs leading-relaxed text-neutral-400">${escapeHtml(p.descripcion)}</p>` : ''}
+                        ${p.descripcion ? `<p class="mt-1.5 text-xs leading-relaxed text-neutral-300">${escapeHtml(p.descripcion)}</p>` : ''}
                       </div>
 
-                      <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-800/80 pt-3">
-                        <div class="flex items-baseline gap-2">
-                          <span class="text-lg font-extrabold text-amber-400">${formatMoney(precio)}</span>
-                          ${tieneDescuentoPromo ? `<span class="text-xs text-neutral-500 line-through">${formatMoney(precioOrig)}</span>` : ''}
+                      <div class="mt-4 border-t border-yellow-400/15 pt-3.5">
+                        <!-- Precios Efectivo y Lista siempre visibles -->
+                        <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                          <div class="flex items-baseline gap-2">
+                            <span class="text-lg font-extrabold text-[#FACC15]">${formatMoney(ef)}</span>
+                            <span class="text-[11px] font-bold text-yellow-200/80 uppercase">Efvo</span>
+                            ${tieneDescuentoPromo ? `<span class="text-xs text-neutral-500 line-through">${formatMoney(origEf)}</span>` : ''}
+                          </div>
+                          <span class="text-xs font-semibold text-neutral-400">
+                            Lista: ${formatMoney(li)}
+                          </span>
                         </div>
-                        <div class="flex items-center gap-2">
+
+                        <!-- Botones de acción -->
+                        <div class="flex flex-wrap items-center justify-end gap-2">
                           ${
-                            precioMitad
-                              ? `<button type="button" data-add="${p.id}" data-variante="1/2 Pizza" class="cursor-pointer rounded-xl border border-amber-400/50 bg-amber-400/10 px-3 py-1.5 text-xs font-bold text-amber-300 hover:bg-amber-400/20">+ 1/2 (${formatMoney(Number(precioMitad))})</button>`
+                            tieneMitad
+                              ? `<button type="button" data-add="${p.id}" data-variante="1/2 Pizza" class="cursor-pointer rounded-xl border border-yellow-400/50 bg-yellow-400/10 px-3 py-2 text-xs font-extrabold text-yellow-300 transition hover:bg-yellow-400/20">+ 1/2 (${formatMoney(Number(p.precio_mitad_efectivo))})</button>`
                               : ''
                           }
-                          <button type="button" data-add="${p.id}" data-variante="${precioMitad ? 'Entera' : ''}" class="cursor-pointer rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-extrabold text-black hover:bg-amber-300">
-                            + Agregar
+                          <button type="button" data-add="${p.id}" data-variante="${tieneMitad ? 'Entera' : ''}" class="cursor-pointer rounded-xl bg-[#FACC15] px-4 py-2 text-xs font-extrabold text-black uppercase shadow-[0_0_14px_rgba(250,204,21,0.28)] transition hover:bg-yellow-300">
+                            + Agregar${tieneMitad ? ' Entera' : ''}
                           </button>
                         </div>
                       </div>
@@ -556,36 +611,21 @@ if (!local) {
       .join('');
   }
 
-  // Cambio entre Efectivo y Virtual
-  const btnEf = document.getElementById('pay-efectivo')!;
-  const btnVi = document.getElementById('pay-virtual')!;
   const selectMetodoPago = document.getElementById('select-metodo-pago') as HTMLSelectElement;
+  const boxAlias = document.getElementById('box-alias-transferencia')!;
+  const textoAlias = document.getElementById('texto-alias-transferencia')!;
 
-  function setMetodoPago(nuevo: 'efectivo' | 'virtual') {
-    metodoPago = nuevo;
-    if (nuevo === 'efectivo') {
-      btnEf.classList.add('bg-amber-400', 'text-black', 'font-extrabold');
-      btnEf.classList.remove('text-neutral-400', 'font-semibold');
-      btnVi.classList.remove('bg-amber-400', 'text-black', 'font-extrabold');
-      btnVi.classList.add('text-neutral-400', 'font-semibold');
-      selectMetodoPago.value = 'efectivo';
+  function updateAliasVisibility() {
+    if (selectMetodoPago.value === 'transferencia' && localAlias) {
+      textoAlias.textContent = `${localAlias}${localTitular ? ` (${localTitular})` : ''}`;
+      boxAlias.classList.remove('hidden');
     } else {
-      btnVi.classList.add('bg-amber-400', 'text-black', 'font-extrabold');
-      btnVi.classList.remove('text-neutral-400', 'font-semibold');
-      btnEf.classList.remove('bg-amber-400', 'text-black', 'font-extrabold');
-      btnEf.classList.add('text-neutral-400', 'font-semibold');
-      if (selectMetodoPago.value === 'efectivo') selectMetodoPago.value = 'transferencia';
+      boxAlias.classList.add('hidden');
     }
-    renderHalfPizzaBuilder();
-    renderCatalogo();
-    updateCartUI();
   }
 
-  btnEf.addEventListener('click', () => setMetodoPago('efectivo'));
-  btnVi.addEventListener('click', () => setMetodoPago('virtual'));
-
   selectMetodoPago.addEventListener('change', () => {
-    setMetodoPago(selectMetodoPago.value === 'efectivo' ? 'efectivo' : 'virtual');
+    updateAliasVisibility();
     renderCheckoutItems();
   });
 
@@ -624,7 +664,7 @@ if (!local) {
     updateCartUI();
   });
 
-  // Manejo del carrito desde las tarjetas
+  // Agregar desde las tarjetas
   document.getElementById('menu-container')?.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-add]');
     if (!btn) return;
@@ -659,9 +699,9 @@ if (!local) {
     updateCartUI();
   });
 
-  function getItemLineTotal(item: CartItem) {
+  function getItemLineTotal(item: CartItem, useEfectivo: boolean) {
     if (item.esRegaloTicket) return 0;
-    const unit = metodoPago === 'efectivo' ? item.precioEfectivo : item.precioLista;
+    const unit = useEfectivo ? item.precioEfectivo : item.precioLista;
     if (!item.esMitad && !item.esMitadCombinada) {
       const promo = getActivePromoForProduct(item.productoId, item.categoriaId);
       if (promo && promo.tipo_descuento === '2x1' && item.cantidad >= 2) {
@@ -671,12 +711,13 @@ if (!local) {
     return unit * item.cantidad;
   }
 
-  function getSubtotal() {
-    return cart.reduce((acc, item) => acc + getItemLineTotal(item), 0);
+  function getSubtotal(useEfectivo: boolean) {
+    return cart.reduce((acc, item) => acc + getItemLineTotal(item, useEfectivo), 0);
   }
 
   function getEstimatedShipping() {
-    const tipoEntrega = (document.querySelector('input[name="tipo_entrega"]:checked') as HTMLInputElement)?.value || 'delivery';
+    const tipoEntrega =
+      (document.querySelector('input[name="tipo_entrega"]:checked') as HTMLInputElement)?.value || 'delivery';
     if (tipoEntrega !== 'delivery' || appliedTicket?.envio_gratis) return 0;
     if (zonasEnvio.length === 0) return 0;
 
@@ -700,7 +741,8 @@ if (!local) {
   function updateCartUI() {
     const bar = document.getElementById('cart-bar')!;
     const countEl = document.getElementById('cart-count')!;
-    const totalEl = document.getElementById('cart-total')!;
+    const totalEfEl = document.getElementById('cart-total-efvo')!;
+    const totalLiEl = document.getElementById('cart-total-lista')!;
 
     const totalItems = cart.reduce((sum, i) => sum + i.cantidad, 0);
     if (totalItems === 0) {
@@ -709,8 +751,9 @@ if (!local) {
     }
 
     bar.classList.remove('hidden');
-    countEl.textContent = `${totalItems} ${totalItems === 1 ? 'producto' : 'productos'}`;
-    totalEl.textContent = formatMoney(getSubtotal());
+    countEl.textContent = `${totalItems} ${totalItems === 1 ? 'producto en tu pedido' : 'productos en tu pedido'}`;
+    totalEfEl.textContent = `${formatMoney(getSubtotal(true))} Efvo`;
+    totalLiEl.textContent = `(${formatMoney(getSubtotal(false))} Lista)`;
   }
 
   // Modal de Checkout
@@ -718,26 +761,37 @@ if (!local) {
   const checkoutItemsEl = document.getElementById('checkout-items')!;
 
   function renderCheckoutItems() {
+    const isEfectivo = selectMetodoPago.value === 'efectivo';
+
     checkoutItemsEl.innerHTML = cart
       .map((item) => {
-        const lineTotal = getItemLineTotal(item);
+        const lineTotal = getItemLineTotal(item, isEfectivo);
         return `
-          <div class="flex items-center justify-between gap-2 border-b border-neutral-800/70 pb-2 last:border-0 last:pb-0">
-            <div>
-              <p class="font-bold text-white">${item.cantidad}x ${escapeHtml(item.nombre)} ${item.variante ? `<span class="text-xs text-amber-300">(${escapeHtml(item.variante)})</span>` : ''}</p>
-              <p class="text-xs text-neutral-400">${formatMoney(lineTotal)}</p>
+          <div class="space-y-1.5 border-b border-neutral-800/80 pb-2.5 last:border-0 last:pb-0">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <p class="font-bold text-white">${item.cantidad}x ${escapeHtml(item.nombre)} ${item.variante ? `<span class="text-xs text-yellow-300">(${escapeHtml(item.variante)})</span>` : ''}</p>
+                <p class="text-xs font-semibold text-yellow-400">${formatMoney(lineTotal)}</p>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-qty-minus="${item.key}" class="cursor-pointer rounded-lg border border-neutral-700 bg-neutral-900 px-2.5 py-1 text-xs font-bold text-white">-</button>
+                <span class="w-5 text-center text-xs font-bold">${item.cantidad}</span>
+                <button type="button" data-qty-plus="${item.key}" class="cursor-pointer rounded-lg border border-neutral-700 bg-neutral-900 px-2.5 py-1 text-xs font-bold text-white">+</button>
+              </div>
             </div>
-            <div class="flex items-center gap-1.5">
-              <button type="button" data-qty-minus="${item.key}" class="cursor-pointer rounded-lg bg-neutral-800 px-2.5 py-1 text-xs font-bold text-white">-</button>
-              <span class="w-5 text-center text-xs font-bold">${item.cantidad}</span>
-              <button type="button" data-qty-plus="${item.key}" class="cursor-pointer rounded-lg bg-neutral-800 px-2.5 py-1 text-xs font-bold text-white">+</button>
-            </div>
+            <input
+              type="text"
+              data-item-note="${item.key}"
+              value="${escapeHtml(item.notaItem)}"
+              placeholder="✏️ Quitar ingrediente o aclaración para este plato..."
+              class="w-full rounded-lg border border-neutral-800 bg-neutral-950/90 px-2.5 py-1.5 text-[11px] text-neutral-200 placeholder-neutral-500 focus:border-yellow-400 focus:outline-none"
+            />
           </div>
         `;
       })
       .join('');
 
-    const sub = getSubtotal();
+    const sub = getSubtotal(isEfectivo);
     const disc = getTicketDiscount(sub);
     const envio = getEstimatedShipping();
     const total = Math.max(0, sub - disc + envio);
@@ -748,6 +802,7 @@ if (!local) {
   }
 
   document.getElementById('btn-open-checkout')?.addEventListener('click', () => {
+    updateAliasVisibility();
     renderCheckoutItems();
     checkoutModal.classList.remove('hidden');
     checkoutModal.classList.add('flex');
@@ -756,6 +811,15 @@ if (!local) {
   document.getElementById('btn-close-checkout')?.addEventListener('click', () => {
     checkoutModal.classList.add('hidden');
     checkoutModal.classList.remove('flex');
+  });
+
+  checkoutItemsEl.addEventListener('input', (e) => {
+    const input = e.target as HTMLInputElement;
+    const noteKey = input.dataset.itemNote;
+    if (noteKey) {
+      const item = cart.find((i) => i.key === noteKey);
+      if (item) item.notaItem = input.value;
+    }
   });
 
   checkoutItemsEl.addEventListener('click', (e) => {
@@ -795,18 +859,23 @@ if (!local) {
       const onlyRetiroOpts = document.querySelectorAll<HTMLOptionElement>('.only-retiro');
       if (radio.value === 'delivery') {
         boxDirecciones.classList.remove('hidden');
-        lblDelivery.className = 'flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-amber-400 bg-amber-400/10 p-3 text-xs font-bold text-amber-300';
-        lblRetiro.className = 'flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-950 p-3 text-xs font-bold text-neutral-400';
+        lblDelivery.className =
+          'flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-yellow-400 bg-yellow-400/15 p-3 text-xs font-extrabold text-yellow-300 shadow-[0_0_14px_rgba(250,204,21,0.15)]';
+        lblRetiro.className =
+          'flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-950/90 p-3 text-xs font-bold text-neutral-400';
         onlyRetiroOpts.forEach((o) => o.classList.add('hidden'));
         if (['tarjeta_debito', 'tarjeta_credito', 'qr'].includes(selectMetodoPago.value)) {
           selectMetodoPago.value = 'transferencia';
         }
       } else {
         boxDirecciones.classList.add('hidden');
-        lblRetiro.className = 'flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-amber-400 bg-amber-400/10 p-3 text-xs font-bold text-amber-300';
-        lblDelivery.className = 'flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-950 p-3 text-xs font-bold text-neutral-400';
+        lblRetiro.className =
+          'flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-yellow-400 bg-yellow-400/15 p-3 text-xs font-extrabold text-yellow-300 shadow-[0_0_14px_rgba(250,204,21,0.15)]';
+        lblDelivery.className =
+          'flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-950/90 p-3 text-xs font-bold text-neutral-400';
         onlyRetiroOpts.forEach((o) => o.classList.remove('hidden'));
       }
+      updateAliasVisibility();
       renderCheckoutItems();
     });
   });
@@ -842,11 +911,12 @@ if (!local) {
     renderCheckoutItems();
   });
 
-  // Enviar pedido seguro al servidor
-  document.getElementById('form-checkout')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
+  // Enviar pedido al servidor
+  document.getElementById('btn-confirmar-pedido')?.addEventListener('click', async () => {
     const btn = document.getElementById('btn-confirmar-pedido') as HTMLButtonElement;
-    const tipoEntrega = (document.querySelector('input[name="tipo_entrega"]:checked') as HTMLInputElement).value as 'delivery' | 'retiro';
+    const tipoEntrega = (document.querySelector('input[name="tipo_entrega"]:checked') as HTMLInputElement).value as
+      | 'delivery'
+      | 'retiro';
     const dirId = (document.getElementById('select-direccion') as HTMLSelectElement).value;
     const dirObj = direccionesCliente.find((d) => d.id === dirId);
     const direccionTexto = dirObj
@@ -866,7 +936,7 @@ if (!local) {
     const accessToken = sessionData.session?.access_token;
 
     if (!accessToken) {
-      window.location.href = `/?next=/${localSlug}`;
+      window.location.replace(`/?next=/${localSlug}`);
       return;
     }
 
@@ -907,7 +977,7 @@ if (!local) {
 
     if (!res.ok || !result.ok) {
       btn.disabled = false;
-      btn.textContent = 'Enviar pedido al local ✓';
+      btn.textContent = 'Enviar pedido a cocina ✓';
       alert(result.error || 'Error al enviar el pedido.');
       return;
     }
@@ -918,7 +988,7 @@ if (!local) {
     document.getElementById('ticket-feedback')!.classList.add('hidden');
     updateCartUI();
     btn.disabled = false;
-    btn.textContent = 'Enviar pedido al local ✓';
+    btn.textContent = 'Enviar pedido a cocina ✓';
 
     checkoutModal.classList.add('hidden');
     checkoutModal.classList.remove('flex');
