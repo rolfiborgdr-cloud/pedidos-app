@@ -216,12 +216,25 @@ import Layout from '../layouts/Layout.astro';
   const params = new URLSearchParams(window.location.search);
   const nextUrl = params.get('next') || '/mozza';
 
-  async function checkExistingSession() {
-    const { data } = await supabase.auth.getSession();
-    if (data.session) {
-      window.location.href = nextUrl;
+  // Verificar sesión real en servidor antes de redirigir (evita bucle infinito en móviles)
+  (async function checkExistingSession() {
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
+
+    if (error || !user) {
+      await supabase.auth.signOut();
+      return;
     }
-  }
+
+    const params = new URLSearchParams(window.location.search);
+    const nextUrl = params.get('next') || '/mozza';
+    if (nextUrl.startsWith('/') && nextUrl !== '/') {
+      window.location.replace(nextUrl);
+    }
+  })();
+  
   checkExistingSession();
 
   const tabLogin = document.getElementById('tab-login') as HTMLButtonElement;
