@@ -39,7 +39,7 @@ import Layout from '../layouts/Layout.astro';
       <div id="auth-alert" class="mb-4 hidden rounded-xl border px-4 py-3 text-sm font-medium"></div>
 
       <!-- FORMULARIO DE LOGIN -->
-      <form id="form-login" action="javascript:void(0)" class="space-y-4">
+      <form id="form-login" onsubmit="return false;" class="space-y-4">
         <div>
           <label for="login-dni" class="mb-1.5 block text-xs font-semibold tracking-wider text-neutral-300 uppercase">
             DNI (sin puntos)
@@ -69,7 +69,7 @@ import Layout from '../layouts/Layout.astro';
 
         <button
           id="btn-login"
-          type="submit"
+          type="button"
           class="mt-2 w-full cursor-pointer rounded-xl bg-[#FACC15] py-3.5 text-sm font-extrabold text-black uppercase shadow-lg transition hover:bg-yellow-300 disabled:opacity-50"
         >
           Entrar a pedir
@@ -89,7 +89,7 @@ import Layout from '../layouts/Layout.astro';
       </form>
 
       <!-- FORMULARIO DE REGISTRO -->
-      <form id="form-register" action="javascript:void(0)" class="hidden space-y-4">
+      <form id="form-register" onsubmit="return false;" class="hidden space-y-4">
         <div>
           <label for="reg-dni" class="mb-1.5 block text-xs font-semibold tracking-wider text-neutral-300 uppercase">
             DNI (sin puntos)
@@ -161,7 +161,7 @@ import Layout from '../layouts/Layout.astro';
 
         <button
           id="btn-register"
-          type="submit"
+          type="button"
           class="mt-2 w-full cursor-pointer rounded-xl bg-[#FACC15] py-3.5 text-sm font-extrabold text-black uppercase shadow-lg transition hover:bg-yellow-300 disabled:opacity-50"
         >
           Crear mi cuenta
@@ -183,43 +183,16 @@ import Layout from '../layouts/Layout.astro';
     return '/mozza';
   }
 
-  // Verificar sesión existente con freno anti-bucle
-  (async function checkExistingSession() {
-    const {
-      data: { user },
-      error,
-    } = await supabase.auth.getUser();
-
-    if (error || !user) {
-      await supabase.auth.signOut();
-      sessionStorage.removeItem('mozza_redirect_guard');
-      return;
-    }
-
-    // Freno: si ya redirigió hace menos de 5 segundos, frenar para no entrar en bucle
-    const lastRedirect = Number(sessionStorage.getItem('mozza_redirect_guard') || '0');
-    if (Date.now() - lastRedirect < 5000) {
-      sessionStorage.removeItem('mozza_redirect_guard');
-      return;
-    }
-
-    sessionStorage.setItem('mozza_redirect_guard', String(Date.now()));
-    window.location.replace(getTargetDestination());
-  })();
-
   const tabLogin = document.getElementById('tab-login') as HTMLButtonElement;
   const tabRegister = document.getElementById('tab-register') as HTMLButtonElement;
   const formLogin = document.getElementById('form-login') as HTMLFormElement;
   const formRegister = document.getElementById('form-register') as HTMLFormElement;
   const alertBox = document.getElementById('auth-alert') as HTMLDivElement;
   const loginDniInput = document.getElementById('login-dni') as HTMLInputElement;
+  const loginPassInput = document.getElementById('login-password') as HTMLInputElement;
+  const btnLogin = document.getElementById('btn-login') as HTMLButtonElement;
+  const btnRegister = document.getElementById('btn-register') as HTMLButtonElement;
   const forgotLink = document.getElementById('link-forgot-wsp') as HTMLAnchorElement;
-
-  loginDniInput?.addEventListener('input', () => {
-    const clean = loginDniInput.value.replace(/\D/g, '');
-    const msg = `Hola! Olvidé mi contraseña para hacer pedidos online. Mi DNI es: ${clean}`;
-    forgotLink.href = `https://wa.me/5493764119633?text=${encodeURIComponent(msg)}`;
-  });
 
   function showAlert(message: string, isError = true) {
     alertBox.textContent = message;
@@ -243,6 +216,31 @@ import Layout from '../layouts/Layout.astro';
     alertBox.classList.add('hidden');
   }
 
+  // Verificar sesión existente sin bucles
+  (async function checkExistingSession() {
+    try {
+      const { data: { user }, error } = await supabase.auth.getUser();
+      if (error || !user) {
+        await supabase.auth.signOut();
+        sessionStorage.removeItem('mozza_redirect_guard');
+        return;
+      }
+      const lastRedirect = Number(sessionStorage.getItem('mozza_redirect_guard') || '0');
+      if (Date.now() - lastRedirect < 5000) {
+        sessionStorage.removeItem('mozza_redirect_guard');
+        return;
+      }
+      sessionStorage.setItem('mozza_redirect_guard', String(Date.now()));
+      window.location.replace(getTargetDestination());
+    } catch {}
+  })();
+
+  loginDniInput?.addEventListener('input', () => {
+    const clean = loginDniInput.value.replace(/\D/g, '');
+    const msg = `Hola! Olvidé mi contraseña para hacer pedidos online. Mi DNI es: ${clean}`;
+    forgotLink.href = `https://wa.me/5493764119633?text=${encodeURIComponent(msg)}`;
+  });
+
   tabLogin.addEventListener('click', () => {
     hideAlert();
     tabLogin.classList.add('bg-[#FACC15]', 'text-black', 'font-extrabold');
@@ -263,22 +261,22 @@ import Layout from '../layouts/Layout.astro';
     formLogin.classList.add('hidden');
   });
 
-  // LOGIN
-  formLogin.addEventListener('submit', async (e) => {
-    e.preventDefault();
+  async function handleLogin() {
     hideAlert();
-
-    const btn = document.getElementById('btn-login') as HTMLButtonElement;
     const cleanDni = loginDniInput.value.replace(/\D/g, '');
-    const password = (document.getElementById('login-password') as HTMLInputElement).value;
+    const password = loginPassInput.value;
 
     if (cleanDni.length < 7) {
       showAlert('Ingresá un DNI válido (sin puntos).');
       return;
     }
+    if (!password) {
+      showAlert('Ingresá tu contraseña.');
+      return;
+    }
 
-    btn.disabled = true;
-    btn.textContent = 'Ingresando...';
+    btnLogin.disabled = true;
+    btnLogin.textContent = 'Ingresando...';
 
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
@@ -287,70 +285,80 @@ import Layout from '../layouts/Layout.astro';
       });
 
       if (error || !data.session) {
-        btn.disabled = false;
-        btn.textContent = 'Entrar a pedir';
+        btnLogin.disabled = false;
+        btnLogin.textContent = 'Entrar a pedir';
         showAlert(error?.message || 'DNI o contraseña incorrectos.');
         return;
       }
 
-      btn.textContent = 'Entrando...';
+      btnLogin.textContent = 'Entrando...';
       sessionStorage.setItem('mozza_redirect_guard', String(Date.now()));
       window.location.href = getTargetDestination();
     } catch (err: any) {
-      btn.disabled = false;
-      btn.textContent = 'Entrar a pedir';
-      showAlert('Error de conexión: ' + (err?.message || 'Verificá tu internet.'));
+      btnLogin.disabled = false;
+      btnLogin.textContent = 'Entrar a pedir';
+      showAlert('Error de red: ' + (err?.message || 'Verificá tu conexión.'));
+    }
+  }
+
+  btnLogin.addEventListener('click', handleLogin);
+  loginPassInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleLogin();
     }
   });
 
-  // REGISTRO
-  formRegister.addEventListener('submit', async (e) => {
-    e.preventDefault();
+  async function handleRegister() {
     hideAlert();
-
-    const btn = document.getElementById('btn-register') as HTMLButtonElement;
     const cleanDni = (document.getElementById('reg-dni') as HTMLInputElement).value.replace(/\D/g, '');
     const nombre = (document.getElementById('reg-nombre') as HTMLInputElement).value.trim();
     const apellido = (document.getElementById('reg-apellido') as HTMLInputElement).value.trim();
     const telefono = (document.getElementById('reg-telefono') as HTMLInputElement).value.trim();
     const password = (document.getElementById('reg-password') as HTMLInputElement).value;
 
-    if (cleanDni.length < 7) {
-      showAlert('Ingresá un DNI válido de 7 u 8 números (sin puntos).');
+    if (cleanDni.length < 7 || !nombre || !apellido || !telefono || password.length < 6) {
+      showAlert('Completá todos los campos (contraseña mínimo 6 caracteres).');
       return;
     }
 
-    btn.disabled = true;
-    btn.textContent = 'Creando cuenta...';
+    btnRegister.disabled = true;
+    btnRegister.textContent = 'Creando cuenta...';
 
-    const { data: authData, error: authError } = await supabase.auth.signUp({
-      email: dniToEmail(cleanDni),
-      password,
-    });
+    try {
+      const { data: authData, error: authError } = await supabase.auth.signUp({
+        email: dniToEmail(cleanDni),
+        password,
+      });
 
-    if (authError || !authData.user) {
-      btn.disabled = false;
-      btn.textContent = 'Crear mi cuenta';
-      if (authError?.message.includes('already registered')) {
-        showAlert('Ese DNI ya está registrado. Probá iniciar sesión en "Ingresar".');
-      } else {
-        showAlert(authError?.message || 'No se pudo crear la cuenta.');
+      if (authError || !authData.user) {
+        btnRegister.disabled = false;
+        btnRegister.textContent = 'Crear mi cuenta';
+        if (authError?.message.includes('already registered')) {
+          showAlert('Ese DNI ya está registrado. Probá iniciar sesión en "Ingresar".');
+        } else {
+          showAlert(authError?.message || 'No se pudo crear la cuenta.');
+        }
+        return;
       }
-      return;
+
+      await supabase.from('clientes').upsert({
+        id: authData.user.id,
+        dni: cleanDni,
+        nombre,
+        apellido,
+        telefono,
+      });
+
+      showAlert('¡Cuenta creada con éxito! Entrando...', false);
+      sessionStorage.setItem('mozza_redirect_guard', String(Date.now()));
+      window.location.href = getTargetDestination();
+    } catch (err: any) {
+      btnRegister.disabled = false;
+      btnRegister.textContent = 'Crear mi cuenta';
+      showAlert('Error de red: ' + (err?.message || 'Verificá tu conexión.'));
     }
+  }
 
-    await supabase.from('clientes').upsert({
-      id: authData.user.id,
-      dni: cleanDni,
-      nombre,
-      apellido,
-      telefono,
-    });
-
-    showAlert('¡Cuenta creada con éxito! Entrando...', false);
-    sessionStorage.setItem('mozza_redirect_guard', String(Date.now()));
-    setTimeout(() => {
-      window.location.replace(getTargetDestination());
-    }, 500);
-  });
+  btnRegister.addEventListener('click', handleRegister);
 </script>
