@@ -8,12 +8,28 @@ const { local: slug } = Astro.params;
 
 const { data: local } = await supabase
   .from('locales')
-  .select('id, slug, nombre, lat, lng, horarios')
+  .select('id, slug, nombre, lat, lng')
   .eq('slug', slug)
   .eq('activo', true)
   .single();
 
 if (!local) {
+  if (slug === 'mozza') {
+    const { data: fallbackLocal } = await supabase
+      .from('locales')
+      .select('slug')
+      .eq('activo', true)
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+
+    if (fallbackLocal?.slug && fallbackLocal.slug !== slug) {
+      return Astro.redirect(`/${fallbackLocal.slug}`);
+    }
+
+    return Astro.redirect('/perfil');
+  }
+
   return Astro.redirect('/');
 }
 ---
