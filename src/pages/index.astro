@@ -91,6 +91,18 @@ import Layout from '../layouts/Layout.astro';
 
         <div class="pt-1 text-center">
           <a
+            id="link-forgot-pass"
+            href="https://wa.me/3758507458?text=Hola!%20Olvid%C3%A9%20mi%20contrase%C3%B1a%20para%20pedir%20en%20Mozza.%20Mi%20DNI%20es:%20"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-xs text-neutral-400 underline-offset-4 transition hover:text-yellow-300 hover:underline"
+          >
+            ¿Olvidaste tu contraseña? Pedí blanqueo por WhatsApp
+          </a>
+        </div>
+
+        <div class="pt-1 text-center">
+          <a
             href="https://wa.me/5493764119633?text=Hola!%20Olvid%C3%A9%20mi%20contrase%C3%B1a%20para%20hacer%20pedidos%20online.%20Mi%20DNI%20es:%20"
             target="_blank"
             rel="noopener noreferrer"
@@ -187,6 +199,19 @@ import Layout from '../layouts/Layout.astro';
 
 <script>
   import { supabase, dniToEmail } from '../lib/supabase';
+
+  const MY_PERSONAL_WSP = '5493764XXXXXX'; // Reemplazá por tu WhatsApp personal
+  const loginDniInput = document.getElementById('login-dni') as HTMLInputElement;
+  const forgotLink = document.getElementById('link-forgot-pass') as HTMLAnchorElement;
+
+  loginDniInput?.addEventListener('input', () => {
+    const dni = loginDniInput.value.replace(/\D/g, '');
+    const msg = encodeURIComponent(
+      `Hola! Olvidé mi contraseña para pedir en Mozza. Mi DNI es: ${dni}`
+    );
+    forgotLink.href = `https://wa.me/${MY_PERSONAL_WSP}?text=${msg}`;
+  });
+
 
   const params = new URLSearchParams(window.location.search);
   const nextUrl = params.get('next') || '/mozza';
