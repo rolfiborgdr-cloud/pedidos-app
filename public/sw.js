@@ -1,7 +1,6 @@
-const CACHE_NAME = 'mozza-pwa-v1';
+const CACHE_NAME = 'mozza-pwa-v4';
 const STATIC_ASSETS = [
   '/manifest.json',
-  '/splash-mozza.png.png',
   '/splash-mozza1.png',
   '/logo-mozza.png',
   '/mozzitos.png',
