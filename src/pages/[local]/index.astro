@@ -376,9 +376,14 @@ if (!local) {
   async function init() {
     const {
       data: { user },
+      error: authError,
     } = await supabase.auth.getUser();
-    if (!user) {
-      window.location.href = `/?next=/${localSlug}`;
+
+    if (authError || !user) {
+      await supabase.auth.signOut();
+      if (window.location.pathname !== '/') {
+        window.location.replace(`/?next=/${localSlug}`);
+      }
       return;
     }
     currentUserId = user.id;
