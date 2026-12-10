@@ -1,1291 +1,918 @@
 ---
+export const prerender = false;
+
 import Layout from '../../layouts/Layout.astro';
 import { supabase } from '../../lib/supabase';
 
-export async function getStaticPaths() {
-  const { data: locales } = await supabase
-    .from('locales')
-    .select('id, slug, nombre')
-    .eq('activo', true);
+const { local: slug } = Astro.params;
 
-  return (locales || []).map((local) => ({
-    params: { local: local.slug },
-    props: { local },
-  }));
+const { data: local } = await supabase
+  .from('locales')
+  .select('id, slug, nombre, lat, lng, horarios')
+  .eq('slug', slug)
+  .eq('activo', true)
+  .single();
+
+if (!local) {
+  return Astro.redirect('/');
 }
-
-const { local } = Astro.props;
 ---
 
-<Layout title={`Mostrador ${local.nombre} | Panel Admin`}>
-  <style is:global>
-    @media print {
-      body * {
-        visibility: hidden;
-      }
-      #print-ticket,
-      #print-ticket * {
-        visibility: visible;
-      }
-      #print-ticket {
-        position: fixed;
-        left: 0;
-        top: 0;
-        width: 72mm;
-        padding: 3mm;
-        background: #ffffff !important;
-        color: #000000 !important;
-        font-family: monospace;
-      }
-    }
-  </style>
-
-  <!-- Pantalla de bloqueo por PIN (validación HttpOnly en servidor) -->
-  <div id="pin-screen" data-local-id={local.id} data-local-nombre={local.nombre} class="flex min-h-screen items-center justify-center px-4">
-    <div class="w-full max-w-sm rounded-3xl border border-neutral-800 bg-neutral-900 p-8 text-center shadow-2xl">
-      <span class="rounded-full bg-amber-400/10 px-3 py-1 text-xs font-bold text-amber-300 uppercase">
-        Mostrador / Cocina
-      </span>
-      <h1 class="mt-3 text-2xl font-extrabold text-white">{local.nombre}</h1>
-      <p class="mt-1 text-xs text-neutral-400">Ingresá el PIN del local</p>
-
-      <form id="form-pin" class="mt-6 space-y-4">
-        <input
-          id="input-pin"
-          type="password"
-          inputmode="numeric"
-          placeholder="••••"
-          required
-          class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-center text-xl tracking-[0.5em] text-white focus:border-amber-400 focus:outline-none"
-        />
-        <button
-          type="submit"
-          id="btn-pin-submit"
-          class="w-full cursor-pointer rounded-xl bg-amber-400 py-3 text-sm font-extrabold text-black uppercase hover:bg-amber-300"
-        >
-          Entrar al mostrador
-        </button>
-      </form>
-    </div>
-  </div>
-
-  <!-- Panel principal -->
-  <div id="admin-panel" class="hidden min-h-screen px-4 py-6 sm:px-8">
-    <header class="mx-auto mb-6 flex max-w-7xl flex-wrap items-center justify-between gap-4 border-b border-neutral-800 pb-4">
-      <div class="flex items-center gap-3">
-        <span class="relative flex h-3 w-3">
-          <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-          <span class="relative inline-flex h-3 w-3 rounded-full bg-emerald-500"></span>
-        </span>
+<Layout title={`Pedir en ${local.nombre} | PedidosManager`}>
+  <div
+    id="app-local"
+    data-local-id={local.id}
+    data-local-slug={local.slug}
+    data-local-nombre={local.nombre}
+    data-local-lat={local.lat ?? ''}
+    data-local-lng={local.lng ?? ''}
+    class="min-h-screen pb-32"
+  >
+    <!-- Barra superior -->
+    <header class="sticky top-0 z-30 border-b border-neutral-800 bg-neutral-950/90 backdrop-blur-md">
+      <div class="mx-auto flex max-w-4xl items-center justify-between px-4 py-3.5">
         <div>
-          <h1 class="text-2xl font-extrabold text-white">Mostrador — {local.nombre}</h1>
-          <p class="text-xs text-neutral-400">Gestión integral de pedidos, caja, promociones y carta</p>
+          <span class="text-[11px] font-bold tracking-wider text-amber-400 uppercase">Pedido Online</span>
+          <h1 class="text-xl font-extrabold text-white">{local.nombre}</h1>
         </div>
+
+        <a
+          href="/perfil"
+          id="user-badge"
+          class="rounded-xl border border-neutral-700 bg-neutral-900 px-3.5 py-2 text-xs font-semibold text-neutral-200 transition hover:border-amber-400"
+        >
+          Mi Perfil
+        </a>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          id="btn-test-sound"
-          class="cursor-pointer rounded-xl border border-neutral-700 bg-neutral-900 px-3.5 py-2 text-xs font-semibold text-neutral-300 hover:border-amber-400 hover:text-amber-300"
-        >
-          🔔 Probar sonido
-        </button>
-        <button
-          type="button"
-          id="btn-logout-admin"
-          class="cursor-pointer rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/20"
-        >
-          Salir
-        </button>
+      <!-- Selector de medio de pago -->
+      <div class="border-t border-neutral-900 bg-neutral-900/60 px-4 py-2.5">
+        <div class="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2">
+          <span class="text-xs text-neutral-400">Medio de pago:</span>
+          <div class="grid grid-cols-2 gap-1.5 rounded-xl border border-neutral-800 bg-neutral-950 p-1">
+            <button
+              type="button"
+              id="pay-efectivo"
+              class="cursor-pointer rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-black transition"
+            >
+              💵 Efectivo (-20% OFF)
+            </button>
+            <button
+              type="button"
+              id="pay-virtual"
+              class="cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold text-neutral-400 transition hover:text-white"
+            >
+              💳 Transferencia / MP / Tarjeta
+            </button>
+          </div>
+        </div>
       </div>
     </header>
 
-    <!-- Navegación de Pestañas -->
-    <nav class="mx-auto mb-6 flex max-w-7xl gap-2 overflow-x-auto pb-2">
-      <button type="button" data-tab="pedidos" class="tab-btn cursor-pointer rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-black uppercase">📋 Pedidos</button>
-      <button type="button" data-tab="cadetes" class="tab-btn cursor-pointer rounded-xl border border-neutral-800 bg-neutral-900 px-4 py-2 text-xs font-bold text-neutral-300 uppercase">🛵 Cadetes y Zonas</button>
-      <button type="button" data-tab="caja" class="tab-btn cursor-pointer rounded-xl border border-neutral-800 bg-neutral-900 px-4 py-2 text-xs font-bold text-neutral-300 uppercase">💰 Caja y Cierre</button>
-      <button type="button" data-tab="stats" class="tab-btn cursor-pointer rounded-xl border border-neutral-800 bg-neutral-900 px-4 py-2 text-xs font-bold text-neutral-300 uppercase">📊 Estadísticas</button>
-      <button type="button" data-tab="tickets" class="tab-btn cursor-pointer rounded-xl border border-neutral-800 bg-neutral-900 px-4 py-2 text-xs font-bold text-neutral-300 uppercase">🎟️ Tickets</button>
-      <button type="button" data-tab="promos" class="tab-btn cursor-pointer rounded-xl border border-neutral-800 bg-neutral-900 px-4 py-2 text-xs font-bold text-neutral-300 uppercase">🏷️ Promociones</button>
-      <button type="button" data-tab="carta" class="tab-btn cursor-pointer rounded-xl border border-neutral-800 bg-neutral-900 px-4 py-2 text-xs font-bold text-neutral-300 uppercase">🍔 Carta y Stock</button>
-    </nav>
-
-    <main class="mx-auto max-w-7xl">
-      <!-- VISTA 1: PEDIDOS -->
-      <div id="view-pedidos" class="space-y-6">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <input
-            id="search-pedidos"
-            type="text"
-            placeholder="Buscar por #pedido, cliente o dirección..."
-            class="w-full max-w-md rounded-xl border border-neutral-700 bg-neutral-900 px-4 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
-          />
-          <button
-            type="button"
-            id="btn-refresh-orders"
-            class="cursor-pointer rounded-xl border border-neutral-700 bg-neutral-900 px-4 py-2.5 text-xs font-bold text-neutral-200 hover:border-amber-400"
-          >
-            🔄 Actualizar ahora
-          </button>
-        </div>
-
-        <div class="grid gap-8 lg:grid-cols-2">
-          <section>
-            <h2 class="mb-4 flex items-center gap-2 text-lg font-extrabold text-amber-400 uppercase">
-              ⏳ Nuevos por aceptar
-              <span id="count-pendientes" class="rounded-full bg-amber-400 px-2.5 py-0.5 text-xs text-black">0</span>
-            </h2>
-            <div id="list-pendientes" class="space-y-4"></div>
-          </section>
-
-          <section>
-            <h2 class="mb-4 flex items-center gap-2 text-lg font-extrabold text-emerald-400 uppercase">
-              👨‍🍳 En cocina / En camino
-              <span id="count-aceptados" class="rounded-full bg-emerald-400 px-2.5 py-0.5 text-xs text-black">0</span>
-            </h2>
-            <div id="list-aceptados" class="space-y-4"></div>
-          </section>
-        </div>
+    <main class="mx-auto max-w-4xl px-4 pt-5">
+      <!-- Banner de Promos de Hoy -->
+      <div id="promos-hoy-banner" class="mb-5 hidden rounded-2xl border border-amber-400/40 bg-gradient-to-r from-amber-500/15 via-yellow-400/10 to-neutral-900 p-4">
+        <p class="text-xs font-extrabold tracking-wider text-amber-400 uppercase">🔥 Promos activas hoy</p>
+        <div id="promos-hoy-list" class="mt-2 flex flex-wrap gap-2"></div>
       </div>
 
-      <!-- VISTA 2: CADETES Y ZONAS -->
-      <div id="view-cadetes" class="hidden space-y-6">
-        <div class="grid gap-6 lg:grid-cols-2">
-          <div class="rounded-2xl border border-neutral-800 bg-neutral-900 p-5">
-            <h2 class="mb-4 text-base font-extrabold text-amber-400 uppercase">🛵 Registrar Cadete</h2>
-            <form id="form-new-cadete" class="grid gap-3 sm:grid-cols-3">
-              <input id="cadete-nombre" type="text" placeholder="Nombre" required class="rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white" />
-              <input id="cadete-tel" type="text" placeholder="Teléfono" class="rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white" />
-              <input id="cadete-pin" type="text" placeholder="PIN (4 dígitos)" required class="rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white" />
-              <button type="submit" class="cursor-pointer rounded-xl bg-amber-400 py-2.5 text-xs font-extrabold text-black uppercase sm:col-span-3">
-                + Guardar Cadete
-              </button>
-            </form>
-            <div id="list-cadetes" class="mt-4 space-y-2"></div>
-          </div>
+      <!-- Navegación rápida de categorías -->
+      <nav id="cat-nav" class="mb-5 flex gap-2 overflow-x-auto pb-2"></nav>
 
-          <div class="rounded-2xl border border-neutral-800 bg-neutral-900 p-5">
-            <h2 class="mb-4 text-base font-extrabold text-amber-400 uppercase">📍 Zonas de Envío</h2>
-            <form id="form-new-zona" class="grid gap-3 sm:grid-cols-3">
-              <input id="zona-nombre" type="text" placeholder="Ej: Centro" required class="rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white" />
-              <input id="zona-radio" type="number" placeholder="Radio metros (ej: 2500)" required class="rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white" />
-              <input id="zona-precio" type="number" placeholder="Precio $ (ej: 1500)" required class="rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white" />
-              <button type="submit" class="cursor-pointer rounded-xl bg-amber-400 py-2.5 text-xs font-extrabold text-black uppercase sm:col-span-3">
-                + Agregar Zona
-              </button>
-            </form>
-            <div id="list-zonas" class="mt-4 space-y-2"></div>
+      <!-- Armador Pizza Mitad y Mitad -->
+      <div id="box-half-pizza" class="mb-6 hidden rounded-2xl border border-neutral-800 bg-neutral-900/80 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold text-amber-400 uppercase">🍕 Armá tu Pizza Mitad y Mitad</h2>
+            <p class="text-xs text-neutral-400">Combiná dos sabores de pizza a elección</p>
           </div>
-        </div>
-      </div>
-
-      <!-- VISTA 3: CAJA Y CIERRE -->
-      <div id="view-caja" class="hidden space-y-6">
-        <div class="rounded-2xl border border-neutral-800 bg-neutral-900 p-6">
-          <div class="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-800 pb-4">
-            <div>
-              <h2 class="text-lg font-extrabold text-white">💰 Resumen de Caja (Turno Actual)</h2>
-              <p class="text-xs text-neutral-400">Pedidos entregados desde el último cierre de caja</p>
-            </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="select-half-1" class="rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-white"></select>
+            <span class="text-xs font-bold text-neutral-500">+</span>
+            <select id="select-half-2" class="rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-white"></select>
             <button
               type="button"
-              id="btn-cerrar-caja"
-              class="cursor-pointer rounded-xl bg-emerald-500 px-5 py-3 text-xs font-extrabold text-black uppercase hover:bg-emerald-400"
+              id="btn-add-half-combo"
+              class="cursor-pointer rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-black hover:bg-amber-300"
             >
-              🖨️ Ejecutar Cierre de Caja
+              + Agregar Mitades
             </button>
           </div>
-
-          <div id="caja-resumen-cards" class="mt-5 grid gap-4 sm:grid-cols-4"></div>
-          <div id="caja-cadetes-rendicion" class="mt-6"></div>
         </div>
       </div>
 
-      <!-- VISTA 4: ESTADÍSTICAS -->
-      <div id="view-stats" class="hidden rounded-2xl border border-neutral-800 bg-neutral-900 p-6">
-        <h2 class="mb-4 text-lg font-extrabold text-amber-400 uppercase">📊 Productos Más Vendidos</h2>
-        <div id="stats-content" class="space-y-2 text-sm text-neutral-300">Cargando estadísticas...</div>
-      </div>
-
-      <!-- VISTA 5: TICKETS DE REGALO -->
-      <div id="view-tickets" class="hidden space-y-6">
-        <div class="rounded-2xl border border-neutral-800 bg-neutral-900 p-6">
-          <h2 class="mb-4 text-base font-extrabold text-amber-400 uppercase">🎟️ Crear Ticket de Regalo / Cupón</h2>
-          <form id="form-new-ticket" class="grid gap-3 sm:grid-cols-4">
-            <input id="tk-codigo" type="text" placeholder="Código (ej: MOZZA10)" required class="rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm uppercase text-white" />
-            <select id="tk-tipo" class="rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white">
-              <option value="saldo_fijo">Saldo fijo ($)</option>
-              <option value="porcentaje">Porcentaje (%)</option>
-            </select>
-            <input id="tk-valor" type="number" placeholder="Valor ($ o %)" required class="rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white" />
-            <input id="tk-usos" type="number" value="1" min="1" placeholder="Usos máx." required class="rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-white" />
-            <button type="submit" class="cursor-pointer rounded-xl bg-amber-400 py-2.5 text-xs font-extrabold text-black uppercase sm:col-span-4">
-              + Crear Ticket
-            </button>
-          </form>
-          <div id="list-tickets" class="mt-5 space-y-2"></div>
-        </div>
-      </div>
-
-      <!-- VISTA 6: PROMOCIONES (CON PRECIO FIJO EFVO / LISTA) -->
-      <div id="view-promos" class="hidden space-y-6">
-        <div class="rounded-2xl border border-neutral-800 bg-neutral-900 p-6">
-          <h2 class="mb-4 text-base font-extrabold text-amber-400 uppercase">🏷️ Crear / Gestionar Promociones Semanales</h2>
-
-          <form id="form-new-promo" class="space-y-4">
-            <div class="grid gap-3 sm:grid-cols-2">
-              <input
-                id="promo-nombre"
-                type="text"
-                placeholder="Nombre (ej: Martes de Doble Queso)"
-                required
-                class="rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white"
-              />
-              <input
-                id="promo-desc"
-                type="text"
-                placeholder="Descripción (ej: $8.000 efectivo / $10.000 otros medios)"
-                class="rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white"
-              />
-            </div>
-
-            <div class="grid gap-3 sm:grid-cols-3">
-              <div>
-                <label class="mb-1 block text-[11px] font-bold text-neutral-400 uppercase">Tipo de promoción</label>
-                <select id="promo-tipo" class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white">
-                  <option value="precio_fijo">💵 Precio Promocional Exacto (Efvo + Lista)</option>
-                  <option value="porcentaje">% Porcentaje de descuento</option>
-                  <option value="monto_fijo">$ Descuento fijo en pesos</option>
-                  <option value="2x1">🔥 2x1 en el producto</option>
-                </select>
-              </div>
-
-              <!-- Campos cuando es precio_fijo -->
-              <div id="box-promo-precio-fijo" class="grid grid-cols-2 gap-2 sm:col-span-2">
-                <div>
-                  <label class="mb-1 block text-[11px] font-bold text-emerald-400 uppercase">Precio Promo Efectivo ($)</label>
-                  <input
-                    id="promo-precio-ef"
-                    type="number"
-                    min="0"
-                    placeholder="Ej: 8000"
-                    class="w-full rounded-xl border border-emerald-500/40 bg-neutral-950 px-3 py-2.5 text-sm font-bold text-white"
-                  />
-                </div>
-                <div>
-                  <label class="mb-1 block text-[11px] font-bold text-amber-400 uppercase">Precio Promo Otros Medios ($)</label>
-                  <input
-                    id="promo-precio-li"
-                    type="number"
-                    min="0"
-                    placeholder="Ej: 10000"
-                    class="w-full rounded-xl border border-amber-400/40 bg-neutral-950 px-3 py-2.5 text-sm font-bold text-white"
-                  />
-                </div>
-              </div>
-
-              <!-- Campo cuando es porcentaje o monto_fijo -->
-              <div id="box-promo-valor" class="hidden sm:col-span-2">
-                <label class="mb-1 block text-[11px] font-bold text-neutral-400 uppercase">Valor (% o $ según tipo)</label>
-                <input
-                  id="promo-valor"
-                  type="number"
-                  min="0"
-                  placeholder="Ej: 20"
-                  class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white"
-                />
-              </div>
-            </div>
-
-            <div class="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label class="mb-1 block text-[11px] font-bold text-neutral-400 uppercase">Aplica a</label>
-                <select id="promo-aplica-a" class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white">
-                  <option value="producto">Un producto específico</option>
-                  <option value="categoria">Una categoría completa</option>
-                  <option value="todo">Toda la carta</option>
-                </select>
-              </div>
-
-              <div id="box-promo-target">
-                <label class="mb-1 block text-[11px] font-bold text-neutral-400 uppercase">Seleccionar producto / categoría</label>
-                <select id="promo-target-id" class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white"></select>
-              </div>
-            </div>
-
-            <div>
-              <label class="mb-1.5 block text-[11px] font-bold text-neutral-400 uppercase">Días activos (se repite todas las semanas)</label>
-              <div class="flex flex-wrap gap-2">
-                <label class="flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-1.5 text-xs text-white"><input type="checkbox" name="promo_dia" value="1" /> Lun</label>
-                <label class="flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-1.5 text-xs text-white"><input type="checkbox" name="promo_dia" value="2" /> Mar</label>
-                <label class="flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-1.5 text-xs text-white"><input type="checkbox" name="promo_dia" value="3" /> Mié</label>
-                <label class="flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-1.5 text-xs text-white"><input type="checkbox" name="promo_dia" value="4" /> Jue</label>
-                <label class="flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-1.5 text-xs text-white"><input type="checkbox" name="promo_dia" value="5" /> Vie</label>
-                <label class="flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-1.5 text-xs text-white"><input type="checkbox" name="promo_dia" value="6" /> Sáb</label>
-                <label class="flex cursor-pointer items-center gap-1.5 rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-1.5 text-xs text-white"><input type="checkbox" name="promo_dia" value="0" /> Dom</label>
-              </div>
-            </div>
-
-            <button type="submit" class="w-full cursor-pointer rounded-xl bg-amber-400 py-3 text-xs font-extrabold text-black uppercase hover:bg-amber-300">
-              + Guardar Promoción Permanente
-            </button>
-          </form>
-
-          <div id="list-promos" class="mt-6 space-y-3"></div>
-        </div>
-      </div>
-
-      <!-- VISTA 7: CARTA Y STOCK -->
-      <div id="view-carta" class="hidden space-y-6">
-        <div class="rounded-2xl border border-neutral-800 bg-neutral-900 p-6">
-          <h2 class="mb-4 text-base font-extrabold text-amber-400 uppercase">🍔 Control de Precios y Stock en Vivo</h2>
-          <div id="admin-menu-list" class="space-y-6"></div>
-        </div>
+      <!-- Listado de productos -->
+      <div id="menu-container" class="space-y-10">
+        <p class="text-sm text-neutral-400">Cargando carta...</p>
       </div>
     </main>
-  </div>
 
-  <!-- Ticket térmico oculto -->
-  <div id="print-ticket" class="hidden print:block"></div>
+    <!-- Barra flotante inferior del carrito -->
+    <div id="cart-bar" class="fixed inset-x-0 bottom-0 z-40 hidden border-t border-amber-400/40 bg-neutral-900/95 p-4 shadow-2xl backdrop-blur-md">
+      <div class="mx-auto flex max-w-4xl items-center justify-between gap-4">
+        <div>
+          <p id="cart-count" class="text-xs font-semibold text-neutral-400">0 productos</p>
+          <p id="cart-total" class="text-xl font-extrabold text-amber-400">$0</p>
+        </div>
+
+        <button
+          type="button"
+          id="btn-open-checkout"
+          class="cursor-pointer rounded-xl bg-amber-400 px-6 py-3.5 text-sm font-extrabold text-black uppercase shadow-lg transition hover:bg-amber-300"
+        >
+          Continuar pedido →
+        </button>
+      </div>
+    </div>
+
+    <!-- Modal de Checkout -->
+    <div id="checkout-modal" class="fixed inset-0 z-50 hidden items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+      <div class="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-neutral-800 bg-neutral-900 p-6 shadow-2xl sm:rounded-3xl">
+        <div class="mb-4 flex items-center justify-between border-b border-neutral-800 pb-3">
+          <h2 class="text-lg font-extrabold text-white">Confirmar tu pedido</h2>
+          <button type="button" id="btn-close-checkout" class="cursor-pointer rounded-lg px-2.5 py-1 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-white">✕</button>
+        </div>
+
+        <!-- Resumen de ítems -->
+        <div id="checkout-items" class="mb-5 space-y-2 rounded-2xl border border-neutral-800 bg-neutral-950 p-3.5 text-sm"></div>
+
+        <form id="form-checkout" class="space-y-4">
+          <!-- Tipo de entrega -->
+          <div>
+            <label class="mb-1.5 block text-xs font-bold text-neutral-400 uppercase">¿Cómo lo recibís?</label>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-amber-400 bg-amber-400/10 p-3 text-xs font-bold text-amber-300" id="lbl-delivery">
+                <input type="radio" name="tipo_entrega" value="delivery" checked class="hidden" />
+                🛵 Delivery
+              </label>
+              <label class="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-950 p-3 text-xs font-bold text-neutral-400" id="lbl-retiro">
+                <input type="radio" name="tipo_entrega" value="retiro" class="hidden" />
+                🏪 Retiro en local
+              </label>
+            </div>
+          </div>
+
+          <!-- Selector de dirección -->
+          <div id="box-direcciones">
+            <div class="mb-1.5 flex items-center justify-between">
+              <label for="select-direccion" class="text-xs font-bold text-neutral-400 uppercase">Dirección de envío</label>
+              <a href="/perfil" class="text-[11px] font-semibold text-amber-400 hover:underline">+ Agregar otra en mi perfil</a>
+            </div>
+            <select
+              id="select-direccion"
+              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-3 text-sm text-white focus:border-amber-400 focus:outline-none"
+            ></select>
+          </div>
+
+          <!-- Forma de pago detallada -->
+          <div>
+            <label for="select-metodo-pago" class="mb-1.5 block text-xs font-bold text-neutral-400 uppercase">Forma de pago</label>
+            <select
+              id="select-metodo-pago"
+              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+            >
+              <option value="efectivo">💵 Efectivo</option>
+              <option value="transferencia">📲 Transferencia / Mercado Pago</option>
+              <option value="tarjeta_debito" class="only-retiro hidden">💳 Tarjeta de Débito (Solo en local)</option>
+              <option value="tarjeta_credito" class="only-retiro hidden">💳 Tarjeta de Crédito (Solo en local)</option>
+              <option value="qr" class="only-retiro hidden">📱 Pago con QR (Solo en local)</option>
+            </select>
+          </div>
+
+          <!-- Ticket de regalo / cupón -->
+          <div class="rounded-xl border border-neutral-800 bg-neutral-950 p-3">
+            <label for="input-ticket-codigo" class="mb-1.5 block text-xs font-bold text-neutral-400 uppercase">🎟️ ¿Tenés un Ticket de Regalo o Cupón?</label>
+            <div class="flex gap-2">
+              <input
+                id="input-ticket-codigo"
+                type="text"
+                placeholder="Ej: MOZZA-VIP"
+                class="flex-1 rounded-xl border border-neutral-700 bg-neutral-900 px-3 py-2 text-xs font-bold uppercase text-white focus:border-amber-400 focus:outline-none"
+              />
+              <button
+                type="button"
+                id="btn-aplicar-ticket"
+                class="cursor-pointer rounded-xl border border-amber-400/50 bg-amber-400/10 px-3.5 py-2 text-xs font-bold text-amber-300 hover:bg-amber-400/20"
+              >
+                Aplicar
+              </button>
+            </div>
+            <p id="ticket-feedback" class="mt-1.5 hidden text-xs font-semibold"></p>
+          </div>
+
+          <!-- Info demora -->
+          <div class="rounded-xl border border-yellow-400/30 bg-yellow-400/10 px-3.5 py-2.5 text-xs text-yellow-200">
+            ⏱️ <strong>Tiempo de entrega:</strong> Apenas aceptemos tu pedido en cocina te confirmamos en tu perfil la demora estimada.
+          </div>
+
+          <!-- Notas -->
+          <div>
+            <label for="checkout-notas" class="mb-1.5 block text-xs font-bold text-neutral-400 uppercase">
+              Aclaraciones (opcional)
+            </label>
+            <input
+              id="checkout-notas"
+              type="text"
+              placeholder="Ej: Sin cebolla, pago con $20.000, tocar timbre..."
+              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white placeholder-neutral-500 focus:border-amber-400 focus:outline-none"
+            />
+          </div>
+
+          <!-- Total final -->
+          <div class="rounded-2xl border border-neutral-800 bg-neutral-950 px-4 py-3">
+            <div class="flex items-center justify-between text-xs text-neutral-400">
+              <span>Envío:</span>
+              <span id="checkout-envio-label">$0</span>
+            </div>
+            <div class="mt-1 flex items-center justify-between">
+              <p class="text-xs font-bold text-neutral-300">Total a pagar</p>
+              <span id="checkout-total" class="text-2xl font-extrabold text-amber-400">$0</span>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            id="btn-confirmar-pedido"
+            class="w-full cursor-pointer rounded-xl bg-emerald-500 py-4 text-sm font-extrabold text-black uppercase shadow-lg transition hover:bg-emerald-400 disabled:opacity-50"
+          >
+            Enviar pedido al local ✓
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Pantalla de confirmación exitosa -->
+    <div id="success-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 p-4 backdrop-blur-sm">
+      <div class="w-full max-w-md rounded-3xl border border-emerald-500/40 bg-neutral-900 p-8 text-center shadow-2xl">
+        <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/20 text-3xl">
+          ✅
+        </div>
+        <h2 class="text-2xl font-extrabold text-white">¡Pedido enviado!</h2>
+        <p id="success-numero" class="mt-1 font-mono text-sm font-bold text-amber-400">Pedido #---</p>
+        <p class="mt-3 text-sm text-neutral-300">
+          Ya entró en la pantalla del mostrador de <strong class="text-white">{local.nombre}</strong>. Podés ver en vivo el estado y la demora en <strong class="text-amber-300">Mi Perfil</strong>.
+        </p>
+        <div class="mt-6 flex flex-col gap-2">
+          <a href="/perfil" class="rounded-xl bg-amber-400 py-3 text-xs font-extrabold text-black uppercase hover:bg-amber-300">
+            Seguir mi pedido en Mi Perfil →
+          </a>
+          <button
+            type="button"
+            id="btn-nuevo-pedido"
+            class="cursor-pointer rounded-xl border border-neutral-700 py-3 text-xs font-semibold text-neutral-300 hover:text-white"
+          >
+            Hacer otro pedido
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 </Layout>
 
 <script>
   import { supabase, escapeHtml } from '../../lib/supabase';
 
-  const pinScreen = document.getElementById('pin-screen')!;
-  const adminPanel = document.getElementById('admin-panel')!;
-  const localId = pinScreen.dataset.localId!;
-  const localNombre = pinScreen.dataset.localNombre!;
+  const appEl = document.getElementById('app-local') as HTMLElement;
+  const localId = appEl.dataset.localId!;
+  const localSlug = appEl.dataset.localSlug!;
+  const localLat = appEl.dataset.localLat ? Number(appEl.dataset.localLat) : null;
+  const localLng = appEl.dataset.localLng ? Number(appEl.dataset.localLng) : null;
+
+  interface Producto {
+    id: string;
+    categoria_id: string;
+    nombre: string;
+    descripcion: string | null;
+    precio_efectivo: number;
+    precio_lista: number;
+    precio_mitad_efectivo: number | null;
+    precio_mitad_lista: number | null;
+    destacado: string | null;
+  }
+
+  interface CartItem {
+    key: string;
+    productoId: string;
+    mitad1Id?: string;
+    mitad2Id?: string;
+    esMitadCombinada?: boolean;
+    esMitad?: boolean;
+    categoriaId: string;
+    nombre: string;
+    variante: string;
+    notaItem: string;
+    precioEfectivo: number;
+    precioLista: number;
+    cantidad: number;
+    esRegaloTicket?: boolean;
+  }
+
+  let currentUserId = '';
+  let metodoPago: 'efectivo' | 'virtual' = 'efectivo';
+  let categoriasList: any[] = [];
+  let productosList: Producto[] = [];
+  let promosHoy: any[] = [];
+  let zonasEnvio: any[] = [];
+  let direccionesCliente: any[] = [];
+  let appliedTicket: any = null;
+  let cart: CartItem[] = [];
 
   const formatMoney = (n: number) => '$' + Number(n).toLocaleString('es-AR');
-  const DIAS_NOMBRES = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
-  let ordersCache: any[] = [];
-  let productosCache: any[] = [];
-  let categoriasCache: any[] = [];
-  let cadetesCache: any[] = [];
-  let selectedPrepTimes: Record<string, number> = {};
+  function getArgentinaDayOfWeek(): number {
+    const dayStr = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Argentina/Buenos_Aires',
+      weekday: 'short',
+    }).format(new Date());
+    const map: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+    return map[dayStr] ?? new Date().getDay();
+  }
 
-  async function adminApi(payload: any) {
-    const res = await fetch('/api/admin/db', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ localId, ...payload }),
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      if (res.status === 401) {
-        pinScreen.classList.remove('hidden');
-        adminPanel.classList.add('hidden');
+  function calcularDistanciaMetros(lat1: number, lon1: number, lat2: number, lon2: number): number {
+    const R = 6371e3;
+    const p1 = (lat1 * Math.PI) / 180;
+    const p2 = (lat2 * Math.PI) / 180;
+    const dp = ((lat2 - lat1) * Math.PI) / 180;
+    const dl = ((lon2 - lon1) * Math.PI) / 180;
+    const a =
+      Math.sin(dp / 2) * Math.sin(dp / 2) +
+      Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function getActivePromoForProduct(prodId: string, catId: string) {
+    return (
+      promosHoy.find((pr) => pr.aplica_a === 'producto' && pr.producto_id === prodId) ||
+      promosHoy.find((pr) => pr.aplica_a === 'categoria' && pr.categoria_id === catId) ||
+      promosHoy.find((pr) => pr.aplica_a === 'todo') ||
+      null
+    );
+  }
+
+  function getProductUnitPrices(prod: Producto, esMitad = false) {
+    let ef = esMitad && prod.precio_mitad_efectivo ? Number(prod.precio_mitad_efectivo) : Number(prod.precio_efectivo);
+    let li = esMitad && prod.precio_mitad_lista ? Number(prod.precio_mitad_lista) : Number(prod.precio_lista);
+    const origEf = ef;
+    const origLi = li;
+
+    const promo = !esMitad ? getActivePromoForProduct(prod.id, prod.categoria_id) : null;
+    if (promo) {
+      if (promo.tipo_descuento === 'precio_fijo') {
+        ef = Number(promo.precio_promo_efectivo ?? ef);
+        li = Number(promo.precio_promo_lista ?? li);
+      } else if (promo.tipo_descuento === 'porcentaje') {
+        const factor = 1 - Number(promo.valor) / 100;
+        ef = Math.round(ef * factor);
+        li = Math.round(li * factor);
+      } else if (promo.tipo_descuento === 'monto_fijo') {
+        ef = Math.max(0, ef - Number(promo.valor));
+        li = Math.max(0, li - Number(promo.valor));
       }
-      throw new Error(json.error || 'Error en servidor admin');
     }
-    return json.data;
+
+    return { ef, li, origEf, origLi, promo };
   }
 
-  function playBell() {
-    try {
-      const ctx = new AudioContext();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(880, ctx.currentTime);
-      osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.15);
-      gain.gain.setValueAtTime(0.3, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.6);
-    } catch {}
-  }
-
-  document.getElementById('btn-test-sound')?.addEventListener('click', playBell);
-
-  async function unlockPanel() {
-    pinScreen.classList.add('hidden');
-    adminPanel.classList.remove('hidden');
-    await Promise.all([loadOrders(false), loadCatalogCache()]);
-    subscribeRealtime();
-  }
-
-  // Verificar si ya tiene cookie activa
-  (async () => {
-    try {
-      await loadOrders(false);
-      pinScreen.classList.add('hidden');
-      adminPanel.classList.remove('hidden');
-      await loadCatalogCache();
-      subscribeRealtime();
-    } catch {}
-  })();
-
-  document.getElementById('form-pin')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const btn = document.getElementById('btn-pin-submit') as HTMLButtonElement;
-    const pin = (document.getElementById('input-pin') as HTMLInputElement).value.trim();
-    btn.disabled = true;
-    btn.textContent = 'Verificando...';
-
-    const res = await fetch('/api/auth/local-pin', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ localId, pin }),
-    });
-    const json = await res.json();
-    btn.disabled = false;
-    btn.textContent = 'Entrar al mostrador';
-
-    if (!res.ok || !json.ok) {
-      alert(json.error || 'PIN incorrecto');
+  async function init() {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      window.location.href = `/?next=/${localSlug}`;
       return;
     }
-    unlockPanel();
-  });
+    currentUserId = user.id;
 
-  document.getElementById('btn-logout-admin')?.addEventListener('click', async () => {
-    await fetch('/api/auth/local-pin', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ localId, action: 'logout' }),
-    });
-    window.location.reload();
-  });
+    const { data: cliente } = await supabase.from('clientes').select('nombre').eq('id', currentUserId).single();
+    if (cliente) {
+      (document.getElementById('user-badge') as HTMLElement).textContent = `👤 ${cliente.nombre}`;
+    }
 
-  // Navegación entre pestañas
-  const views: Record<string, HTMLElement> = {
-    pedidos: document.getElementById('view-pedidos')!,
-    cadetes: document.getElementById('view-cadetes')!,
-    caja: document.getElementById('view-caja')!,
-    stats: document.getElementById('view-stats')!,
-    tickets: document.getElementById('view-tickets')!,
-    promos: document.getElementById('view-promos')!,
-    carta: document.getElementById('view-carta')!,
-  };
+    await Promise.all([loadCatalogo(), loadDireccionesSelect()]);
+  }
 
-  document.querySelectorAll<HTMLButtonElement>('.tab-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const tab = btn.dataset.tab!;
-      document.querySelectorAll<HTMLButtonElement>('.tab-btn').forEach((b) => {
-        b.className = 'tab-btn cursor-pointer rounded-xl border border-neutral-800 bg-neutral-900 px-4 py-2 text-xs font-bold text-neutral-300 uppercase';
-      });
-      btn.className = 'tab-btn cursor-pointer rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-black uppercase';
-
-      Object.entries(views).forEach(([k, el]) => {
-        if (k === tab) el.classList.remove('hidden');
-        else el.classList.add('hidden');
-      });
-
-      if (tab === 'cadetes') loadCadetesYZonas();
-      if (tab === 'caja') loadCaja();
-      if (tab === 'stats') loadStats();
-      if (tab === 'tickets') loadTickets();
-      if (tab === 'promos') loadPromos();
-      if (tab === 'carta') loadAdminMenu();
-    });
-  });
-
-  async function loadCatalogCache() {
-    const [cats, prods, cads] = await Promise.all([
-      adminApi({ table: 'categorias', action: 'select', order: { col: 'orden', ascending: true } }),
-      adminApi({ table: 'productos', action: 'select', order: { col: 'orden', ascending: true } }),
-      adminApi({ table: 'cadetes', action: 'select' }),
+  async function loadCatalogo() {
+    const todayDow = getArgentinaDayOfWeek();
+    const [{ data: cats }, { data: prods }, { data: promos }, { data: zonas }] = await Promise.all([
+      supabase.from('categorias').select('*').eq('local_id', localId).eq('activa', true).order('orden'),
+      supabase.from('productos').select('*').eq('local_id', localId).eq('disponible', true).order('orden'),
+      supabase.from('promociones').select('*').eq('local_id', localId).eq('activa', true),
+      supabase.from('zonas_envio').select('*').eq('local_id', localId).eq('activa', true).order('radio_metros'),
     ]);
-    categoriasCache = cats || [];
-    productosCache = prods || [];
-    cadetesCache = cads || [];
-    updatePromoTargetOptions();
+
+    categoriasList = cats || [];
+    productosList = prods || [];
+    zonasEnvio = zonas || [];
+    promosHoy = (promos || []).filter((pr) => Array.isArray(pr.dias_semana) && pr.dias_semana.includes(todayDow));
+
+    renderPromosBanner();
+    renderHalfPizzaBuilder();
+    renderCatalogo();
   }
 
-  // ==========================================
-  // 1. PEDIDOS EN VIVO
-  // ==========================================
-  async function loadOrders(notify = false) {
-    const data = await adminApi({
-      table: 'pedidos',
-      action: 'select',
-      select: '*, clientes ( nombre, apellido, telefono ), pedido_items ( nombre_producto, variante, cantidad, precio_unitario )',
-      filters: [{ op: 'in', col: 'estado', val: ['pendiente', 'preparando', 'en_camino'] }],
-      order: { col: 'created_at', ascending: false },
-    });
-    if (notify) playBell();
-    ordersCache = data || [];
-    renderOrders();
-  }
-
-  function subscribeRealtime() {
-    supabase
-      .channel(`admin-pedidos-${localId}`)
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'pedidos', filter: `local_id=eq.${localId}` },
-        () => setTimeout(() => loadOrders(true), 600)
-      )
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'pedidos', filter: `local_id=eq.${localId}` },
-        () => loadOrders(false)
-      )
-      .subscribe();
-  }
-
-  document.getElementById('btn-refresh-orders')?.addEventListener('click', () => loadOrders(false));
-  document.getElementById('search-pedidos')?.addEventListener('input', renderOrders);
-
-  function renderCard(p: any, isPending: boolean) {
-    const hora = new Date(p.created_at).toLocaleTimeString('es-AR', {
-      timeZone: 'America/Argentina/Buenos_Aires',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-    const cliente = p.clientes
-      ? `${escapeHtml(p.clientes.nombre)} ${escapeHtml(p.clientes.apellido)} (${escapeHtml(p.clientes.telefono)})`
-      : 'Cliente Mostrador';
-    const itemsHtml = (p.pedido_items || [])
+  function renderPromosBanner() {
+    const banner = document.getElementById('promos-hoy-banner')!;
+    const list = document.getElementById('promos-hoy-list')!;
+    if (promosHoy.length === 0) {
+      banner.classList.add('hidden');
+      return;
+    }
+    banner.classList.remove('hidden');
+    list.innerHTML = promosHoy
       .map(
-        (i: any) =>
-          `<li class="flex justify-between text-sm"><span><strong>${i.cantidad}x</strong> ${escapeHtml(i.nombre_producto)} ${i.variante ? `<span class="text-xs text-amber-300">(${escapeHtml(i.variante)})</span>` : ''}</span><span>${formatMoney(i.precio_unitario * i.cantidad)}</span></li>`
-      )
-      .join('');
-
-    const selMins = selectedPrepTimes[p.id] || 30;
-    const estReadyStr =
-      p.aceptado_at && p.tiempo_estimado_min
-        ? new Date(new Date(p.aceptado_at).getTime() + Number(p.tiempo_estimado_min) * 60000).toLocaleTimeString('es-AR', {
-            timeZone: 'America/Argentina/Buenos_Aires',
-            hour: '2-digit',
-            minute: '2-digit',
-          })
-        : '';
-
-    return `
-      <article class="rounded-2xl border ${isPending ? 'border-amber-400/60 bg-neutral-900' : 'border-emerald-500/40 bg-neutral-900/75'} p-5 shadow-lg">
-        <div class="mb-3 flex items-center justify-between border-b border-neutral-800 pb-2.5">
-          <div>
-            <span class="font-mono text-lg font-extrabold text-white">#${p.numero_pedido}</span>
-            <span class="ml-2 text-xs text-neutral-400">${hora} hs</span>
-          </div>
-          <span class="rounded-full px-2.5 py-0.5 text-xs font-bold uppercase ${
-            p.tipo_entrega === 'delivery' ? 'bg-sky-500/20 text-sky-300' : 'bg-purple-500/20 text-purple-300'
-          }">
-            ${p.tipo_entrega === 'delivery' ? '🛵 Delivery' : '🏪 Retiro'}
+        (pr) => `
+          <span class="rounded-xl border border-amber-400/30 bg-neutral-950/90 px-3 py-1.5 text-xs font-bold text-white">
+            🏷️ ${escapeHtml(pr.nombre)}${pr.descripcion ? ` — <span class="font-normal text-amber-300">${escapeHtml(pr.descripcion)}</span>` : ''}
           </span>
-        </div>
-
-        <p class="text-xs font-semibold text-neutral-300">👤 ${cliente}</p>
-        ${p.direccion_texto ? `<p class="mt-1 text-xs text-amber-200">📍 ${escapeHtml(p.direccion_texto)}</p>` : ''}
-        ${
-          p.tiempo_estimado_min
-            ? `<p class="mt-1 inline-block rounded-lg bg-amber-400/20 px-2.5 py-0.5 text-xs font-extrabold text-amber-300">⏱️ Demora: ${Number(p.tiempo_estimado_min)} min${estReadyStr ? ` (aprox. ${estReadyStr} hs)` : ''}</p>`
-            : ''
-        }
-        ${p.notas ? `<p class="mt-1.5 rounded-lg bg-amber-400/10 px-2.5 py-1 text-xs text-amber-300">📝 ${escapeHtml(p.notas)}</p>` : ''}
-
-        <ul class="my-3 space-y-1.5 border-y border-neutral-800 py-3 text-neutral-200">
-          ${itemsHtml}
-        </ul>
-
-        <div class="mb-3 flex items-center justify-between">
-          <span class="text-xs font-semibold text-neutral-400 uppercase">Pago: ${escapeHtml(p.metodo_pago)}</span>
-          <span class="text-xl font-extrabold text-amber-400">${formatMoney(p.total)}</span>
-        </div>
-
-        ${
-          isPending
-            ? `
-              <div class="mb-3 flex items-center gap-1.5">
-                <span class="text-[11px] font-bold text-neutral-400 uppercase">Demora:</span>
-                ${[15, 30, 45, 60]
-                  .map(
-                    (m) =>
-                      `<button type="button" data-set-prep-time="${p.id}" data-mins="${m}" class="cursor-pointer rounded-lg px-2.5 py-1 text-xs font-bold ${selMins === m ? 'bg-amber-400 text-black' : 'bg-neutral-800 text-neutral-300'}">${m}'</button>`
-                  )
-                  .join('')}
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <button type="button" data-accept-print="${p.id}" class="flex-1 cursor-pointer rounded-xl bg-emerald-500 py-3 text-xs font-extrabold text-black uppercase hover:bg-emerald-400">✓ Aceptar e Imprimir</button>
-                <button type="button" data-accept-only="${p.id}" class="cursor-pointer rounded-xl border border-neutral-700 px-3 py-3 text-xs font-bold text-neutral-300 hover:border-emerald-400">Solo aceptar</button>
-                <button type="button" data-cancel="${p.id}" class="cursor-pointer rounded-xl border border-red-500/40 px-3 py-3 text-xs font-bold text-red-400 hover:bg-red-500/10">✕</button>
-              </div>
-            `
-            : `
-              <div class="flex flex-wrap gap-2">
-                <button type="button" data-print-only="${p.id}" class="cursor-pointer rounded-xl bg-amber-400 px-3.5 py-2.5 text-xs font-extrabold text-black uppercase hover:bg-amber-300">🖨️ Comanda</button>
-                ${
-                  p.tipo_entrega === 'delivery' && p.estado === 'preparando'
-                    ? `<button type="button" data-ready-send="${p.id}" class="flex-1 cursor-pointer rounded-xl bg-sky-500 py-2.5 text-xs font-extrabold text-black uppercase hover:bg-sky-400">🛵 Asignar Cadete</button>`
-                    : ''
-                }
-                <button type="button" data-finish="${p.id}" class="flex-1 cursor-pointer rounded-xl border border-emerald-500/50 bg-emerald-500/10 py-2.5 text-xs font-extrabold text-emerald-300 uppercase hover:bg-emerald-500/20">✔ Entregado</button>
-              </div>
-            `
-        }
-      </article>
-    `;
-  }
-
-  function renderOrders() {
-    const q = (document.getElementById('search-pedidos') as HTMLInputElement).value.trim().toLowerCase();
-    const filtered = q
-      ? ordersCache.filter(
-          (o) =>
-            String(o.numero_pedido).includes(q) ||
-            (o.direccion_texto || '').toLowerCase().includes(q) ||
-            (o.clientes?.nombre || '').toLowerCase().includes(q)
-        )
-      : ordersCache;
-
-    const pendientes = filtered.filter((o) => o.estado === 'pendiente');
-    const aceptados = filtered.filter((o) => o.estado !== 'pendiente');
-
-    (document.getElementById('count-pendientes') as HTMLElement).textContent = String(pendientes.length);
-    (document.getElementById('count-aceptados') as HTMLElement).textContent = String(aceptados.length);
-
-    document.getElementById('list-pendientes')!.innerHTML =
-      pendientes.length > 0
-        ? pendientes.map((p) => renderCard(p, true)).join('')
-        : `<p class="rounded-2xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-500">No hay pedidos pendientes.</p>`;
-
-    document.getElementById('list-aceptados')!.innerHTML =
-      aceptados.length > 0
-        ? aceptados.map((p) => renderCard(p, false)).join('')
-        : `<p class="rounded-2xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-500">Ningún pedido en cocina.</p>`;
-  }
-
-  function printComanda(pedidoId: string) {
-    const p = ordersCache.find((o) => o.id === pedidoId);
-    if (!p) return;
-
-    const ticketEl = document.getElementById('print-ticket')!;
-    const prepMins = Number(p.tiempo_estimado_min) || 30;
-    const baseTimeMs = p.aceptado_at ? new Date(p.aceptado_at).getTime() : Date.now();
-    const horaAprox = new Date(baseTimeMs + prepMins * 60000).toLocaleTimeString('es-AR', {
-      timeZone: 'America/Argentina/Buenos_Aires',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-
-    const itemsRows = (p.pedido_items || [])
-      .map(
-        (i: any) => `
-          <div style="margin-bottom: 6px;">
-            <strong>${i.cantidad}x ${escapeHtml(i.nombre_producto)}</strong> ${i.variante ? `(${escapeHtml(i.variante)})` : ''}
-            <div style="text-align: right;">${formatMoney(i.precio_unitario * i.cantidad)}</div>
-          </div>
         `
       )
       .join('');
-
-    ticketEl.innerHTML = `
-      <div style="text-align: center; border-bottom: 1px dashed #000; padding-bottom: 6px; margin-bottom: 6px;">
-        <div style="font-size: 16px; font-weight: bold;">${escapeHtml(localNombre.toUpperCase())}</div>
-        <div style="font-size: 15px; font-weight: bold;">PEDIDO #${p.numero_pedido}</div>
-      </div>
-
-      <div style="background: #000; color: #fff; text-align: center; padding: 4px; margin-bottom: 6px; font-size: 12px; font-weight: 900;">
-        DEMORA: ${prepMins} MIN (APROX. ${horaAprox} HS)
-      </div>
-
-      <div style="font-size: 12px; border-bottom: 1px dashed #000; padding-bottom: 6px; margin-bottom: 6px;">
-        <div><strong>MODALIDAD:</strong> ${p.tipo_entrega === 'delivery' ? 'DELIVERY' : 'RETIRO EN LOCAL'}</div>
-        <div><strong>CLIENTE:</strong> ${escapeHtml(p.clientes?.nombre || 'Mostrador')} ${escapeHtml(p.clientes?.apellido || '')}</div>
-        ${p.clientes?.telefono ? `<div><strong>TEL:</strong> ${escapeHtml(p.clientes.telefono)}</div>` : ''}
-        ${p.direccion_texto ? `<div style="margin-top: 4px;"><strong>DIR:</strong> ${escapeHtml(p.direccion_texto)}</div>` : ''}
-        ${p.notas ? `<div style="margin-top: 4px;"><strong>NOTA:</strong> ${escapeHtml(p.notas)}</div>` : ''}
-      </div>
-
-      <div style="font-size: 12px; border-bottom: 1px dashed #000; padding-bottom: 6px; margin-bottom: 6px;">
-        ${itemsRows}
-      </div>
-
-      <div style="font-size: 14px; font-weight: bold; text-align: right;">
-        <div>PAGO: ${escapeHtml(p.metodo_pago.toUpperCase())}</div>
-        <div style="font-size: 16px; margin-top: 4px;">TOTAL: ${formatMoney(p.total)}</div>
-      </div>
-    `;
-
-    ticketEl.classList.remove('hidden');
-    window.print();
-    ticketEl.classList.add('hidden');
   }
 
-  views.pedidos.addEventListener('click', async (e) => {
-    const target = e.target as HTMLElement;
-    const prepBtn = target.closest<HTMLElement>('[data-set-prep-time]');
-    const acceptPrintId = target.dataset.acceptPrint;
-    const acceptOnlyId = target.dataset.acceptOnly;
-    const readySendId = target.dataset.readySend;
-    const printOnlyId = target.dataset.printOnly;
-    const finishId = target.dataset.finish;
-    const cancelId = target.dataset.cancel;
-
-    if (prepBtn) {
-      selectedPrepTimes[prepBtn.dataset.setPrepTime!] = Number(prepBtn.dataset.mins || 30);
-      renderOrders();
+  function renderHalfPizzaBuilder() {
+    const box = document.getElementById('box-half-pizza')!;
+    const halfProds = productosList.filter((p) => Number(p.precio_mitad_efectivo) > 0);
+    if (halfProds.length < 2) {
+      box.classList.add('hidden');
       return;
     }
-
-    if (acceptPrintId) {
-      const mins = selectedPrepTimes[acceptPrintId] || 30;
-      await adminApi({
-        table: 'pedidos',
-        action: 'update',
-        filters: [{ op: 'eq', col: 'id', val: acceptPrintId }],
-        payload: { estado: 'preparando', tiempo_estimado_min: mins, aceptado_at: new Date().toISOString() },
-      });
-      await loadOrders(false);
-      printComanda(acceptPrintId);
-    }
-
-    if (acceptOnlyId) {
-      const mins = selectedPrepTimes[acceptOnlyId] || 30;
-      await adminApi({
-        table: 'pedidos',
-        action: 'update',
-        filters: [{ op: 'eq', col: 'id', val: acceptOnlyId }],
-        payload: { estado: 'preparando', tiempo_estimado_min: mins, aceptado_at: new Date().toISOString() },
-      });
-      await loadOrders(false);
-    }
-
-    if (readySendId) {
-      const activos = cadetesCache.filter((c) => c.activo);
-      if (activos.length === 0) {
-        alert('No hay cadetes activos registrados. Cargá uno en Cadetes y Zonas.');
-        return;
-      }
-      const cadete = activos[0];
-      await adminApi({
-        table: 'pedidos',
-        action: 'update',
-        filters: [{ op: 'eq', col: 'id', val: readySendId }],
-        payload: { estado: 'en_camino', cadete_id: cadete.id, listo_envio_at: new Date().toISOString() },
-      });
-      await loadOrders(false);
-    }
-
-    if (printOnlyId) printComanda(printOnlyId);
-
-    if (finishId) {
-      await adminApi({
-        table: 'pedidos',
-        action: 'update',
-        filters: [{ op: 'eq', col: 'id', val: finishId }],
-        payload: { estado: 'entregado' },
-      });
-      await loadOrders(false);
-    }
-
-    if (cancelId && confirm('¿Seguro que querés cancelar este pedido?')) {
-      await adminApi({
-        table: 'pedidos',
-        action: 'update',
-        filters: [{ op: 'eq', col: 'id', val: cancelId }],
-        payload: { estado: 'cancelado' },
-      });
-      await loadOrders(false);
-    }
-  });
-
-  // ==========================================
-  // 2. CADETES Y ZONAS
-  // ==========================================
-  async function loadCadetesYZonas() {
-    const [cads, zonas] = await Promise.all([
-      adminApi({ table: 'cadetes', action: 'select' }),
-      adminApi({ table: 'zonas_envio', action: 'select', order: { col: 'radio_metros', ascending: true } }),
-    ]);
-    cadetesCache = cads || [];
-
-    document.getElementById('list-cadetes')!.innerHTML = cadetesCache
-      .map(
-        (c) => `
-          <div class="flex items-center justify-between rounded-xl border border-neutral-800 bg-neutral-950 px-3.5 py-2.5 text-xs">
-            <div>
-              <strong class="text-white">${escapeHtml(c.nombre)}</strong>
-              <span class="ml-2 text-neutral-400">PIN: ${escapeHtml(c.pin || '----')}</span>
-            </div>
-            <button type="button" data-toggle-cadete="${c.id}" data-activo="${c.activo}" class="cursor-pointer rounded-lg px-2.5 py-1 font-bold ${c.activo ? 'bg-emerald-500/20 text-emerald-300' : 'bg-neutral-800 text-neutral-400'}">
-              ${c.activo ? 'Activo' : 'Inactivo'}
-            </button>
-          </div>
-        `
-      )
-      .join('');
-
-    document.getElementById('list-zonas')!.innerHTML = (zonas || [])
-      .map(
-        (z: any) => `
-          <div class="flex items-center justify-between rounded-xl border border-neutral-800 bg-neutral-950 px-3.5 py-2.5 text-xs">
-            <div>
-              <strong class="text-white">${escapeHtml(z.nombre)}</strong>
-              <span class="ml-2 text-neutral-400">Hasta ${z.radio_metros}m — <strong class="text-amber-400">${formatMoney(z.precio)}</strong></span>
-            </div>
-            <button type="button" data-del-zona="${z.id}" class="cursor-pointer text-red-400 hover:underline">Eliminar</button>
-          </div>
-        `
-      )
-      .join('');
-  }
-
-  document.getElementById('form-new-cadete')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const nombre = (document.getElementById('cadete-nombre') as HTMLInputElement).value.trim();
-    const telefono = (document.getElementById('cadete-tel') as HTMLInputElement).value.trim();
-    const pin = (document.getElementById('cadete-pin') as HTMLInputElement).value.trim();
-    await adminApi({
-      table: 'cadetes',
-      action: 'insert',
-      payload: { local_id: localId, nombre, telefono, pin, activo: true },
-    });
-    (e.target as HTMLFormElement).reset();
-    loadCadetesYZonas();
-  });
-
-  document.getElementById('form-new-zona')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const nombre = (document.getElementById('zona-nombre') as HTMLInputElement).value.trim();
-    const radio_metros = Number((document.getElementById('zona-radio') as HTMLInputElement).value);
-    const precio = Number((document.getElementById('zona-precio') as HTMLInputElement).value);
-    await adminApi({
-      table: 'zonas_envio',
-      action: 'insert',
-      payload: { local_id: localId, nombre, radio_metros, precio, activa: true },
-    });
-    (e.target as HTMLFormElement).reset();
-    loadCadetesYZonas();
-  });
-
-  views.cadetes.addEventListener('click', async (e) => {
-    const target = e.target as HTMLElement;
-    if (target.dataset.toggleCadete) {
-      await adminApi({
-        table: 'cadetes',
-        action: 'update',
-        filters: [{ op: 'eq', col: 'id', val: target.dataset.toggleCadete }],
-        payload: { activo: target.dataset.activo !== 'true' },
-      });
-      loadCadetesYZonas();
-    }
-    if (target.dataset.delZona) {
-      await adminApi({
-        table: 'zonas_envio',
-        action: 'delete',
-        filters: [{ op: 'eq', col: 'id', val: target.dataset.delZona }],
-      });
-      loadCadetesYZonas();
-    }
-  });
-
-  // ==========================================
-  // 3. CAJA Y CIERRE
-  // ==========================================
-  async function loadCaja() {
-    const entregados = await adminApi({
-      table: 'pedidos',
-      action: 'select',
-      filters: [
-        { op: 'eq', col: 'estado', val: 'entregado' },
-        { op: 'is', col: 'cierre_id', val: null },
-      ],
-    });
-
-    const list = entregados || [];
-    const totalVentas = list.reduce((s: number, p: any) => s + Number(p.total || 0), 0);
-    const totalEfvo = list.filter((p: any) => p.metodo_pago === 'efectivo').reduce((s: number, p: any) => s + Number(p.total || 0), 0);
-    const totalVirtual = totalVentas - totalEfvo;
-
-    document.getElementById('caja-resumen-cards')!.innerHTML = `
-      <div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4">
-        <p class="text-xs text-neutral-400">Pedidos Entregados</p>
-        <p class="mt-1 text-2xl font-extrabold text-white">${list.length}</p>
-      </div>
-      <div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4">
-        <p class="text-xs text-neutral-400">Total Efectivo</p>
-        <p class="mt-1 text-2xl font-extrabold text-emerald-400">${formatMoney(totalEfvo)}</p>
-      </div>
-      <div class="rounded-xl border border-neutral-800 bg-neutral-950 p-4">
-        <p class="text-xs text-neutral-400">Transferencia / Digital</p>
-        <p class="mt-1 text-2xl font-extrabold text-sky-400">${formatMoney(totalVirtual)}</p>
-      </div>
-      <div class="rounded-xl border border-amber-400/40 bg-neutral-950 p-4">
-        <p class="text-xs text-amber-300">Total General</p>
-        <p class="mt-1 text-2xl font-extrabold text-amber-400">${formatMoney(totalVentas)}</p>
-      </div>
-    `;
-  }
-
-  document.getElementById('btn-cerrar-caja')?.addEventListener('click', async () => {
-    if (!confirm('¿Confirmar cierre de caja del turno actual?')) return;
-    const entregados = await adminApi({
-      table: 'pedidos',
-      action: 'select',
-      filters: [
-        { op: 'eq', col: 'estado', val: 'entregado' },
-        { op: 'is', col: 'cierre_id', val: null },
-      ],
-    });
-    const list = entregados || [];
-    if (list.length === 0) {
-      alert('No hay pedidos entregados pendientes de cierre.');
-      return;
-    }
-    const totalVentas = list.reduce((s: number, p: any) => s + Number(p.total || 0), 0);
-    const totalEfvo = list.filter((p: any) => p.metodo_pago === 'efectivo').reduce((s: number, p: any) => s + Number(p.total || 0), 0);
-    const totalVirtual = totalVentas - totalEfvo;
-
-    const cierre = await adminApi({
-      table: 'cierres_caja',
-      action: 'insert',
-      payload: {
-        local_id: localId,
-        cantidad_pedidos: list.length,
-        total_efectivo: totalEfvo,
-        total_virtual: totalVirtual,
-        total_general: totalVentas,
-      },
-      single: true,
-    });
-
-    if (cierre?.id) {
-      await adminApi({
-        table: 'pedidos',
-        action: 'update',
-        filters: [
-          { op: 'eq', col: 'estado', val: 'entregado' },
-          { op: 'is', col: 'cierre_id', val: null },
-        ],
-        payload: { cierre_id: cierre.id },
-      });
-    }
-    alert('Cierre de caja registrado correctamente.');
-    loadCaja();
-  });
-
-  // ==========================================
-  // 4. ESTADÍSTICAS
-  // ==========================================
-  async function loadStats() {
-    const items = await adminApi({
-      table: 'pedido_items',
-      action: 'select',
-      select: 'nombre_producto, cantidad, precio_unitario',
-    });
-    const counts: Record<string, { qty: number; rev: number }> = {};
-    (items || []).forEach((it: any) => {
-      if (!counts[it.nombre_producto]) counts[it.nombre_producto] = { qty: 0, rev: 0 };
-      counts[it.nombre_producto].qty += Number(it.cantidad || 0);
-      counts[it.nombre_producto].rev += Number(it.cantidad || 0) * Number(it.precio_unitario || 0);
-    });
-
-    const sorted = Object.entries(counts).sort((a, b) => b[1].qty - a[1].qty).slice(0, 15);
-    document.getElementById('stats-content')!.innerHTML = sorted
-      .map(
-        ([name, st], idx) => `
-          <div class="flex items-center justify-between rounded-xl border border-neutral-800 bg-neutral-950 px-4 py-2.5">
-            <span><strong class="text-amber-400">#${idx + 1}</strong> ${escapeHtml(name)}</span>
-            <span><strong>${st.qty}</strong> unid. — <strong class="text-emerald-400">${formatMoney(st.rev)}</strong></span>
-          </div>
-        `
-      )
-      .join('');
-  }
-
-  // ==========================================
-  // 5. TICKETS
-  // ==========================================
-  async function loadTickets() {
-    const tks = await adminApi({ table: 'tickets_regalo', action: 'select', order: { col: 'created_at', ascending: false } });
-    document.getElementById('list-tickets')!.innerHTML = (tks || [])
-      .map(
-        (t: any) => `
-          <div class="flex items-center justify-between rounded-xl border border-neutral-800 bg-neutral-950 px-4 py-2.5 text-xs">
-            <div>
-              <strong class="font-mono text-sm text-amber-400">${escapeHtml(t.codigo)}</strong>
-              <span class="ml-2 text-neutral-300">${t.tipo === 'saldo_fijo' ? formatMoney(t.valor) : `${t.valor}% OFF`} (Usos: ${t.usos_actuales}/${t.usos_maximos})</span>
-            </div>
-            <button type="button" data-del-ticket="${t.id}" class="cursor-pointer text-red-400 hover:underline">Eliminar</button>
-          </div>
-        `
-      )
-      .join('');
-  }
-
-  document.getElementById('form-new-ticket')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const codigo = (document.getElementById('tk-codigo') as HTMLInputElement).value.trim().toUpperCase();
-    const tipo = (document.getElementById('tk-tipo') as HTMLSelectElement).value;
-    const valor = Number((document.getElementById('tk-valor') as HTMLInputElement).value);
-    const usos_maximos = Number((document.getElementById('tk-usos') as HTMLInputElement).value);
-
-    await adminApi({
-      table: 'tickets_regalo',
-      action: 'insert',
-      payload: { local_id: localId, codigo, tipo, valor, usos_maximos, activo: true },
-    });
-    (e.target as HTMLFormElement).reset();
-    loadTickets();
-  });
-
-  views.tickets.addEventListener('click', async (e) => {
-    const target = e.target as HTMLElement;
-    if (target.dataset.delTicket) {
-      await adminApi({
-        table: 'tickets_regalo',
-        action: 'delete',
-        filters: [{ op: 'eq', col: 'id', val: target.dataset.delTicket }],
-      });
-      loadTickets();
-    }
-  });
-
-  // ==========================================
-  // 6. PROMOCIONES (INCLUYE PRECIO_FIJO)
-  // ==========================================
-  const promoTipoSel = document.getElementById('promo-tipo') as HTMLSelectElement;
-  const boxPromoPrecioFijo = document.getElementById('box-promo-precio-fijo')!;
-  const boxPromoValor = document.getElementById('box-promo-valor')!;
-
-  promoTipoSel?.addEventListener('change', () => {
-    if (promoTipoSel.value === 'precio_fijo') {
-      boxPromoPrecioFijo.classList.remove('hidden');
-      boxPromoValor.classList.add('hidden');
-    } else if (promoTipoSel.value === '2x1') {
-      boxPromoPrecioFijo.classList.add('hidden');
-      boxPromoValor.classList.add('hidden');
-    } else {
-      boxPromoPrecioFijo.classList.add('hidden');
-      boxPromoValor.classList.remove('hidden');
-    }
-  });
-
-  const promoAplicaSel = document.getElementById('promo-aplica-a') as HTMLSelectElement;
-  const boxPromoTarget = document.getElementById('box-promo-target')!;
-  const promoTargetSel = document.getElementById('promo-target-id') as HTMLSelectElement;
-
-  function updatePromoTargetOptions() {
-    const modo = promoAplicaSel.value;
-    if (modo === 'todo') {
-      boxPromoTarget.classList.add('hidden');
-      return;
-    }
-    boxPromoTarget.classList.remove('hidden');
-    if (modo === 'producto') {
-      promoTargetSel.innerHTML = productosCache
-        .map((p) => `<option value="${p.id}">${escapeHtml(p.nombre)} (Efvo: ${formatMoney(p.precio_efectivo)} / Lista: ${formatMoney(p.precio_lista)})</option>`)
-        .join('');
-    } else {
-      promoTargetSel.innerHTML = categoriasCache
-        .map((c) => `<option value="${c.id}">${escapeHtml(c.nombre)}</option>`)
-        .join('');
-    }
-  }
-
-  promoAplicaSel?.addEventListener('change', updatePromoTargetOptions);
-
-  async function loadPromos() {
-    if (productosCache.length === 0) await loadCatalogCache();
-    const promos = await adminApi({
-      table: 'promociones',
-      action: 'select',
-      order: { col: 'created_at', ascending: false },
-    });
-
-    document.getElementById('list-promos')!.innerHTML = (promos || [])
-      .map((pr: any) => {
-        const diasStr = (pr.dias_semana || []).map((d: number) => DIAS_NOMBRES[d]).join(', ');
-        let beneficioStr = '';
-        if (pr.tipo_descuento === 'precio_fijo') {
-          beneficioStr = `Precio fijo: ${formatMoney(pr.precio_promo_efectivo)} efvo / ${formatMoney(pr.precio_promo_lista)} lista`;
-        } else if (pr.tipo_descuento === 'porcentaje') {
-          beneficioStr = `${pr.valor}% OFF`;
-        } else if (pr.tipo_descuento === 'monto_fijo') {
-          beneficioStr = `-${formatMoney(pr.valor)}`;
-        } else if (pr.tipo_descuento === '2x1') {
-          beneficioStr = `2x1`;
-        }
-
-        const prodObj = productosCache.find((p) => p.id === pr.producto_id);
-        const catObj = categoriasCache.find((c) => c.id === pr.categoria_id);
-        const alcanceStr =
-          pr.aplica_a === 'producto' && prodObj
-            ? `Producto: ${prodObj.nombre}`
-            : pr.aplica_a === 'categoria' && catObj
-              ? `Categoría: ${catObj.nombre}`
-              : 'Toda la carta';
-
-        return `
-          <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border ${pr.activa ? 'border-amber-400/40 bg-neutral-950' : 'border-neutral-800 bg-neutral-950/50 opacity-60'} p-4 text-xs">
-            <div>
-              <div class="flex items-center gap-2">
-                <strong class="text-sm text-white">${escapeHtml(pr.nombre)}</strong>
-                <span class="rounded-full bg-amber-400/20 px-2.5 py-0.5 font-bold text-amber-300">${diasStr || 'Sin días'}</span>
-              </div>
-              <p class="mt-1 text-emerald-400 font-bold">${beneficioStr} <span class="font-normal text-neutral-400">• ${escapeHtml(alcanceStr)}</span></p>
-              ${pr.descripcion ? `<p class="mt-0.5 text-neutral-400">${escapeHtml(pr.descripcion)}</p>` : ''}
-            </div>
-
-            <div class="flex items-center gap-2">
-              <button type="button" data-toggle-promo="${pr.id}" data-activa="${pr.activa}" class="cursor-pointer rounded-lg px-3 py-1.5 font-bold ${pr.activa ? 'bg-emerald-500/20 text-emerald-300' : 'bg-neutral-800 text-neutral-400'}">
-                ${pr.activa ? 'Activa' : 'Pausada'}
-              </button>
-              <button type="button" data-del-promo="${pr.id}" class="cursor-pointer rounded-lg border border-red-500/30 px-2.5 py-1.5 font-bold text-red-400 hover:bg-red-500/10">
-                Eliminar
-              </button>
-            </div>
-          </div>
-        `;
+    box.classList.remove('hidden');
+    const opts = halfProds
+      .map((p) => {
+        const val = metodoPago === 'efectivo' ? p.precio_mitad_efectivo : p.precio_mitad_lista;
+        return `<option value="${p.id}">1/2 ${escapeHtml(p.nombre)} (${formatMoney(Number(val))})</option>`;
       })
       .join('');
+    document.getElementById('select-half-1')!.innerHTML = opts;
+    document.getElementById('select-half-2')!.innerHTML = opts;
   }
 
-  document.getElementById('form-new-promo')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const nombre = (document.getElementById('promo-nombre') as HTMLInputElement).value.trim();
-    const descripcion = (document.getElementById('promo-desc') as HTMLInputElement).value.trim();
-    const tipo_descuento = promoTipoSel.value;
-    const aplica_a = promoAplicaSel.value;
-    const targetId = promoTargetSel.value;
+  function renderCatalogo() {
+    const nav = document.getElementById('cat-nav')!;
+    const container = document.getElementById('menu-container')!;
 
-    const dias_semana = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="promo_dia"]:checked')).map((c) =>
-      Number(c.value)
-    );
+    nav.innerHTML = categoriasList
+      .map(
+        (c) =>
+          `<a href="#cat-${c.id}" class="shrink-0 rounded-full border border-neutral-800 bg-neutral-900 px-4 py-1.5 text-xs font-bold text-neutral-300 hover:border-amber-400 hover:text-amber-300">${escapeHtml(c.nombre)}</a>`
+      )
+      .join('');
 
-    if (dias_semana.length === 0) {
-      alert('Seleccioná al menos un día de la semana.');
-      return;
-    }
-
-    const precio_promo_efectivo =
-      tipo_descuento === 'precio_fijo' ? Number((document.getElementById('promo-precio-ef') as HTMLInputElement).value) : null;
-    const precio_promo_lista =
-      tipo_descuento === 'precio_fijo' ? Number((document.getElementById('promo-precio-li') as HTMLInputElement).value) : null;
-    const valor =
-      tipo_descuento === 'porcentaje' || tipo_descuento === 'monto_fijo'
-        ? Number((document.getElementById('promo-valor') as HTMLInputElement).value)
-        : 0;
-
-    if (tipo_descuento === 'precio_fijo' && (!precio_promo_efectivo || !precio_promo_lista)) {
-      alert('Completá tanto el Precio Promo Efectivo como el Precio Promo Otros Medios.');
-      return;
-    }
-
-    await adminApi({
-      table: 'promociones',
-      action: 'insert',
-      payload: {
-        local_id: localId,
-        nombre,
-        descripcion: descripcion || null,
-        dias_semana,
-        tipo_descuento,
-        valor,
-        precio_promo_efectivo,
-        precio_promo_lista,
-        aplica_a,
-        producto_id: aplica_a === 'producto' ? targetId : null,
-        categoria_id: aplica_a === 'categoria' ? targetId : null,
-        activa: true,
-      },
-    });
-
-    (e.target as HTMLFormElement).reset();
-    boxPromoPrecioFijo.classList.remove('hidden');
-    boxPromoValor.classList.add('hidden');
-    updatePromoTargetOptions();
-    loadPromos();
-  });
-
-  views.promos.addEventListener('click', async (e) => {
-    const target = e.target as HTMLElement;
-    if (target.dataset.togglePromo) {
-      await adminApi({
-        table: 'promociones',
-        action: 'update',
-        filters: [{ op: 'eq', col: 'id', val: target.dataset.togglePromo }],
-        payload: { activa: target.dataset.activa !== 'true' },
-      });
-      loadPromos();
-    }
-    if (target.dataset.delPromo && confirm('¿Eliminar esta promoción?')) {
-      await adminApi({
-        table: 'promociones',
-        action: 'delete',
-        filters: [{ op: 'eq', col: 'id', val: target.dataset.delPromo }],
-      });
-      loadPromos();
-    }
-  });
-
-  // ==========================================
-  // 7. CARTA Y STOCK
-  // ==========================================
-  async function loadAdminMenu() {
-    await loadCatalogCache();
-    document.getElementById('admin-menu-list')!.innerHTML = categoriasCache
+    container.innerHTML = categoriasList
       .map((cat) => {
-        const items = productosCache.filter((p) => p.categoria_id === cat.id);
+        const items = productosList.filter((p) => p.categoria_id === cat.id);
         return `
-          <div>
-            <h3 class="mb-3 border-b border-neutral-800 pb-1 text-sm font-extrabold text-amber-400 uppercase">${escapeHtml(cat.nombre)}</h3>
-            <div class="space-y-2">
+          <section id="cat-${cat.id}" class="scroll-mt-32">
+            <h2 class="mb-4 border-b border-neutral-800 pb-2 text-xl font-extrabold text-amber-400 uppercase">${escapeHtml(cat.nombre)}</h2>
+            <div class="grid gap-3 sm:grid-cols-2">
               ${items
-                .map(
-                  (p) => `
-                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-800 bg-neutral-950 p-3 text-xs">
-                      <div class="min-w-[180px] flex-1">
-                        <strong class="text-sm text-white">${escapeHtml(p.nombre)}</strong>
+                .map((p) => {
+                  const { ef, li, origEf, origLi, promo } = getProductUnitPrices(p, false);
+                  const precio = metodoPago === 'efectivo' ? ef : li;
+                  const precioOrig = metodoPago === 'efectivo' ? origEf : origLi;
+                  const tieneDescuentoPromo = promo && precio < precioOrig;
+                  const precioMitad = metodoPago === 'efectivo' ? p.precio_mitad_efectivo : p.precio_mitad_lista;
+
+                  return `
+                    <article class="flex flex-col justify-between rounded-2xl border ${promo ? 'border-amber-400/50 bg-neutral-900' : 'border-neutral-800 bg-neutral-900/80'} p-4">
+                      <div>
+                        <div class="flex items-start justify-between gap-2">
+                          <h3 class="font-bold text-white">${escapeHtml(p.nombre)}</h3>
+                          <div class="flex flex-wrap gap-1">
+                            ${promo ? `<span class="rounded-full bg-emerald-400 px-2 py-0.5 text-[10px] font-extrabold text-black uppercase">${promo.tipo_descuento === '2x1' ? '2x1 HOY' : 'PROMO HOY'}</span>` : ''}
+                            ${p.destacado ? `<span class="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-black uppercase">${escapeHtml(p.destacado)}</span>` : ''}
+                          </div>
+                        </div>
+                        ${p.descripcion ? `<p class="mt-1 text-xs leading-relaxed text-neutral-400">${escapeHtml(p.descripcion)}</p>` : ''}
                       </div>
-                      <div class="flex flex-wrap items-center gap-2">
-                        <label class="text-neutral-400">Efvo $ <input type="number" data-price-ef="${p.id}" value="${p.precio_efectivo}" class="w-24 rounded-lg border border-neutral-700 bg-neutral-900 px-2 py-1 text-white" /></label>
-                        <label class="text-neutral-400">Lista $ <input type="number" data-price-li="${p.id}" value="${p.precio_lista}" class="w-24 rounded-lg border border-neutral-700 bg-neutral-900 px-2 py-1 text-white" /></label>
-                        <button type="button" data-save-price="${p.id}" class="cursor-pointer rounded-lg bg-amber-400 px-3 py-1.5 font-extrabold text-black">Guardar</button>
-                        <button type="button" data-toggle-stock="${p.id}" data-current="${p.disponible}" class="cursor-pointer rounded-lg px-3 py-1.5 font-bold ${p.disponible ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'}">
-                          ${p.disponible ? 'En Stock' : 'Sin Stock'}
-                        </button>
+
+                      <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-800/80 pt-3">
+                        <div class="flex items-baseline gap-2">
+                          <span class="text-lg font-extrabold text-amber-400">${formatMoney(precio)}</span>
+                          ${tieneDescuentoPromo ? `<span class="text-xs text-neutral-500 line-through">${formatMoney(precioOrig)}</span>` : ''}
+                        </div>
+                        <div class="flex items-center gap-2">
+                          ${
+                            precioMitad
+                              ? `<button type="button" data-add="${p.id}" data-variante="1/2 Pizza" class="cursor-pointer rounded-xl border border-amber-400/50 bg-amber-400/10 px-3 py-1.5 text-xs font-bold text-amber-300 hover:bg-amber-400/20">+ 1/2 (${formatMoney(Number(precioMitad))})</button>`
+                              : ''
+                          }
+                          <button type="button" data-add="${p.id}" data-variante="${precioMitad ? 'Entera' : ''}" class="cursor-pointer rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-extrabold text-black hover:bg-amber-300">
+                            + Agregar
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  `
-                )
+                    </article>
+                  `;
+                })
                 .join('')}
             </div>
-          </div>
+          </section>
         `;
       })
       .join('');
   }
 
-  views.carta.addEventListener('click', async (e) => {
-    const target = e.target as HTMLElement;
-    const toggleId = target.dataset.toggleStock;
-    const saveId = target.dataset.savePrice;
+  async function loadDireccionesSelect() {
+    const select = document.getElementById('select-direccion') as HTMLSelectElement;
+    const { data: dirs } = await supabase
+      .from('direcciones')
+      .select('*')
+      .eq('cliente_id', currentUserId)
+      .order('es_principal', { ascending: false });
 
-    if (toggleId) {
-      const current = target.dataset.current === 'true';
-      await adminApi({
-        table: 'productos',
-        action: 'update',
-        filters: [{ op: 'eq', col: 'id', val: toggleId }],
-        payload: { disponible: !current },
-      });
-      loadAdminMenu();
+    direccionesCliente = dirs || [];
+    if (direccionesCliente.length === 0) {
+      select.innerHTML = `<option value="">No tenés direcciones guardadas (agregá una en Mi Perfil)</option>`;
+      return;
     }
 
-    if (saveId) {
-      const efInput = document.querySelector<HTMLInputElement>(`[data-price-ef="${saveId}"]`);
-      const liInput = document.querySelector<HTMLInputElement>(`[data-price-li="${saveId}"]`);
-      if (efInput && liInput) {
-        await adminApi({
-          table: 'productos',
-          action: 'update',
-          filters: [{ op: 'eq', col: 'id', val: saveId }],
-          payload: { precio_efectivo: Number(efInput.value), precio_lista: Number(liInput.value) },
-        });
-        target.textContent = '✓ Listo';
-        setTimeout(() => (target.textContent = 'Guardar'), 1500);
+    select.innerHTML = direccionesCliente
+      .map((d) => {
+        const texto = `${d.alias}: ${d.direccion}${d.referencia ? ` (${d.referencia})` : ''}`;
+        return `<option value="${d.id}">${escapeHtml(texto)}</option>`;
+      })
+      .join('');
+  }
+
+  // Cambio entre Efectivo y Virtual
+  const btnEf = document.getElementById('pay-efectivo')!;
+  const btnVi = document.getElementById('pay-virtual')!;
+  const selectMetodoPago = document.getElementById('select-metodo-pago') as HTMLSelectElement;
+
+  function setMetodoPago(nuevo: 'efectivo' | 'virtual') {
+    metodoPago = nuevo;
+    if (nuevo === 'efectivo') {
+      btnEf.classList.add('bg-amber-400', 'text-black', 'font-extrabold');
+      btnEf.classList.remove('text-neutral-400', 'font-semibold');
+      btnVi.classList.remove('bg-amber-400', 'text-black', 'font-extrabold');
+      btnVi.classList.add('text-neutral-400', 'font-semibold');
+      selectMetodoPago.value = 'efectivo';
+    } else {
+      btnVi.classList.add('bg-amber-400', 'text-black', 'font-extrabold');
+      btnVi.classList.remove('text-neutral-400', 'font-semibold');
+      btnEf.classList.remove('bg-amber-400', 'text-black', 'font-extrabold');
+      btnEf.classList.add('text-neutral-400', 'font-semibold');
+      if (selectMetodoPago.value === 'efectivo') selectMetodoPago.value = 'transferencia';
+    }
+    renderHalfPizzaBuilder();
+    renderCatalogo();
+    updateCartUI();
+  }
+
+  btnEf.addEventListener('click', () => setMetodoPago('efectivo'));
+  btnVi.addEventListener('click', () => setMetodoPago('virtual'));
+
+  selectMetodoPago.addEventListener('change', () => {
+    setMetodoPago(selectMetodoPago.value === 'efectivo' ? 'efectivo' : 'virtual');
+    renderCheckoutItems();
+  });
+
+  // Agregar Pizza Mitad y Mitad
+  document.getElementById('btn-add-half-combo')?.addEventListener('click', () => {
+    const id1 = (document.getElementById('select-half-1') as HTMLSelectElement).value;
+    const id2 = (document.getElementById('select-half-2') as HTMLSelectElement).value;
+    const p1 = productosList.find((p) => p.id === id1);
+    const p2 = productosList.find((p) => p.id === id2);
+    if (!p1 || !p2) return;
+
+    const precioEfectivo = Number(p1.precio_mitad_efectivo || 0) + Number(p2.precio_mitad_efectivo || 0);
+    const precioLista = Number(p1.precio_mitad_lista || 0) + Number(p2.precio_mitad_lista || 0);
+    const variante = `1/2 ${p1.nombre} + 1/2 ${p2.nombre}`;
+    const key = `half-${p1.id}-${p2.id}`;
+
+    const existing = cart.find((i) => i.key === key);
+    if (existing) {
+      existing.cantidad++;
+    } else {
+      cart.push({
+        key,
+        productoId: p1.id,
+        mitad1Id: p1.id,
+        mitad2Id: p2.id,
+        esMitadCombinada: true,
+        categoriaId: p1.categoria_id,
+        nombre: 'Pizza Mitad y Mitad',
+        variante,
+        notaItem: '',
+        precioEfectivo,
+        precioLista,
+        cantidad: 1,
+      });
+    }
+    updateCartUI();
+  });
+
+  // Manejo del carrito desde las tarjetas
+  document.getElementById('menu-container')?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-add]');
+    if (!btn) return;
+
+    const prodId = btn.dataset.add!;
+    const variante = btn.dataset.variante || '';
+    const prod = productosList.find((p) => p.id === prodId);
+    if (!prod) return;
+
+    const esMitad = variante === '1/2 Pizza';
+    const { ef, li } = getProductUnitPrices(prod, esMitad);
+    const key = `${prod.id}-${variante}`;
+
+    const existing = cart.find((item) => item.key === key);
+    if (existing) {
+      existing.cantidad++;
+    } else {
+      cart.push({
+        key,
+        productoId: prod.id,
+        esMitad,
+        categoriaId: prod.categoria_id,
+        nombre: prod.nombre,
+        variante,
+        notaItem: '',
+        precioEfectivo: ef,
+        precioLista: li,
+        cantidad: 1,
+      });
+    }
+
+    updateCartUI();
+  });
+
+  function getItemLineTotal(item: CartItem) {
+    if (item.esRegaloTicket) return 0;
+    const unit = metodoPago === 'efectivo' ? item.precioEfectivo : item.precioLista;
+    if (!item.esMitad && !item.esMitadCombinada) {
+      const promo = getActivePromoForProduct(item.productoId, item.categoriaId);
+      if (promo && promo.tipo_descuento === '2x1' && item.cantidad >= 2) {
+        return unit * Math.ceil(item.cantidad / 2);
       }
     }
+    return unit * item.cantidad;
+  }
+
+  function getSubtotal() {
+    return cart.reduce((acc, item) => acc + getItemLineTotal(item), 0);
+  }
+
+  function getEstimatedShipping() {
+    const tipoEntrega = (document.querySelector('input[name="tipo_entrega"]:checked') as HTMLInputElement)?.value || 'delivery';
+    if (tipoEntrega !== 'delivery' || appliedTicket?.envio_gratis) return 0;
+    if (zonasEnvio.length === 0) return 0;
+
+    const dirId = (document.getElementById('select-direccion') as HTMLSelectElement)?.value;
+    const dir = direccionesCliente.find((d) => d.id === dirId);
+    if (dir && dir.lat && dir.lng && localLat && localLng) {
+      const dist = calcularDistanciaMetros(localLat, localLng, Number(dir.lat), Number(dir.lng));
+      const match = zonasEnvio.find((z) => Number(z.radio_metros) >= dist);
+      if (match) return Number(match.precio) || 0;
+    }
+    return Number(zonasEnvio[0].precio) || 0;
+  }
+
+  function getTicketDiscount(subtotal: number) {
+    if (!appliedTicket) return 0;
+    if (appliedTicket.tipo === 'saldo_fijo') return Math.min(subtotal, Number(appliedTicket.valor) || 0);
+    if (appliedTicket.tipo === 'porcentaje') return Math.round(subtotal * ((Number(appliedTicket.valor) || 0) / 100));
+    return 0;
+  }
+
+  function updateCartUI() {
+    const bar = document.getElementById('cart-bar')!;
+    const countEl = document.getElementById('cart-count')!;
+    const totalEl = document.getElementById('cart-total')!;
+
+    const totalItems = cart.reduce((sum, i) => sum + i.cantidad, 0);
+    if (totalItems === 0) {
+      bar.classList.add('hidden');
+      return;
+    }
+
+    bar.classList.remove('hidden');
+    countEl.textContent = `${totalItems} ${totalItems === 1 ? 'producto' : 'productos'}`;
+    totalEl.textContent = formatMoney(getSubtotal());
+  }
+
+  // Modal de Checkout
+  const checkoutModal = document.getElementById('checkout-modal')!;
+  const checkoutItemsEl = document.getElementById('checkout-items')!;
+
+  function renderCheckoutItems() {
+    checkoutItemsEl.innerHTML = cart
+      .map((item) => {
+        const lineTotal = getItemLineTotal(item);
+        return `
+          <div class="flex items-center justify-between gap-2 border-b border-neutral-800/70 pb-2 last:border-0 last:pb-0">
+            <div>
+              <p class="font-bold text-white">${item.cantidad}x ${escapeHtml(item.nombre)} ${item.variante ? `<span class="text-xs text-amber-300">(${escapeHtml(item.variante)})</span>` : ''}</p>
+              <p class="text-xs text-neutral-400">${formatMoney(lineTotal)}</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-qty-minus="${item.key}" class="cursor-pointer rounded-lg bg-neutral-800 px-2.5 py-1 text-xs font-bold text-white">-</button>
+              <span class="w-5 text-center text-xs font-bold">${item.cantidad}</span>
+              <button type="button" data-qty-plus="${item.key}" class="cursor-pointer rounded-lg bg-neutral-800 px-2.5 py-1 text-xs font-bold text-white">+</button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    const sub = getSubtotal();
+    const disc = getTicketDiscount(sub);
+    const envio = getEstimatedShipping();
+    const total = Math.max(0, sub - disc + envio);
+
+    (document.getElementById('checkout-envio-label') as HTMLElement).textContent =
+      envio === 0 ? 'Gratis / Retiro' : formatMoney(envio);
+    (document.getElementById('checkout-total') as HTMLElement).textContent = formatMoney(total);
+  }
+
+  document.getElementById('btn-open-checkout')?.addEventListener('click', () => {
+    renderCheckoutItems();
+    checkoutModal.classList.remove('hidden');
+    checkoutModal.classList.add('flex');
   });
+
+  document.getElementById('btn-close-checkout')?.addEventListener('click', () => {
+    checkoutModal.classList.add('hidden');
+    checkoutModal.classList.remove('flex');
+  });
+
+  checkoutItemsEl.addEventListener('click', (e) => {
+    const target = e.target as HTMLElement;
+    const plusKey = target.dataset.qtyPlus;
+    const minusKey = target.dataset.qtyMinus;
+
+    if (plusKey) {
+      const item = cart.find((i) => i.key === plusKey);
+      if (item) item.cantidad++;
+    }
+    if (minusKey) {
+      const idx = cart.findIndex((i) => i.key === minusKey);
+      if (idx >= 0) {
+        cart[idx].cantidad--;
+        if (cart[idx].cantidad <= 0) cart.splice(idx, 1);
+      }
+    }
+
+    updateCartUI();
+    if (cart.length === 0) {
+      checkoutModal.classList.add('hidden');
+      checkoutModal.classList.remove('flex');
+    } else {
+      renderCheckoutItems();
+    }
+  });
+
+  // Alternar Delivery / Retiro
+  const radiosEntrega = document.querySelectorAll<HTMLInputElement>('input[name="tipo_entrega"]');
+  const boxDirecciones = document.getElementById('box-direcciones')!;
+  const lblDelivery = document.getElementById('lbl-delivery')!;
+  const lblRetiro = document.getElementById('lbl-retiro')!;
+
+  radiosEntrega.forEach((radio) => {
+    radio.addEventListener('change', () => {
+      const onlyRetiroOpts = document.querySelectorAll<HTMLOptionElement>('.only-retiro');
+      if (radio.value === 'delivery') {
+        boxDirecciones.classList.remove('hidden');
+        lblDelivery.className = 'flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-amber-400 bg-amber-400/10 p-3 text-xs font-bold text-amber-300';
+        lblRetiro.className = 'flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-950 p-3 text-xs font-bold text-neutral-400';
+        onlyRetiroOpts.forEach((o) => o.classList.add('hidden'));
+        if (['tarjeta_debito', 'tarjeta_credito', 'qr'].includes(selectMetodoPago.value)) {
+          selectMetodoPago.value = 'transferencia';
+        }
+      } else {
+        boxDirecciones.classList.add('hidden');
+        lblRetiro.className = 'flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-amber-400 bg-amber-400/10 p-3 text-xs font-bold text-amber-300';
+        lblDelivery.className = 'flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-950 p-3 text-xs font-bold text-neutral-400';
+        onlyRetiroOpts.forEach((o) => o.classList.remove('hidden'));
+      }
+      renderCheckoutItems();
+    });
+  });
+
+  document.getElementById('select-direccion')?.addEventListener('change', renderCheckoutItems);
+
+  // Validar Ticket de Regalo
+  document.getElementById('btn-aplicar-ticket')?.addEventListener('click', async () => {
+    const code = (document.getElementById('input-ticket-codigo') as HTMLInputElement).value.trim().toUpperCase();
+    const feedback = document.getElementById('ticket-feedback')!;
+    if (!code) return;
+
+    const { data: tk } = await supabase
+      .from('tickets_regalo')
+      .select('*')
+      .eq('local_id', localId)
+      .eq('codigo', code)
+      .eq('activo', true)
+      .single();
+
+    feedback.classList.remove('hidden');
+    if (!tk || tk.usos_actuales >= tk.usos_maximos) {
+      appliedTicket = null;
+      feedback.className = 'mt-1.5 text-xs font-semibold text-red-400';
+      feedback.textContent = '❌ Código inválido o agotado.';
+      renderCheckoutItems();
+      return;
+    }
+
+    appliedTicket = tk;
+    feedback.className = 'mt-1.5 text-xs font-semibold text-emerald-400';
+    feedback.textContent = `✓ Ticket ${tk.codigo} aplicado.`;
+    renderCheckoutItems();
+  });
+
+  // Enviar pedido seguro al servidor
+  document.getElementById('form-checkout')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btn-confirmar-pedido') as HTMLButtonElement;
+    const tipoEntrega = (document.querySelector('input[name="tipo_entrega"]:checked') as HTMLInputElement).value as 'delivery' | 'retiro';
+    const dirId = (document.getElementById('select-direccion') as HTMLSelectElement).value;
+    const dirObj = direccionesCliente.find((d) => d.id === dirId);
+    const direccionTexto = dirObj
+      ? `${dirObj.alias}: ${dirObj.direccion}${dirObj.referencia ? ` (${dirObj.referencia})` : ''}`
+      : '';
+    const notas = (document.getElementById('checkout-notas') as HTMLInputElement).value.trim();
+
+    if (tipoEntrega === 'delivery' && !direccionTexto) {
+      alert('Seleccioná una dirección de envío (o cargala primero en Mi Perfil).');
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Validando y enviando...';
+
+    const { data: sessionData } = await supabase.auth.getSession();
+    const accessToken = sessionData.session?.access_token;
+
+    if (!accessToken) {
+      window.location.href = `/?next=/${localSlug}`;
+      return;
+    }
+
+    const itemsToSend = cart
+      .filter((i) => !i.esRegaloTicket)
+      .map((i) => ({
+        productoId: i.productoId,
+        mitad1Id: i.mitad1Id || null,
+        mitad2Id: i.mitad2Id || null,
+        esMitadCombinada: i.esMitadCombinada || false,
+        esMitad: i.esMitad || false,
+        variante: i.variante,
+        nota: i.notaItem,
+        cantidad: i.cantidad,
+      }));
+
+    const res = await fetch('/api/pedidos/crear', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({
+        localId,
+        tipoEntrega,
+        metodoPago: selectMetodoPago.value,
+        direccionTexto,
+        direccionLat: dirObj?.lat ?? null,
+        direccionLng: dirObj?.lng ?? null,
+        horaEntrega: 'Confirmado por el local',
+        notas,
+        ticketCodigo: appliedTicket ? appliedTicket.codigo : null,
+        items: itemsToSend,
+      }),
+    });
+
+    const result = await res.json();
+
+    if (!res.ok || !result.ok) {
+      btn.disabled = false;
+      btn.textContent = 'Enviar pedido al local ✓';
+      alert(result.error || 'Error al enviar el pedido.');
+      return;
+    }
+
+    cart = [];
+    appliedTicket = null;
+    (document.getElementById('input-ticket-codigo') as HTMLInputElement).value = '';
+    document.getElementById('ticket-feedback')!.classList.add('hidden');
+    updateCartUI();
+    btn.disabled = false;
+    btn.textContent = 'Enviar pedido al local ✓';
+
+    checkoutModal.classList.add('hidden');
+    checkoutModal.classList.remove('flex');
+
+    (document.getElementById('success-numero') as HTMLElement).textContent = `Pedido #${result.numero_pedido}`;
+    const successModal = document.getElementById('success-modal')!;
+    successModal.classList.remove('hidden');
+    successModal.classList.add('flex');
+  });
+
+  document.getElementById('btn-nuevo-pedido')?.addEventListener('click', () => {
+    const successModal = document.getElementById('success-modal')!;
+    successModal.classList.add('hidden');
+    successModal.classList.remove('flex');
+  });
+
+  init();
 </script>
