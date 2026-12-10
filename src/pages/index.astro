@@ -1,11 +1,19 @@
 ---
 export const prerender = false;
 import Layout from '../layouts/Layout.astro';
+
+const supabaseUrl = import.meta.env.PUBLIC_SUPABASE_URL || process.env.PUBLIC_SUPABASE_URL || '';
+const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.PUBLIC_SUPABASE_ANON_KEY || '';
 ---
 
 <Layout title="Ingresar | Mozza Pedidos Online">
   <main class="flex min-h-screen flex-col items-center justify-center px-4 py-10">
-    <div class="glass-panel w-full max-w-md rounded-3xl p-6 sm:p-8">
+    <div
+      id="auth-container"
+      data-sb-url={supabaseUrl}
+      data-sb-key={supabaseAnonKey}
+      class="glass-panel w-full max-w-md rounded-3xl p-6 sm:p-8"
+    >
       <div class="mb-6 text-center">
         <span class="inline-block rounded-full border border-yellow-400/30 bg-yellow-400/10 px-3 py-1 text-xs font-extrabold tracking-wider text-yellow-300 uppercase">
           Acceso Rápido Clientes
@@ -39,7 +47,7 @@ import Layout from '../layouts/Layout.astro';
       <div id="auth-alert" class="mb-4 hidden rounded-xl border px-4 py-3 text-sm font-medium"></div>
 
       <!-- FORMULARIO DE LOGIN -->
-      <form id="form-login" onsubmit="return false;" class="space-y-4">
+      <div id="form-login" class="space-y-4">
         <div>
           <label for="login-dni" class="mb-1.5 block text-xs font-semibold tracking-wider text-neutral-300 uppercase">
             DNI (sin puntos)
@@ -49,7 +57,6 @@ import Layout from '../layouts/Layout.astro';
             type="text"
             inputmode="numeric"
             placeholder="Ej: 38123456"
-            required
             class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
           />
         </div>
@@ -62,7 +69,6 @@ import Layout from '../layouts/Layout.astro';
             id="login-password"
             type="password"
             placeholder="Tu contraseña"
-            required
             class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
           />
         </div>
@@ -86,10 +92,10 @@ import Layout from '../layouts/Layout.astro';
             ¿Olvidaste tu contraseña? Pedí blanqueo por WhatsApp
           </a>
         </div>
-      </form>
+      </div>
 
       <!-- FORMULARIO DE REGISTRO -->
-      <form id="form-register" onsubmit="return false;" class="hidden space-y-4">
+      <div id="form-register" class="hidden space-y-4">
         <div>
           <label for="reg-dni" class="mb-1.5 block text-xs font-semibold tracking-wider text-neutral-300 uppercase">
             DNI (sin puntos)
@@ -99,7 +105,6 @@ import Layout from '../layouts/Layout.astro';
             type="text"
             inputmode="numeric"
             placeholder="Ej: 38123456"
-            required
             class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
           />
         </div>
@@ -113,7 +118,6 @@ import Layout from '../layouts/Layout.astro';
               id="reg-nombre"
               type="text"
               placeholder="Ej: Juan"
-              required
               class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
             />
           </div>
@@ -126,7 +130,6 @@ import Layout from '../layouts/Layout.astro';
               id="reg-apellido"
               type="text"
               placeholder="Ej: Pérez"
-              required
               class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
             />
           </div>
@@ -140,7 +143,6 @@ import Layout from '../layouts/Layout.astro';
             id="reg-telefono"
             type="tel"
             placeholder="Ej: 3764123456"
-            required
             class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
           />
         </div>
@@ -152,9 +154,7 @@ import Layout from '../layouts/Layout.astro';
           <input
             id="reg-password"
             type="password"
-            minlength="6"
             placeholder="Mínimo 6 caracteres"
-            required
             class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
           />
         </div>
@@ -166,7 +166,7 @@ import Layout from '../layouts/Layout.astro';
         >
           Crear mi cuenta
         </button>
-      </form>
+      </div>
     </div>
   </main>
 </Layout>
@@ -174,20 +174,11 @@ import Layout from '../layouts/Layout.astro';
 <script>
   import { supabase, dniToEmail } from '../lib/supabase';
 
-  function getTargetDestination(): string {
-    const params = new URLSearchParams(window.location.search);
-    const next = params.get('next');
-    if (next && next.startsWith('/') && next !== '/' && !next.startsWith('//')) {
-      return next;
-    }
-    return '/mozza';
-  }
-
+  const alertBox = document.getElementById('auth-alert') as HTMLDivElement;
   const tabLogin = document.getElementById('tab-login') as HTMLButtonElement;
   const tabRegister = document.getElementById('tab-register') as HTMLButtonElement;
-  const formLogin = document.getElementById('form-login') as HTMLFormElement;
-  const formRegister = document.getElementById('form-register') as HTMLFormElement;
-  const alertBox = document.getElementById('auth-alert') as HTMLDivElement;
+  const formLogin = document.getElementById('form-login') as HTMLDivElement;
+  const formRegister = document.getElementById('form-register') as HTMLDivElement;
   const loginDniInput = document.getElementById('login-dni') as HTMLInputElement;
   const loginPassInput = document.getElementById('login-password') as HTMLInputElement;
   const btnLogin = document.getElementById('btn-login') as HTMLButtonElement;
@@ -216,7 +207,16 @@ import Layout from '../layouts/Layout.astro';
     alertBox.classList.add('hidden');
   }
 
-  // Verificar sesión existente sin bucles
+  function getTargetDestination(): string {
+    const params = new URLSearchParams(window.location.search);
+    const next = params.get('next');
+    if (next && next.startsWith('/') && next !== '/' && !next.startsWith('//')) {
+      return next;
+    }
+    return '/mozza';
+  }
+
+  // Verificar sesión real contra servidor
   (async function checkExistingSession() {
     try {
       const { data: { user }, error } = await supabase.auth.getUser();
@@ -297,7 +297,7 @@ import Layout from '../layouts/Layout.astro';
     } catch (err: any) {
       btnLogin.disabled = false;
       btnLogin.textContent = 'Entrar a pedir';
-      showAlert('Error de red: ' + (err?.message || 'Verificá tu conexión.'));
+      showAlert('Error de conexión: ' + (err?.message || 'Intentá de nuevo.'));
     }
   }
 
@@ -334,11 +334,7 @@ import Layout from '../layouts/Layout.astro';
       if (authError || !authData.user) {
         btnRegister.disabled = false;
         btnRegister.textContent = 'Crear mi cuenta';
-        if (authError?.message.includes('already registered')) {
-          showAlert('Ese DNI ya está registrado. Probá iniciar sesión en "Ingresar".');
-        } else {
-          showAlert(authError?.message || 'No se pudo crear la cuenta.');
-        }
+        showAlert(authError?.message || 'No se pudo crear la cuenta.');
         return;
       }
 
