@@ -949,6 +949,7 @@ if (rawSession) {
 
   const selectedPrepTimes: Record<string, number> = {};
   const PREP_OPTIONS = [15, 30, 45, 60];
+
   const formatMoney = (n: number) => '$' + Math.round(Number(n)).toLocaleString('es-AR');
   const DIAS_LABEL: Record<number, string> = { 0: 'Dom', 1: 'Lun', 2: 'Mar', 3: 'Mié', 4: 'Jue', 5: 'Vie', 6: 'Sáb' };
 
@@ -1506,7 +1507,7 @@ if (rawSession) {
   }
 
   // ==========================================
-  // 2. PEDIDOS EN VIVO (POLLING SEGURO Y BUSCADOR)
+  // 2. PEDIDOS EN VIVO (POLLING SEGURO Y DEMORA)
   // ==========================================
   adminPanel.addEventListener('focusin', (e) => {
     if ((e.target as HTMLElement).tagName === 'SELECT') isInteractingWithSelect = true;
@@ -1612,7 +1613,6 @@ if (rawSession) {
       .join('');
 
     const safeId = escapeHtml(p.id);
-
     const chosenMins = selectedPrepTimes[p.id] || Number(p.tiempo_estimado_min) || 30;
     const estReadyStr =
       p.tiempo_estimado_min && p.aceptado_at
@@ -1709,6 +1709,7 @@ if (rawSession) {
             ? `<p class="mt-1 inline-block rounded-lg bg-amber-400/20 px-2.5 py-0.5 text-xs font-extrabold text-amber-300">⏱️ Demora asignada: ${Number(p.tiempo_estimado_min)} min${estReadyStr ? ` (aprox. ${estReadyStr} hs)` : ''}</p>`
             : ''
         }
+        ${
           p.ticket_codigo
             ? `<p class="mt-1.5 rounded-lg border border-pink-400/40 bg-pink-500/15 px-2.5 py-1 text-xs font-extrabold text-pink-300">🎟️ Ticket Canjeado: ${escapeHtml(p.ticket_codigo)} (-${formatMoney(p.monto_descuento_ticket || 0)})</p>`
             : ''
@@ -1788,14 +1789,14 @@ if (rawSession) {
     });
 
     const isDelivery = p.tipo_entrega === 'delivery';
-    const prepMins = Number(p.tiempo_estimado_min) || 30;
+    const prepMins = Number(p.tiempo_estimado_min) || selectedPrepTimes[p.id] || 30;
     const baseTimeMs = p.aceptado_at ? new Date(p.aceptado_at).getTime() : Date.now();
     const horaAprox = new Date(baseTimeMs + prepMins * 60000).toLocaleTimeString('es-AR', {
       timeZone: 'America/Argentina/Buenos_Aires',
       hour: '2-digit',
       minute: '2-digit',
     });
-    
+
     const itemsRows = (p.pedido_items || [])
       .map((i: any) => {
         const rawVar = String(i.variante || '');
@@ -1837,13 +1838,9 @@ if (rawSession) {
         ${isDelivery ? '🛵 DELIVERY' : '🏪 RETIRO EN LOCAL'}
       </div>
 
-      ${
-        isProgramado
-          ? `<div style="background: #000; color: #fff; text-align: center; padding: 4px; margin-bottom: 6px; font-size: 13px; font-weight: 900;">
+      <div style="background: #000; color: #fff; text-align: center; padding: 4px; margin-bottom: 6px; font-size: 13px; font-weight: 900;">
         ⏱️ DEMORA: ${prepMins} MIN (APROX. ${horaAprox} HS)
-      </div>`
-          : `<div style="font-size: 12px; font-weight: bold; margin-bottom: 4px;">ENTREGA: Lo antes posible</div>`
-      }
+      </div>
 
       ${
         p.ticket_codigo
