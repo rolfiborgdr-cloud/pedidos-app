@@ -84,7 +84,7 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.
         <div class="pt-1 text-center">
           <a
             id="link-forgot-wsp"
-            href="https://wa.me/5493764119633?text=Hola!%20Olvid%C3%A9%20mi%20contrase%C3%B1a%20para%20hacer%20pedidos%20online.%20Mi%20DNI%20es:%20"
+            href="https://wa.me/5493758507458?text=Hola!%20Olvid%C3%A9%20mi%20contrase%C3%B1a%20para%20hacer%20pedidos%20online.%20Mi%20DNI%20es:%20"
             target="_blank"
             rel="noopener noreferrer"
             class="text-xs text-neutral-400 underline-offset-4 hover:text-yellow-300 hover:underline"
@@ -220,7 +220,7 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.
   loginDniInput?.addEventListener('input', () => {
     const clean = loginDniInput.value.replace(/\D/g, '');
     const msg = `Hola! Olvidé mi contraseña para hacer pedidos online. Mi DNI es: ${clean}`;
-    forgotLink.href = `https://wa.me/5493764119633?text=${encodeURIComponent(msg)}`;
+    forgotLink.href = `https://wa.me/5493758507458?text=${encodeURIComponent(msg)}`;
   });
 
   tabLogin.addEventListener('click', () => {
