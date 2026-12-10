@@ -250,29 +250,54 @@ if (rawSession) {
         <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6 lg:col-span-2">
           <h2 class="mb-1 text-lg font-extrabold text-white">+ Registrar cadete</h2>
           <p class="mb-4 text-xs text-neutral-400">
-            Activá "En turno hoy" a los repartidores activos para que reciban pedidos automáticamente al tocar "Listo para enviar".
+            Asignale un nombre y PIN propio para que entre a su app de reparto. Activá "En turno hoy" a quienes reparten esta noche.
           </p>
 
           <form id="form-new-cadete" class="space-y-4">
             <div>
-              <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Nombre y Apellido</label>
+              <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Nombre (como va a ingresar)</label>
               <input
                 id="cad-nombre"
                 type="text"
-                placeholder="Ej: Lucas Gómez"
+                placeholder="Ej: Lucas Gómez o SyV 1"
                 required
                 class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
               />
             </div>
 
-            <div>
-              <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Teléfono / WhatsApp</label>
-              <input
-                id="cad-telefono"
-                type="tel"
-                placeholder="Ej: 3764556677"
-                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
-              />
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">PIN del cadete</label>
+                <div class="flex gap-1.5">
+                  <input
+                    id="cad-pin"
+                    type="text"
+                    inputmode="numeric"
+                    minlength="4"
+                    placeholder="Ej: 4821"
+                    required
+                    class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 font-mono text-sm font-bold text-amber-300 focus:border-amber-400 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    id="btn-random-cad-pin"
+                    class="cursor-pointer rounded-xl border border-neutral-700 bg-neutral-950 px-2.5 text-xs font-bold text-neutral-300 hover:border-amber-400"
+                    title="Generar PIN aleatorio"
+                  >
+                    🎲
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Teléfono (opc.)</label>
+                <input
+                  id="cad-telefono"
+                  type="tel"
+                  placeholder="3764556677"
+                  class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+                />
+              </div>
             </div>
 
             <button
@@ -299,9 +324,9 @@ if (rawSession) {
         <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6">
           <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="text-lg font-extrabold text-white">🗺️ Mapa del Local y Radios de Envío</h2>
+              <h2 class="text-lg font-extrabold text-white">🗺️ Mapa del Local y Zonas de Envío</h2>
               <p class="text-xs text-neutral-400">
-                Hacé clic en el mapa (o arrastrá el pin) para ubicar tu local y visualizar los anillos de tarifas.
+                Hacé clic en el mapa (o arrastrá el pin) para ubicar tu local y visualizar las zonas y tarifas activas.
               </p>
             </div>
             <button
@@ -364,7 +389,7 @@ if (rawSession) {
               </div>
 
               <div>
-                <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Color del anillo en mapa</label>
+                <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Color de zona en mapa</label>
                 <input
                   id="zona-color"
                   type="color"
@@ -894,7 +919,7 @@ if (rawSession) {
     </section>
   </div>
 
-  <!-- Plantilla oculta de Comanda / Ticket de Cierre 80mm -->
+  <!-- Plantilla oculta de Comanda / Ticket de Cierre 72mm -->
   <div id="print-ticket" class="hidden print:block"></div>
 </Layout>
 
@@ -1041,6 +1066,11 @@ if (rawSession) {
   // ==========================================
   // 1. GESTOR DE CADETES Y MAPA DE ENVÍOS
   // ==========================================
+  document.getElementById('btn-random-cad-pin')?.addEventListener('click', () => {
+    const rnd = Math.floor(1000 + Math.random() * 9000);
+    (document.getElementById('cad-pin') as HTMLInputElement).value = String(rnd);
+  });
+
   async function loadCadetes() {
     const data = await adminApi({
       table: 'cadetes',
@@ -1072,8 +1102,11 @@ if (rawSession) {
             c.en_turno ? 'border-emerald-500/40 bg-neutral-900' : 'border-neutral-800 bg-neutral-950 opacity-65'
           } p-4">
             <div>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <h3 class="font-bold text-white">🛵 ${escapeHtml(c.nombre)}</h3>
+                <span class="rounded-lg border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 font-mono text-xs font-extrabold text-amber-300">
+                  PIN: ${escapeHtml(c.pin || '----')}
+                </span>
                 ${
                   enCalle > 0
                     ? `<span class="rounded-full bg-sky-500/20 px-2.5 py-0.5 text-[11px] font-bold text-sky-300">${enCalle} pedido(s) en curso</span>`
@@ -1083,7 +1116,10 @@ if (rawSession) {
               <p class="mt-0.5 text-xs text-neutral-400">${escapeHtml(c.telefono || 'Sin teléfono cargado')}</p>
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" data-edit-cad-pin="${escapeHtml(c.id)}" data-current-pin="${escapeHtml(c.pin || '')}" class="cursor-pointer rounded-xl border border-neutral-700 bg-neutral-950 px-2.5 py-1.5 text-xs font-bold text-amber-300 hover:border-amber-400">
+                🔑 PIN
+              </button>
               <button type="button" data-toggle-turno="${escapeHtml(c.id)}" data-turno="${c.en_turno}" class="cursor-pointer rounded-xl px-3 py-1.5 text-xs font-extrabold ${
                 c.en_turno ? 'bg-emerald-500/20 text-emerald-300' : 'bg-neutral-800 text-neutral-400'
               }">
@@ -1102,7 +1138,13 @@ if (rawSession) {
   document.getElementById('form-new-cadete')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const nombre = (document.getElementById('cad-nombre') as HTMLInputElement).value.trim();
+    const pin = (document.getElementById('cad-pin') as HTMLInputElement).value.trim();
     const telefono = (document.getElementById('cad-telefono') as HTMLInputElement).value.trim();
+
+    if (pin.length < 4) {
+      alert('El PIN del cadete debe tener al menos 4 dígitos.');
+      return;
+    }
 
     try {
       await adminApi({
@@ -1110,6 +1152,7 @@ if (rawSession) {
         action: 'insert',
         payload: {
           nombre,
+          pin,
           telefono: telefono || null,
           en_turno: true,
           activo: true,
@@ -1125,8 +1168,27 @@ if (rawSession) {
 
   document.getElementById('cadetes-list')?.addEventListener('click', async (e) => {
     const target = e.target as HTMLElement;
+    const editPinId = target.dataset.editCadPin;
     const toggleId = target.dataset.toggleTurno;
     const deleteId = target.dataset.deleteCadete;
+
+    if (editPinId) {
+      const currentPin = target.dataset.currentPin || '';
+      const nextPin = prompt('Ingresá el nuevo PIN de 4 dígitos para este cadete:', currentPin);
+      if (!nextPin) return;
+      if (nextPin.trim().length < 4) {
+        alert('El PIN debe tener al menos 4 dígitos.');
+        return;
+      }
+      await adminApi({
+        table: 'cadetes',
+        action: 'update',
+        filters: [{ op: 'eq', col: 'id', val: editPinId }],
+        payload: { pin: nextPin.trim() },
+      });
+      await loadCadetes();
+      showToast('🔑 PIN del cadete actualizado.');
+    }
 
     if (toggleId) {
       const current = target.dataset.turno === 'true';
@@ -1139,6 +1201,7 @@ if (rawSession) {
       await loadCadetes();
       renderOrders();
     }
+
     if (deleteId && confirm('¿Dar de baja a este repartidor?')) {
       await adminApi({
         table: 'cadetes',
@@ -1156,7 +1219,7 @@ if (rawSession) {
     if (!L) return;
 
     if (!adminMap) {
-      adminMap = L.map('admin-zonas-map').setView([localLat, localLng], 14);
+      adminMap = L.map('admin-zonas-map').setView([localLat, localLng], 13);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '© OpenStreetMap',
       }).addTo(adminMap);
@@ -1247,7 +1310,7 @@ if (rawSession) {
     if (lastZonasCache.length === 0) {
       listEl.innerHTML = `
         <div class="rounded-2xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-500">
-          Todavía no cargaste anillos de envío. Agregá el primero a la izquierda.
+          Todavía no cargaste zonas de envío. Agregá la primera a la izquierda.
         </div>
       `;
       return;
@@ -1264,7 +1327,11 @@ if (rawSession) {
             <div>
               <h4 class="font-bold text-white">${escapeHtml(z.nombre)}</h4>
               <p class="mt-0.5 text-xs text-neutral-400">
-                Hasta <strong class="text-sky-300">${Number(z.radio_metros) || '---'} m</strong> (${((Number(z.radio_metros) || 0) / 1000).toFixed(1)} km)
+                ${
+                  Array.isArray(z.poligono) && z.poligono.length > 0
+                    ? 'Polígono exacto en mapa'
+                    : `Hasta <strong class="text-sky-300">${Number(z.radio_metros) || '---'} m</strong> (${((Number(z.radio_metros) || 0) / 1000).toFixed(1)} km)`
+                }
               </p>
             </div>
           </div>

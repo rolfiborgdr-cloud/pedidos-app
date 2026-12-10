@@ -18,29 +18,31 @@ if (!local) {
   return Astro.redirect('/');
 }
 
-const staffCookie = Astro.cookies.get(`mozza_staff_${local.id}`)?.value;
-const rawSession = verifySessionToken(staffCookie);
-let isStaffAuthenticated = false;
+const cadeteCookie = Astro.cookies.get(`mozza_cadete_${local.id}`)?.value;
+const rawSession = verifySessionToken(cadeteCookie);
+let isCadeteAuthenticated = false;
+let authenticatedNombre = '';
 
 if (rawSession) {
   try {
     const parsed = JSON.parse(rawSession);
-    if (parsed.role === 'staff' && parsed.localId === local.id && parsed.exp > Date.now()) {
-      isStaffAuthenticated = true;
+    if (parsed.role === 'cadete' && parsed.localId === local.id && parsed.cadeteId && parsed.exp > Date.now()) {
+      isCadeteAuthenticated = true;
+      authenticatedNombre = String(parsed.cadeteNombre || '');
     }
   } catch {}
 }
 ---
 
 <Layout title={`Cadetes ${local.nombre} | Ruta en Vivo`}>
-  <!-- Bloqueo con PIN validado en servidor -->
+  <!-- Login propio del cadete (Nombre + PIN individual) -->
   <div
     id="cadete-lock"
     data-local-id={local.id}
-    data-unlocked={isStaffAuthenticated ? '1' : '0'}
+    data-unlocked={isCadeteAuthenticated ? '1' : '0'}
     class:list={[
       'flex min-h-screen items-center justify-center px-4',
-      { hidden: isStaffAuthenticated },
+      { hidden: isCadeteAuthenticated },
     ]}
   >
     <div class="glass-panel w-full max-w-sm rounded-3xl p-8 text-center">
@@ -48,21 +50,43 @@ if (rawSession) {
         App Repartidores
       </span>
       <h1 class="font-neon mt-3 text-2xl uppercase">{local.nombre}</h1>
-      <p class="mt-1 text-xs text-neutral-400">Ingresá el PIN del local para ver tus envíos</p>
+      <p class="mt-1 text-xs text-neutral-400">
+        Ingresá el nombre con el que te registraron en el mostrador y tu PIN asignado
+      </p>
 
-      <form id="form-cadete-pin" class="mt-6 space-y-4">
-        <input
-          id="input-cadete-pin"
-          type="password"
-          inputmode="numeric"
-          placeholder="••••"
-          required
-          class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-center text-xl tracking-[0.5em] text-white focus:border-sky-400 focus:outline-none"
-        />
+      <form id="form-cadete-pin" class="mt-6 space-y-4 text-left">
+        <div>
+          <label for="input-cadete-nombre" class="mb-1 block text-xs font-bold text-neutral-400 uppercase">
+            Tu Nombre
+          </label>
+          <input
+            id="input-cadete-nombre"
+            type="text"
+            autocomplete="name"
+            placeholder="Ej: Lucas Gómez"
+            required
+            class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-sm font-bold text-white focus:border-sky-400 focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label for="input-cadete-pin" class="mb-1 block text-xs font-bold text-neutral-400 uppercase">
+            Tu PIN Asignado
+          </label>
+          <input
+            id="input-cadete-pin"
+            type="password"
+            inputmode="numeric"
+            placeholder="••••"
+            required
+            class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-center text-xl tracking-[0.5em] text-white focus:border-sky-400 focus:outline-none"
+          />
+        </div>
+
         <button
           id="btn-cadete-login"
           type="submit"
-          class="w-full cursor-pointer rounded-xl bg-sky-400 py-3 text-sm font-extrabold text-black uppercase hover:bg-sky-300"
+          class="w-full cursor-pointer rounded-xl bg-sky-400 py-3.5 text-sm font-extrabold text-black uppercase hover:bg-sky-300"
         >
           Entrar a reparto
         </button>
@@ -73,30 +97,30 @@ if (rawSession) {
   <!-- Panel móvil del cadete -->
   <main
     id="cadete-app"
-    class:list={['mx-auto min-h-screen max-w-lg px-4 py-6', { hidden: !isStaffAuthenticated }]}
+    class:list={['mx-auto min-h-screen max-w-lg px-4 py-6', { hidden: !isCadeteAuthenticated }]}
   >
     <header class="glass-panel mb-6 rounded-3xl p-5">
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between gap-3">
         <div>
-          <span class="text-[11px] font-extrabold tracking-wider text-sky-400 uppercase">Envíos en vivo</span>
-          <h1 class="font-neon text-xl uppercase">{local.nombre}</h1>
+          <span class="text-[11px] font-extrabold tracking-wider text-sky-400 uppercase">Envíos en vivo • {local.nombre}</span>
+          <h1 id="cadete-header-name" class="mt-0.5 text-xl font-extrabold text-white">
+            🛵 {authenticatedNombre}
+          </h1>
         </div>
-        <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-300">
-          <span class="h-2 w-2 animate-ping rounded-full bg-emerald-400"></span>
-          Conectado
-        </span>
-      </div>
 
-      <div class="mt-4">
-        <label for="select-mi-cadete" class="mb-1 block text-xs font-bold text-neutral-400 uppercase">
-          ¿Quién sos?
-        </label>
-        <select
-          id="select-mi-cadete"
-          class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-3 text-sm font-bold text-white focus:border-sky-400 focus:outline-none"
-        >
-          <option value="">Cargando repartidores...</option>
-        </select>
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-300">
+            <span class="h-2 w-2 animate-ping rounded-full bg-emerald-400"></span>
+            En línea
+          </span>
+          <button
+            type="button"
+            id="btn-cadete-logout"
+            class="cursor-pointer rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-1.5 text-xs font-bold text-neutral-300 hover:border-red-500/50 hover:text-red-300"
+          >
+            Salir
+          </button>
+        </div>
       </div>
     </header>
 
@@ -105,7 +129,7 @@ if (rawSession) {
         Tus entregas pendientes (<span id="cadete-count">0</span>)
       </h2>
       <div id="cadete-orders-list" class="space-y-4">
-        <p class="text-sm text-neutral-500">Seleccioná tu nombre arriba para ver tus pedidos.</p>
+        <p class="text-sm text-neutral-500">Cargando tus envíos asignados...</p>
       </div>
     </section>
   </main>
@@ -117,13 +141,13 @@ if (rawSession) {
   const lockEl = document.getElementById('cadete-lock')!;
   const appEl = document.getElementById('cadete-app')!;
   const localId = lockEl.dataset.localId!;
-  const selectCadete = document.getElementById('select-mi-cadete') as HTMLSelectElement;
   let knownOrderIds = new Set<string>();
+  let pollInterval: number | null = null;
 
   const formatMoney = (n: number) => '$' + Math.round(Number(n)).toLocaleString('es-AR');
 
-  async function adminApi(body: Record<string, unknown>) {
-    const res = await fetch('/api/admin/db', {
+  async function cadeteApi(body: Record<string, unknown>) {
+    const res = await fetch('/api/cadete/db', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ localId, ...body }),
@@ -150,12 +174,15 @@ if (rawSession) {
     } catch {}
   }
 
-  async function unlock() {
+  async function unlock(nombre?: string) {
+    if (nombre) {
+      document.getElementById('cadete-header-name')!.textContent = `🛵 ${nombre}`;
+    }
     lockEl.classList.add('hidden');
     appEl.classList.remove('hidden');
-    await loadCadetesOptions();
     await loadAssignedOrders(true);
-    setInterval(() => loadAssignedOrders(false), 10_000);
+    if (pollInterval) clearInterval(pollInterval);
+    pollInterval = window.setInterval(() => loadAssignedOrders(false), 10_000);
   }
 
   if (lockEl.dataset.unlocked === '1') {
@@ -165,170 +192,133 @@ if (rawSession) {
   document.getElementById('form-cadete-pin')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = document.getElementById('btn-cadete-login') as HTMLButtonElement;
+    const nombre = (document.getElementById('input-cadete-nombre') as HTMLInputElement).value.trim();
     const pin = (document.getElementById('input-cadete-pin') as HTMLInputElement).value.trim();
 
     btn.disabled = true;
     btn.textContent = 'Verificando...';
 
-    const res = await fetch('/api/auth/local-pin', {
+    const res = await fetch('/api/auth/cadete-pin', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ localId, pin }),
+      body: JSON.stringify({ localId, nombre, pin }),
     });
     const data = await res.json();
 
     if (!res.ok) {
       btn.disabled = false;
       btn.textContent = 'Entrar a reparto';
-      alert(data.error || 'PIN incorrecto');
+      alert(data.error || 'Datos incorrectos');
       return;
     }
 
-    unlock();
+    unlock(data.nombre);
   });
 
-  async function loadCadetesOptions() {
-    const cadetes = await adminApi({
-      table: 'cadetes',
-      action: 'select',
-      select: 'id, nombre',
-      filters: [{ op: 'eq', col: 'activo', val: true }],
-      orderBy: [{ col: 'nombre', ascending: true }],
-    });
-
-    const savedId = localStorage.getItem(`selected_cadete_${localId}`) || '';
-    selectCadete.innerHTML =
-      `<option value="">-- Elegí tu nombre --</option>` +
-      (cadetes || [])
-        .map(
-          (c: any) =>
-            `<option value="${escapeHtml(c.id)}" ${c.id === savedId ? 'selected' : ''}>🛵 ${escapeHtml(c.nombre)}</option>`
-        )
-        .join('');
-  }
-
-  selectCadete.addEventListener('change', () => {
-    localStorage.setItem(`selected_cadete_${localId}`, selectCadete.value);
-    knownOrderIds.clear();
-    loadAssignedOrders(true);
+  document.getElementById('btn-cadete-logout')?.addEventListener('click', async () => {
+    await cadeteApi({ action: 'logout' });
+    window.location.reload();
   });
 
   async function loadAssignedOrders(isInitial = false) {
-    const cadeteId = selectCadete.value;
     const listEl = document.getElementById('cadete-orders-list')!;
     const countEl = document.getElementById('cadete-count')!;
 
-    if (!cadeteId) {
-      countEl.textContent = '0';
-      listEl.innerHTML = `<p class="rounded-2xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-500">Elegí tu nombre en el selector de arriba.</p>`;
-      return;
-    }
+    try {
+      const orders = await cadeteApi({ action: 'list_orders' });
+      const list = orders || [];
+      const hasNew = !isInitial && list.some((o: any) => !knownOrderIds.has(o.id));
+      if (hasNew) playNotify();
+      knownOrderIds = new Set(list.map((o: any) => o.id));
 
-    const orders = await adminApi({
-      table: 'pedidos',
-      action: 'select',
-      select: `
-        id, numero_pedido, direccion_texto, metodo_pago, total, notas, hora_entrega, created_at,
-        clientes ( nombre, apellido, telefono ),
-        pedido_items ( nombre_producto, variante, cantidad )
-      `,
-      filters: [
-        { op: 'eq', col: 'cadete_id', val: cadeteId },
-        { op: 'eq', col: 'estado', val: 'en_camino' },
-      ],
-      orderBy: [{ col: 'listo_envio_at', ascending: true }],
-    });
+      countEl.textContent = String(list.length);
 
-    const list = orders || [];
-    const hasNew = !isInitial && list.some((o: any) => !knownOrderIds.has(o.id));
-    if (hasNew) playNotify();
-    knownOrderIds = new Set(list.map((o: any) => o.id));
-
-    countEl.textContent = String(list.length);
-
-    if (list.length === 0) {
-      listEl.innerHTML = `
-        <div class="rounded-2xl border border-dashed border-neutral-800 p-8 text-center text-sm text-neutral-500">
-          No tenés envíos asignados en este momento. Cuando el mostrador toque "Listo para enviar", van a aparecer acá.
-        </div>
-      `;
-      return;
-    }
-
-    listEl.innerHTML = list
-      .map((p: any) => {
-        const cleanAddress = String(p.direccion_texto || '')
-          .replace(/^[^:]+:\s*/, '')
-          .replace(/\[.*\]/, '')
-          .trim();
-        const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanAddress)}`;
-        const itemsText = (p.pedido_items || [])
-          .map(
-            (i: any) =>
-              `${Number(i.cantidad)}x ${escapeHtml(i.nombre_producto)}${i.variante ? ` (${escapeHtml(i.variante)})` : ''}`
-          )
-          .join(' • ');
-
-        return `
-          <article class="rounded-3xl border border-sky-400/50 bg-neutral-900 p-5 shadow-xl">
-            <div class="mb-3 flex items-center justify-between border-b border-neutral-800 pb-2.5">
-              <span class="font-mono text-xl font-extrabold text-white">Pedido #${Number(p.numero_pedido)}</span>
-              ${
-                p.hora_entrega && p.hora_entrega !== 'Lo antes posible'
-                  ? `<span class="rounded-full bg-yellow-400/20 px-2.5 py-0.5 text-xs font-bold text-yellow-300">🕒 ${escapeHtml(p.hora_entrega)}</span>`
-                  : `<span class="rounded-full bg-sky-500/20 px-2.5 py-0.5 text-xs font-bold text-sky-300">⚡ Inmediato</span>`
-              }
-            </div>
-
-            <div class="rounded-2xl border border-neutral-800 bg-neutral-950 p-3.5">
-              <p class="text-xs font-bold text-neutral-400 uppercase">Dirección de entrega</p>
-              <p class="mt-1 text-base font-bold text-white">📍 ${escapeHtml(p.direccion_texto)}</p>
-              <a
-                href="${mapsUrl}"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-sky-400 py-2.5 text-xs font-extrabold text-black uppercase hover:bg-sky-300"
-              >
-                🗺️ Abrir en Google Maps
-              </a>
-            </div>
-
-            <div class="mt-3 flex items-center justify-between text-xs text-neutral-300">
-              <span>👤 <strong>${escapeHtml(p.clientes?.nombre || '')} ${escapeHtml(p.clientes?.apellido || '')}</strong></span>
-              ${
-                p.clientes?.telefono
-                  ? `<a href="tel:${escapeHtml(p.clientes.telefono)}" class="rounded-lg border border-neutral-700 px-2.5 py-1 font-bold text-yellow-300">📞 ${escapeHtml(p.clientes.telefono)}</a>`
-                  : ''
-              }
-            </div>
-
-            ${p.notas ? `<p class="mt-2 rounded-xl bg-yellow-400/10 px-3 py-2 text-xs text-yellow-300">📝 ${escapeHtml(p.notas)}</p>` : ''}
-
-            <p class="mt-3 border-t border-neutral-800 pt-2.5 text-xs text-neutral-400">${itemsText}</p>
-
-            <div class="mt-3 rounded-2xl p-3.5 text-center ${
-              p.metodo_pago === 'efectivo'
-                ? 'border border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
-                : 'border border-neutral-700 bg-neutral-950 text-neutral-300'
-            }">
-              ${
-                p.metodo_pago === 'efectivo'
-                  ? `<p class="text-[11px] font-bold uppercase">💵 Cobrar en puerta (Efectivo)</p><p class="text-2xl font-black text-emerald-400">${formatMoney(p.total)}</p>`
-                  : `<p class="text-xs font-extrabold text-sky-300 uppercase">💳 Ya pagado por Transferencia / MP</p><p class="text-[11px] text-neutral-400">No cobrar dinero al cliente</p>`
-              }
-            </div>
-
-            <button
-              type="button"
-              data-delivered="${escapeHtml(p.id)}"
-              class="mt-4 w-full cursor-pointer rounded-2xl bg-emerald-500 py-4 text-sm font-extrabold text-black uppercase shadow-lg hover:bg-emerald-400"
-            >
-              ✔ Marcar como Entregado
-            </button>
-          </article>
+      if (list.length === 0) {
+        listEl.innerHTML = `
+          <div class="rounded-2xl border border-dashed border-neutral-800 p-8 text-center text-sm text-neutral-500">
+            No tenés envíos asignados en este momento. Cuando el mostrador toque "Listo para enviar", van a aparecer acá.
+          </div>
         `;
-      })
-      .join('');
+        return;
+      }
+
+      listEl.innerHTML = list
+        .map((p: any) => {
+          const cleanAddress = String(p.direccion_texto || '')
+            .replace(/^[^:]+:\s*/, '')
+            .replace(/\[.*\]/, '')
+            .trim();
+          const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanAddress)}`;
+          const itemsText = (p.pedido_items || [])
+            .map(
+              (i: any) =>
+                `${Number(i.cantidad)}x ${escapeHtml(i.nombre_producto)}${i.variante ? ` (${escapeHtml(i.variante)})` : ''}`
+            )
+            .join(' • ');
+
+          return `
+            <article class="rounded-3xl border border-sky-400/50 bg-neutral-900 p-5 shadow-xl">
+              <div class="mb-3 flex items-center justify-between border-b border-neutral-800 pb-2.5">
+                <span class="font-mono text-xl font-extrabold text-white">Pedido #${Number(p.numero_pedido)}</span>
+                ${
+                  p.hora_entrega && p.hora_entrega !== 'Lo antes posible'
+                    ? `<span class="rounded-full bg-yellow-400/20 px-2.5 py-0.5 text-xs font-bold text-yellow-300">🕒 ${escapeHtml(p.hora_entrega)}</span>`
+                    : `<span class="rounded-full bg-sky-500/20 px-2.5 py-0.5 text-xs font-bold text-sky-300">⚡ Inmediato</span>`
+                }
+              </div>
+
+              <div class="rounded-2xl border border-neutral-800 bg-neutral-950 p-3.5">
+                <p class="text-xs font-bold text-neutral-400 uppercase">Dirección de entrega</p>
+                <p class="mt-1 text-base font-bold text-white">📍 ${escapeHtml(p.direccion_texto)}</p>
+                <a
+                  href="${mapsUrl}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-sky-400 py-2.5 text-xs font-extrabold text-black uppercase hover:bg-sky-300"
+                >
+                  🗺️ Abrir en Google Maps
+                </a>
+              </div>
+
+              <div class="mt-3 flex items-center justify-between text-xs text-neutral-300">
+                <span>👤 <strong>${escapeHtml(p.clientes?.nombre || '')} ${escapeHtml(p.clientes?.apellido || '')}</strong></span>
+                ${
+                  p.clientes?.telefono
+                    ? `<a href="tel:${escapeHtml(p.clientes.telefono)}" class="rounded-lg border border-neutral-700 px-2.5 py-1 font-bold text-yellow-300">📞 ${escapeHtml(p.clientes.telefono)}</a>`
+                    : ''
+                }
+              </div>
+
+              ${p.notas ? `<p class="mt-2 rounded-xl bg-yellow-400/10 px-3 py-2 text-xs text-yellow-300">📝 ${escapeHtml(p.notas)}</p>` : ''}
+
+              <p class="mt-3 border-t border-neutral-800 pt-2.5 text-xs text-neutral-400">${itemsText}</p>
+
+              <div class="mt-3 rounded-2xl p-3.5 text-center ${
+                p.metodo_pago === 'efectivo'
+                  ? 'border border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+                  : 'border border-neutral-700 bg-neutral-950 text-neutral-300'
+              }">
+                ${
+                  p.metodo_pago === 'efectivo'
+                    ? `<p class="text-[11px] font-bold uppercase">💵 Cobrar en puerta (Efectivo)</p><p class="text-2xl font-black text-emerald-400">${formatMoney(p.total)}</p>`
+                    : `<p class="text-xs font-extrabold text-sky-300 uppercase">💳 Ya pagado por Transferencia / MP</p><p class="text-[11px] text-neutral-400">No cobrar dinero al cliente</p>`
+                }
+              </div>
+
+              <button
+                type="button"
+                data-delivered="${escapeHtml(p.id)}"
+                class="mt-4 w-full cursor-pointer rounded-2xl bg-emerald-500 py-4 text-sm font-extrabold text-black uppercase shadow-lg hover:bg-emerald-400"
+              >
+                ✔ Marcar como Entregado
+              </button>
+            </article>
+          `;
+        })
+        .join('');
+    } catch (err: any) {
+      listEl.innerHTML = `<p class="text-sm text-red-400">${escapeHtml(err.message)}</p>`;
+    }
   }
 
   document.getElementById('cadete-orders-list')?.addEventListener('click', async (e) => {
@@ -337,12 +327,7 @@ if (rawSession) {
     if (!confirm('¿Confirmás que el pedido ya fue entregado al cliente?')) return;
 
     const orderId = btn.dataset.delivered!;
-    await adminApi({
-      table: 'pedidos',
-      action: 'update',
-      filters: [{ op: 'eq', col: 'id', val: orderId }],
-      payload: { estado: 'entregado' },
-    });
+    await cadeteApi({ action: 'mark_delivered', orderId });
     loadAssignedOrders(false);
   });
 </script>
