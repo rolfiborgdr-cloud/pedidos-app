@@ -394,7 +394,7 @@ if (!local) {
 
   const formatMoney = (n: number) => '$' + Number(n).toLocaleString('es-AR');
 
- function slugifyNombre(nombre: string): string {
+  function slugifyNombre(nombre: string): string {
     return nombre
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -403,14 +403,14 @@ if (!local) {
       .replace(/^-+|-+$/g, '');
   }
 
-  // Control manual: 1 línea por producto (izquierda: nombre en Supabase sin tildes ni mayúsculas | derecha: archivo en public/productos/)
+  // Control manual de imágenes (1 línea por producto dentro de pedidos-app/public/productos/)
   const PRODUCT_IMAGES: Record<string, string> = {
-    // Empanadas
+    // === EMPANADAS ===
     'jamon-y-queso': '/productos/jamon-y-queso.png',
     'carne': '/productos/carne.png',
     'empaburger': '/productos/empaburger.png',
 
-    // Hamburguesas
+    // === HAMBURGUESAS ===
     'criolla': '/productos/criolla.png',
     'onion': '/productos/onion.png',
     'doble-queso': '/productos/doble-queso.png',
@@ -419,7 +419,7 @@ if (!local) {
     'doble-huevo': '/productos/doble-huevo.png',
     'triple-bacon': '/productos/triple-bacon.png',
 
-    // Pizzas
+    // === PIZZAS ===
     'mozzarella': '/productos/mozzarella.png',
     'mozzarella-con-jamon': '/productos/mozzarella-con-jamon.png',
     'fugazzeta': '/productos/fugazzeta.png',
@@ -432,16 +432,50 @@ if (!local) {
     'primavera': '/productos/primavera.png',
     'tomate-y-morron': '/productos/tomate-y-morron.png',
 
-    // Papas Fritas
+    // === PAPAS FRITAS ===
     'clasicas': '/productos/papas-clasicas.png',
     'gratinadas': '/productos/papas-gratinadas.png',
     'de-la-casa': '/productos/papas-de-la-casa.png',
+
+    // === BEBIDAS SIN ALCOHOL ===
+    'coca-cola-lata-354-ml': '/productos/coca-cola-lata-354-ml.png',
+    'coca-cola-500-ml': '/productos/coca-cola-500-ml.png',
+    'coca-cola-1-5-l': '/productos/coca-cola-1-5-l.png',
+    'coca-cola-zero-1-5-l': '/productos/coca-cola-zero-1-5-l.png',
+    'coca-cola-2-25-l': '/productos/coca-cola-2-25-l.png',
+    'coca-cola-zero-2-25-l': '/productos/coca-cola-zero-2-25-l.png',
+    'sprite-lata-354-ml': '/productos/sprite-lata-354-ml.png',
+    'sprite-500-ml': '/productos/sprite-500-ml.png',
+    'sprite-1-5-l': '/productos/sprite-1-5-l.png',
+    'sprite-2-25-l': '/productos/sprite-2-25-l.png',
+    'fanta-lata-354-ml': '/productos/fanta-lata-354-ml.png',
+    'fanta-500-ml': '/productos/fanta-500-ml.png',
+    'fanta-1-5-l': '/productos/fanta-1-5-l.png',
+    'fanta-manzana-2-5-l': '/productos/fanta-manzana-2-5-l.png',
+
+    // === CERVEZAS ===
+    'corona-porron-330-ml': '/productos/corona-porron-330-ml.png',
+    'corona-porron-330-ml-sin-alcohol': '/productos/corona-porron-330-ml-sin-alcohol.png',
+    'heineken-lata-473-ml': '/productos/heineken-lata-473-ml.png',
+    'amstel-lata-473-ml': '/productos/amstel-lata-473-ml.png',
+    'malta-375-ml': '/productos/malta-375-ml.png',
   };
 
   function getProductImageSrc(prod: Producto): string {
     if (prod.imagen_url) return prod.imagen_url;
     const slug = slugifyNombre(prod.nombre);
     return PRODUCT_IMAGES[slug] || `/productos/${slug}.png`;
+  }
+
+  function getCategoryFallbackEmoji(catNombre: string): string {
+    const n = catNombre.toLowerCase();
+    if (n.includes('cerveza')) return '🍺';
+    if (n.includes('bebida')) return '🥤';
+    if (n.includes('pizza')) return '🍕';
+    if (n.includes('hamburguesa')) return '🍔';
+    if (n.includes('empanada')) return '🥟';
+    if (n.includes('papa')) return '🍟';
+    return '🍽️';
   }
 
   function getArgentinaDayOfWeek(): number {
@@ -635,6 +669,8 @@ if (!local) {
     container.innerHTML = categoriasList
       .map((cat) => {
         const items = productosList.filter((p) => p.categoria_id === cat.id);
+        const fallbackEmoji = getCategoryFallbackEmoji(cat.nombre);
+
         return `
           <section id="cat-${cat.id}" class="scroll-mt-36">
             <div class="mb-4 flex items-center gap-3 border-b border-yellow-400/30 pb-2">
@@ -646,6 +682,7 @@ if (!local) {
                 .map((p) => {
                   const { ef, li, origEf, promo } = getProductUnitPrices(p, false);
                   const tieneDescuentoPromo = promo && ef < origEf;
+                  const tieneDoblePrecio = ef !== li;
                   const tieneMitad = Number(p.precio_mitad_efectivo) > 0;
                   const imgSrc = getProductImageSrc(p);
                   const qtyInCart = getProductCartQuantity(p.id);
@@ -664,16 +701,18 @@ if (!local) {
                             ${p.descripcion ? `<p class="mt-1 line-clamp-2 text-[11px] leading-snug text-neutral-400 sm:text-xs">${escapeHtml(p.descripcion)}</p>` : ''}
                           </div>
 
-                          <!-- Precio efectivo + Precio lista al costado -->
+                          <!-- Precio efectivo + Precio lista al costado (o precio único en bebidas) -->
                           <div class="mt-2.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
                             <div class="flex items-baseline gap-1">
                               <span class="text-base font-extrabold text-[#FACC15] sm:text-lg">${formatMoney(ef)}</span>
-                              <span class="text-[10px] font-bold text-yellow-200/80 uppercase">Efvo</span>
+                              ${tieneDoblePrecio ? `<span class="text-[10px] font-bold text-yellow-200/80 uppercase">Efvo</span>` : ''}
                               ${tieneDescuentoPromo ? `<span class="text-[11px] text-neutral-500 line-through">${formatMoney(origEf)}</span>` : ''}
                             </div>
-                            <span class="text-[11px] font-medium text-neutral-400">
-                              Lista: ${formatMoney(li)}
-                            </span>
+                            ${
+                              tieneDoblePrecio
+                                ? `<span class="text-[11px] font-medium text-neutral-400">Lista: ${formatMoney(li)}</span>`
+                                : ''
+                            }
                           </div>
                         </div>
 
@@ -688,7 +727,7 @@ if (!local) {
                               onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
                             />
                             <div class="hidden h-full w-full items-center justify-center bg-neutral-950 text-2xl opacity-35">
-                              🍽️
+                              ${fallbackEmoji}
                             </div>
                           </div>
 
