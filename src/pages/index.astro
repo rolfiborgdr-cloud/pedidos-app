@@ -280,20 +280,27 @@ import Layout from '../layouts/Layout.astro';
     btn.disabled = true;
     btn.textContent = 'Ingresando...';
 
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: dniToEmail(cleanDni),
-      password,
-    });
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: dniToEmail(cleanDni),
+        password,
+      });
 
-    if (error || !data.session) {
+      if (error || !data.session) {
+        btn.disabled = false;
+        btn.textContent = 'Entrar a pedir';
+        showAlert(error?.message || 'DNI o contraseña incorrectos.');
+        return;
+      }
+
+      btn.textContent = 'Entrando...';
+      sessionStorage.setItem('mozza_redirect_guard', String(Date.now()));
+      window.location.href = getTargetDestination();
+    } catch (err: any) {
       btn.disabled = false;
       btn.textContent = 'Entrar a pedir';
-      showAlert('DNI o contraseña incorrectos. Si aún no tenés cuenta, tocá "Registrarme".');
-      return;
+      showAlert('Error de conexión: ' + (err?.message || 'Verificá tu internet.'));
     }
-
-    sessionStorage.setItem('mozza_redirect_guard', String(Date.now()));
-    window.location.replace(getTargetDestination());
   });
 
   // REGISTRO

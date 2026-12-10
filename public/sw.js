@@ -1,19 +1,15 @@
-const CACHE_NAME = 'mozza-pwa-v7';
+const CACHE_NAME = 'mozza-pwa-v8';
 
-self.addEventListener('install', (event) => {
+self.addEventListener('install', () => {
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
   );
   self.clients.claim();
 });
 
-self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
-  event.respondWith(fetch(event.request));
-});
+// No interceptar peticiones para evitar servir bundles JS viejos tras un deploy
+self.addEventListener('fetch', () => {});
