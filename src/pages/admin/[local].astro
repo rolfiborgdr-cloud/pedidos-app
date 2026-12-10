@@ -1805,13 +1805,13 @@ if (rawSession) {
         const otherParts = parts.filter((pt) => !pt.startsWith('Nota:')).join(' • ');
 
         return `
-          <div style="border-bottom: 1px dotted #000; padding: 5px 0;">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 4px;">
-              <span style="font-size: 14px; font-weight: 900;">${Number(i.cantidad)}x ${escapeHtml(i.nombre_producto)}</span>
-              <span style="font-family: 'Courier New', monospace; font-size: 13px; font-weight: bold; white-space: nowrap;">${formatMoney(Number(i.precio_unitario) * Number(i.cantidad))}</span>
+          <div style="border-bottom: 1.5px dashed #000; padding: 7px 0;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 6px;">
+              <span style="font-size: 18px; font-weight: 900; line-height: 1.2;">${Number(i.cantidad)}x ${escapeHtml(i.nombre_producto)}</span>
+              <span style="font-family: 'Courier New', monospace; font-size: 14px; font-weight: bold; white-space: nowrap; padding-top: 2px;">${formatMoney(Number(i.precio_unitario) * Number(i.cantidad))}</span>
             </div>
-            ${otherParts ? `<div style="font-size: 12px; font-weight: bold; margin-top: 2px;">↳ ${escapeHtml(otherParts)}</div>` : ''}
-            ${notaPart ? `<div style="border: 1.5px solid #000; padding: 2px 4px; margin-top: 3px; font-size: 12px; font-weight: 900;">✏️ ${escapeHtml(notaPart)}</div>` : ''}
+            ${otherParts ? `<div style="font-size: 15px; font-weight: 800; line-height: 1.25; margin-top: 3px;">↳ ${escapeHtml(otherParts)}</div>` : ''}
+            ${notaPart ? `<div style="border: 2px solid #000; padding: 3px 5px; margin-top: 4px; font-size: 15px; font-weight: 900; line-height: 1.2;">✏️ ${escapeHtml(notaPart)}</div>` : ''}
           </div>
         `;
       })
@@ -1825,85 +1825,96 @@ if (rawSession) {
           ? `COBRAR EFECTIVO: ${formatMoney(totalNum)}`
           : `YA PAGADO (${formatMoney(totalNum)})`;
 
-    ticketEl.innerHTML = `
-      <div style="text-align: center; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 6px;">
-        <div style="font-size: 18px; font-weight: 900; letter-spacing: 1px;">${escapeHtml(localNombre.toUpperCase())}</div>
-        <div style="background: #000; color: #fff; font-size: 18px; font-weight: 900; padding: 3px 0; margin: 4px 0;">
-          PEDIDO #${Number(p.numero_pedido)}
+    const buildCopyHtml = (copyTitle: string, withCutBreak: boolean) => `
+      <div style="${withCutBreak ? 'page-break-after: always; padding-bottom: 4mm;' : ''}">
+        <div style="text-align: center; font-size: 11px; font-weight: 900; letter-spacing: 1px; border: 1.5px solid #000; padding: 2px; margin-bottom: 5px;">
+          ${copyTitle}
         </div>
-        <div style="font-size: 11px; font-weight: bold;">${fechaHora} hs</div>
-      </div>
 
-      <div style="text-align: center; border: 2px solid #000; padding: 4px; margin-bottom: 6px; font-size: 14px; font-weight: 900;">
-        ${isDelivery ? '🛵 DELIVERY' : '🏪 RETIRO EN LOCAL'}
-      </div>
-
-      <div style="background: #000; color: #fff; text-align: center; padding: 4px; margin-bottom: 6px; font-size: 13px; font-weight: 900;">
-        ⏱️ DEMORA: ${prepMins} MIN (APROX. ${horaAprox} HS)
-      </div>
-
-      ${
-        p.ticket_codigo
-          ? `<div style="border: 2px dashed #000; text-align: center; padding: 4px; margin-bottom: 6px; font-size: 12px; font-weight: 900;">
-               🎟️ CANJE TICKET: ${escapeHtml(p.ticket_codigo)}
-             </div>`
-          : ''
-      }
-
-      <div style="font-size: 12px; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 6px;">
-        <div><strong>CLIENTE:</strong> ${escapeHtml(p.clientes?.nombre || '')} ${escapeHtml(p.clientes?.apellido || '')}</div>
-        <div><strong>TEL:</strong> ${escapeHtml(p.clientes?.telefono || '')}</div>
-        ${p.cadetes?.nombre ? `<div><strong>CADETE:</strong> ${escapeHtml(p.cadetes.nombre)}</div>` : ''}
-        ${
-          p.direccion_texto
-            ? `<div style="margin-top: 4px; font-size: 13px; font-weight: 900;">📍 DIR: ${escapeHtml(p.direccion_texto)}</div>`
-            : ''
-        }
-        ${
-          p.notas
-            ? `<div style="border: 1.5px solid #000; padding: 4px; margin-top: 5px; font-weight: 900;">📝 NOTA: ${escapeHtml(p.notas)}</div>`
-            : ''
-        }
-      </div>
-
-      <div style="margin-bottom: 6px;">
-        <div style="font-size: 11px; font-weight: 900; text-transform: uppercase; border-bottom: 1px solid #000; padding-bottom: 2px;">
-          Detalle de Cocina
+        <div style="text-align: center; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 6px;">
+          <div style="font-size: 17px; font-weight: 900; letter-spacing: 1px;">${escapeHtml(localNombre.toUpperCase())}</div>
+          <div style="background: #000; color: #fff; font-size: 20px; font-weight: 900; padding: 3px 0; margin: 4px 0;">
+            PEDIDO #${Number(p.numero_pedido)}
+          </div>
+          <div style="font-size: 11px; font-weight: bold;">${fechaHora} hs</div>
         </div>
-        ${itemsRows}
-      </div>
 
-      <div style="font-size: 12px; border-top: 1px solid #000; padding-top: 4px;">
+        <div style="text-align: center; border: 2px solid #000; padding: 4px; margin-bottom: 6px; font-size: 15px; font-weight: 900;">
+          ${isDelivery ? '🛵 DELIVERY' : '🏪 RETIRO EN LOCAL'}
+        </div>
+
+        <div style="background: #000; color: #fff; text-align: center; padding: 4px; margin-bottom: 6px; font-size: 13px; font-weight: 900;">
+          ⏱️ DEMORA: ${prepMins} MIN (APROX. ${horaAprox} HS)
+        </div>
+
         ${
-          Number(p.costo_envio) > 0
-            ? `<div style="display: flex; justify-content: space-between; font-weight: bold;">
-                 <span>Envío:</span>
-                 <span style="font-family: 'Courier New', monospace;">${formatMoney(p.costo_envio)}</span>
+          p.ticket_codigo
+            ? `<div style="border: 2px dashed #000; text-align: center; padding: 4px; margin-bottom: 6px; font-size: 12px; font-weight: 900;">
+                 🎟️ CANJE TICKET: ${escapeHtml(p.ticket_codigo)}
                </div>`
             : ''
         }
-        ${
-          Number(p.monto_descuento_ticket) > 0
-            ? `<div style="display: flex; justify-content: space-between; font-weight: bold;">
-                 <span>Bonif. Ticket:</span>
-                 <span style="font-family: 'Courier New', monospace;">-${formatMoney(p.monto_descuento_ticket)}</span>
-               </div>`
-            : ''
-        }
-        <div style="display: flex; justify-content: space-between; font-weight: bold; margin-top: 2px;">
-          <span>Medio de pago:</span>
-          <span>${p.metodo_pago === 'efectivo' ? 'EFECTIVO' : 'VIRTUAL / MP'}</span>
+
+        <div style="font-size: 13px; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 6px;">
+          <div><strong>CLIENTE:</strong> ${escapeHtml(p.clientes?.nombre || '')} ${escapeHtml(p.clientes?.apellido || '')}</div>
+          <div><strong>TEL:</strong> ${escapeHtml(p.clientes?.telefono || '')}</div>
+          ${p.cadetes?.nombre ? `<div><strong>CADETE:</strong> ${escapeHtml(p.cadetes.nombre)}</div>` : ''}
+          ${
+            p.direccion_texto
+              ? `<div style="margin-top: 4px; font-size: 14px; font-weight: 900;">📍 DIR: ${escapeHtml(p.direccion_texto)}</div>`
+              : ''
+          }
+          ${
+            p.notas
+              ? `<div style="border: 2px solid #000; padding: 4px; margin-top: 5px; font-size: 14px; font-weight: 900;">📝 NOTA: ${escapeHtml(p.notas)}</div>`
+              : ''
+          }
         </div>
-      </div>
 
-      <div style="background: #000; color: #fff; text-align: center; padding: 6px 4px; margin-top: 6px; font-size: 15px; font-weight: 900;">
-        ${cobroTexto}
-      </div>
+        <div style="margin-bottom: 6px;">
+          <div style="font-size: 12px; font-weight: 900; text-transform: uppercase; border-bottom: 2px solid #000; padding-bottom: 2px;">
+            Detalle de Cocina
+          </div>
+          ${itemsRows}
+        </div>
 
-      <div style="text-align: center; font-size: 10px; margin-top: 8px; border-top: 1px dashed #000; padding-top: 4px;">
-        --- Comé Rico ---
+        <div style="font-size: 12px; border-top: 1px solid #000; padding-top: 4px;">
+          ${
+            Number(p.costo_envio) > 0
+              ? `<div style="display: flex; justify-content: space-between; font-weight: bold;">
+                   <span>Envío:</span>
+                   <span style="font-family: 'Courier New', monospace;">${formatMoney(p.costo_envio)}</span>
+                 </div>`
+              : ''
+          }
+          ${
+            Number(p.monto_descuento_ticket) > 0
+              ? `<div style="display: flex; justify-content: space-between; font-weight: bold;">
+                   <span>Bonif. Ticket:</span>
+                   <span style="font-family: 'Courier New', monospace;">-${formatMoney(p.monto_descuento_ticket)}</span>
+                 </div>`
+              : ''
+          }
+          <div style="display: flex; justify-content: space-between; font-weight: bold; margin-top: 2px;">
+            <span>Medio de pago:</span>
+            <span>${p.metodo_pago === 'efectivo' ? 'EFECTIVO' : 'VIRTUAL / MP'}</span>
+          </div>
+        </div>
+
+        <div style="background: #000; color: #fff; text-align: center; padding: 6px 4px; margin-top: 6px; font-size: 16px; font-weight: 900;">
+          ${cobroTexto}
+        </div>
+
+        <div style="text-align: center; font-size: 10px; margin-top: 8px; border-top: 1px dashed #000; padding-top: 4px;">
+          --- Comé Rico ---
+        </div>
+        ${withCutBreak ? `<div style="text-align: center; font-size: 10px; margin-top: 6px;">✂ - - - - - - - - - - - - - - - ✂</div>` : ''}
       </div>
     `;
+
+    ticketEl.innerHTML =
+      buildCopyHtml('COPIA 1 — COCINA', true) +
+      buildCopyHtml('COPIA 2 — MOSTRADOR / CADETE', false);
 
     ticketEl.classList.remove('hidden');
     window.print();
