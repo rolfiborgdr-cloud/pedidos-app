@@ -172,7 +172,7 @@ export const POST: APIRoute = async ({ request }) => {
       }
 
       const esMedia = rawItem.esMitad === true;
-      let basePrice = esMedia
+      const basePrice = esMedia
         ? Number(esEfectivo ? prod.precio_mitad_efectivo : prod.precio_mitad_lista)
         : Number(esEfectivo ? prod.precio_efectivo : prod.precio_lista);
 
@@ -182,15 +182,22 @@ export const POST: APIRoute = async ({ request }) => {
 
       // Aplicar promoción si corresponde (solo en unidades enteras)
       let totalLinea = basePrice * cant;
+      let promoNombreAplicada = '';
+
       if (!esMedia) {
-        const promoAplicable = promosHoy.find(
-          (pr) =>
-            pr.aplica_a === 'todo' ||
-            (pr.aplica_a === 'categoria' && pr.categoria_id === prod.categoria_id) ||
-            (pr.aplica_a === 'producto' && pr.producto_id === prod.id)
-        );
+        const promoAplicable =
+          promosHoy.find((pr) => pr.aplica_a === 'producto' && pr.producto_id === prod.id) ||
+          promosHoy.find((pr) => pr.aplica_a === 'categoria' && pr.categoria_id === prod.categoria_id) ||
+          promosHoy.find((pr) => pr.aplica_a === 'todo');
+
         if (promoAplicable) {
-          if (promoAplicable.tipo_descuento === 'porcentaje') {
+          promoNombreAplicada = promoAplicable.nombre || '';
+          if (promoAplicable.tipo_descuento === 'precio_fijo') {
+            const promoUnit = esEfectivo
+              ? Number(promoAplicable.precio_promo_efectivo ?? basePrice)
+              : Number(promoAplicable.precio_promo_lista ?? basePrice);
+            totalLinea = promoUnit * cant;
+          } else if (promoAplicable.tipo_descuento === 'porcentaje') {
             totalLinea = Math.round(totalLinea * (1 - Number(promoAplicable.valor) / 100));
           } else if (promoAplicable.tipo_descuento === 'monto_fijo') {
             totalLinea = Math.max(0, totalLinea - Number(promoAplicable.valor) * cant);
@@ -203,7 +210,10 @@ export const POST: APIRoute = async ({ request }) => {
 
       const unitarioFinal = Math.round(totalLinea / cant);
       const varianteBase = rawItem.variante ? String(rawItem.variante).trim().slice(0, 80) : '';
-      const varianteFinal = [varianteBase, notaItem ? `(${notaItem})` : ''].filter(Boolean).join(' ') || null;
+      const varianteFinal =
+        [varianteBase, notaItem ? `(${notaItem})` : '', promoNombreAplicada ? `Promo: ${promoNombreAplicada}` : '']
+          .filter(Boolean)
+          .join(' • ') || null;
 
       subtotalItems += unitarioFinal * cant;
       itemsParaInsertar.push({
@@ -302,7 +312,7 @@ export const POST: APIRoute = async ({ request }) => {
         direccion_lat: tipoEntrega === 'delivery' && typeof direccionLat === 'number' ? direccionLat : null,
         direccion_lng: tipoEntrega === 'delivery' && typeof direccionLng === 'number' ? direccionLng : null,
         costo_envio: costoEnvio,
-        hora_entrega: horaEntrega ? String(horaEntrega).slice(0, 40) : 'Lo antes posible',
+        hora_entrega: horaEntrega ? String(horaEntrega).slice(0, 40) : 'Confirmado por el local',
         notas: notas ? String(notas).trim().slice(0, 300) : null,
         ticket_codigo: ticketValido ? ticketValido.codigo : null,
         monto_descuento_ticket: montoDescuentoTicket,
@@ -333,7 +343,13 @@ export const POST: APIRoute = async ({ request }) => {
     }
 
     return new Response(
-      JSON.stringify({ ok: true, pedidoId: nuevoPedido.id, numeroPedido: nuevoPedido.numero_pedido }),
+      JSON.stringify({
+        ok: true,
+        id: nuevoPedido.id,
+        pedidoId: nuevoPedido.id,
+        numero_pedido: nuevoPedido.numero_pedido,
+        numeroPedido: nuevoPedido.numero_pedido,
+      }),
       { status: 200 }
     );
   } catch (err) {
