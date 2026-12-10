@@ -19,6 +19,68 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     const body = await request.json();
     const { action, payload, targetLocalId } = body;
 
+    if (action === 'search_cliente') {
+      const cleanDni = String(body.dni || '').replace(/\D/g, '');
+      if (cleanDni.length < 7) {
+        return new Response(JSON.stringify({ error: 'Ingresá un DNI válido (7 u 8 dígitos).' }), { status: 400 });
+      }
+
+      const { data: cliente, error } = await supabaseAdmin
+        .from('clientes')
+        .select('id, dni, nombre, apellido, telefono, created_at')
+        .eq('dni', cleanDni)
+        .maybeSingle();
+
+      if (error) {
+        return new Response(JSON.stringify({ error: error.message }), { status: 400 });
+      }
+      if (!cliente) {
+        return new Response(JSON.stringify({ error: 'No existe ningún cliente registrado con ese DNI.' }), { status: 404 });
+      }
+
+      return new Response(JSON.stringify({ data: cliente }), { status: 200 });
+    }
+
+    if (action === 'update_cliente') {
+      const { clienteId, nombre, apellido, telefono, newPassword } = body;
+      if (!clienteId) {
+        return new Response(JSON.stringify({ error: 'Cliente inválido.' }), { status: 400 });
+      }
+
+      const updates: Record<string, string> = {};
+      if (nombre && String(nombre).trim()) updates.nombre = String(nombre).trim().slice(0, 60);
+      if (apellido && String(apellido).trim()) updates.apellido = String(apellido).trim().slice(0, 60);
+      if (telefono && String(telefono).trim()) updates.telefono = String(telefono).trim().slice(0, 40);
+
+      if (Object.keys(updates).length > 0) {
+        const { error: profErr } = await supabaseAdmin
+          .from('clientes')
+          .update(updates)
+          .eq('id', clienteId);
+
+        if (profErr) {
+          return new Response(JSON.stringify({ error: 'Error al actualizar datos: ' + profErr.message }), { status: 400 });
+        }
+      }
+
+      if (newPassword && String(newPassword).trim().length > 0) {
+        const cleanPass = String(newPassword).trim();
+        if (cleanPass.length < 6) {
+          return new Response(JSON.stringify({ error: 'La nueva contraseña debe tener al menos 6 caracteres.' }), { status: 400 });
+        }
+
+        const { error: authErr } = await supabaseAdmin.auth.admin.updateUserById(clienteId, {
+          password: cleanPass,
+        });
+
+        if (authErr) {
+          return new Response(JSON.stringify({ error: 'Error al cambiar clave en Auth: ' + authErr.message }), { status: 400 });
+        }
+      }
+
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }
+
     if (action === 'list_locales') {
       const { data, error } = await supabaseAdmin
         .from('locales')
@@ -119,69 +181,6 @@ export const POST: APIRoute = async ({ request, cookies }) => {
           },
         ]);
       }
-    if (action === 'search_cliente') {
-      const cleanDni = String(body.dni || '').replace(/\D/g, '');
-      if (cleanDni.length < 7) {
-        return new Response(JSON.stringify({ error: 'Ingresá un DNI válido (7 u 8 dígitos).' }), { status: 400 });
-      }
-
-      const { data: cliente, error } = await supabaseAdmin
-        .from('clientes')
-        .select('id, dni, nombre, apellido, telefono, created_at')
-        .eq('dni', cleanDni)
-        .maybeSingle();
-
-      if (error) {
-        return new Response(JSON.stringify({ error: error.message }), { status: 400 });
-      }
-      if (!cliente) {
-        return new Response(JSON.stringify({ error: 'No existe ningún cliente registrado con ese DNI.' }), { status: 404 });
-      }
-
-      return new Response(JSON.stringify({ data: cliente }), { status: 200 });
-    }
-
-    if (action === 'update_cliente') {
-      const { clienteId, nombre, apellido, telefono, newPassword } = body;
-      if (!clienteId) {
-        return new Response(JSON.stringify({ error: 'Cliente inválido.' }), { status: 400 });
-      }
-
-      // 1. Actualizar datos personales en public.clientes
-      const updates: Record<string, string> = {};
-      if (nombre && String(nombre).trim()) updates.nombre = String(nombre).trim().slice(0, 60);
-      if (apellido && String(apellido).trim()) updates.apellido = String(apellido).trim().slice(0, 60);
-      if (telefono && String(telefono).trim()) updates.telefono = String(telefono).trim().slice(0, 40);
-
-      if (Object.keys(updates).length > 0) {
-        const { error: profErr } = await supabaseAdmin
-          .from('clientes')
-          .update(updates)
-          .eq('id', clienteId);
-
-        if (profErr) {
-          return new Response(JSON.stringify({ error: 'Error al actualizar datos: ' + profErr.message }), { status: 400 });
-        }
-      }
-
-      // 2. Si se ingresó una contraseña nueva, blanquearla en Supabase Auth
-      if (newPassword && String(newPassword).trim().length > 0) {
-        const cleanPass = String(newPassword).trim();
-        if (cleanPass.length < 6) {
-          return new Response(JSON.stringify({ error: 'La nueva contraseña debe tener al menos 6 caracteres.' }), { status: 400 });
-        }
-
-        const { error: authErr } = await supabaseAdmin.auth.admin.updateUserById(clienteId, {
-          password: cleanPass,
-        });
-
-        if (authErr) {
-          return new Response(JSON.stringify({ error: 'Error al cambiar clave en Auth: ' + authErr.message }), { status: 400 });
-        }
-      }
-
-      return new Response(JSON.stringify({ ok: true }), { status: 200 });
-    }  
 
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
     }
