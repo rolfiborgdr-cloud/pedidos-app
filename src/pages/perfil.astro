@@ -116,7 +116,7 @@ import Layout from '../layouts/Layout.astro';
 </Layout>
 
 <script>
-  import { supabase } from '../lib/supabase';
+  import { supabase, escapeHtml } from '../lib/supabase';
 
   let userId = '';
   let pedidosCache: any[] = [];
@@ -201,6 +201,7 @@ import Layout from '../layouts/Layout.astro';
     initPerfilMap();
     await Promise.all([loadDirecciones(), loadMisPedidos()]);
     subscribeMyOrders();
+    setInterval(() => loadMisPedidos(), 15_000);
   }
 
   document.getElementById('btn-logout')?.addEventListener('click', async () => {
@@ -227,11 +228,11 @@ import Layout from '../layouts/Layout.astro';
         (d) => `
         <div class="flex items-center justify-between gap-2 rounded-2xl border border-neutral-800 bg-neutral-950/90 p-3.5 transition hover:border-yellow-400/40">
           <div>
-            <p class="text-xs font-extrabold text-yellow-300">${d.alias} ${d.lat ? '📍' : ''}</p>
-            <p class="text-xs text-white">${d.direccion}</p>
-            ${d.referencia ? `<p class="text-[11px] text-neutral-400">${d.referencia}</p>` : ''}
+            <p class="text-xs font-extrabold text-yellow-300">${escapeHtml(d.alias)} ${d.lat ? '📍' : ''}</p>
+            <p class="text-xs text-white">${escapeHtml(d.direccion)}</p>
+            ${d.referencia ? `<p class="text-[11px] text-neutral-400">${escapeHtml(d.referencia)}</p>` : ''}
           </div>
-          <button type="button" data-del-dir="${d.id}" class="cursor-pointer rounded-lg border border-neutral-800 px-2.5 py-1 text-[11px] text-neutral-400 hover:border-red-500/50 hover:text-red-400">
+          <button type="button" data-del-dir="${escapeHtml(d.id)}" class="cursor-pointer rounded-lg border border-neutral-800 px-2.5 py-1 text-[11px] text-neutral-400 hover:border-red-500/50 hover:text-red-400">
             ✕
           </button>
         </div>
@@ -282,13 +283,13 @@ import Layout from '../layouts/Layout.astro';
       case 'preparando':
         return `<span class="rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-extrabold text-emerald-300">👨‍🍳 En cocina / preparando</span>`;
       case 'en_camino':
-        return `<span class="rounded-full bg-sky-500/20 px-3 py-1 text-xs font-extrabold text-sky-300">🛵 En camino${cadeteNombre ? ` (${cadeteNombre})` : ''}</span>`;
+        return `<span class="rounded-full bg-sky-500/20 px-3 py-1 text-xs font-extrabold text-sky-300">🛵 En camino${cadeteNombre ? ` (${escapeHtml(cadeteNombre)})` : ''}</span>`;
       case 'entregado':
         return `<span class="rounded-full bg-neutral-800 px-3 py-1 text-xs font-bold text-neutral-300">✔ Entregado</span>`;
       case 'cancelado':
         return `<span class="rounded-full bg-red-500/20 px-3 py-1 text-xs font-bold text-red-300">✕ Cancelado</span>`;
       default:
-        return `<span class="rounded-full bg-neutral-800 px-3 py-1 text-xs text-neutral-300">${estado}</span>`;
+        return `<span class="rounded-full bg-neutral-800 px-3 py-1 text-xs text-neutral-300">${escapeHtml(estado)}</span>`;
     }
   }
 
@@ -324,11 +325,32 @@ import Layout from '../layouts/Layout.astro';
         const itemsHtml = (p.pedido_items || [])
           .map(
             (i: any) =>
-              `<li class="flex justify-between text-xs text-neutral-200"><span><strong class="text-yellow-300">${i.cantidad}x</strong> ${i.nombre_producto} ${i.variante ? `(${i.variante})` : ''}</span><span>${formatMoney(i.precio_unitario * i.cantidad)}</span></li>`
+              `<li class="flex justify-between text-xs text-neutral-200"><span><strong class="text-yellow-300">${Number(i.cantidad)}x</strong> ${escapeHtml(i.nombre_producto)} ${i.variante ? `(${escapeHtml(i.variante)})` : ''}</span><span>${formatMoney(Number(i.precio_unitario) * Number(i.cantidad))}</span></li>`
           )
           .join('');
 
         const isActive = ['pendiente', 'preparando', 'en_camino'].includes(p.estado);
+
+        const tiempoBanner =
+          p.tiempo_estimado_min && ['preparando', 'en_camino'].includes(p.estado)
+            ? (() => {
+                const baseMs = p.aceptado_at
+                  ? new Date(p.aceptado_at).getTime()
+                  : new Date(p.created_at).getTime();
+                const horaLlegada = new Date(baseMs + Number(p.tiempo_estimado_min) * 60000).toLocaleTimeString('es-AR', {
+                  timeZone: 'America/Argentina/Buenos_Aires',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                });
+                return `
+                  <div class="mb-3 rounded-xl border border-yellow-400/50 bg-yellow-400/15 px-3.5 py-2.5 text-xs font-extrabold text-yellow-300">
+                    ⏱️ Tiempo estimado por el local: ${Number(p.tiempo_estimado_min)} min (aprox. ${horaLlegada} hs)
+                  </div>
+                `;
+              })()
+            : p.estado === 'pendiente'
+              ? `<p class="mb-3 rounded-xl border border-neutral-800 bg-neutral-950/80 px-3 py-2 text-xs text-neutral-400">⏳ Aguardando confirmación del local para informarte el tiempo estimado...</p>`
+              : '';
 
         return `
           <article class="rounded-3xl border ${
@@ -338,11 +360,13 @@ import Layout from '../layouts/Layout.astro';
           } p-5 backdrop-blur-md">
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800/80 pb-2.5">
               <div>
-                <span class="font-mono text-base font-extrabold text-white">#${p.numero_pedido}</span>
-                <span class="ml-2 text-xs text-neutral-400">${p.locales?.nombre || ''} • ${fecha} hs</span>
+                <span class="font-mono text-base font-extrabold text-white">#${Number(p.numero_pedido)}</span>
+                <span class="ml-2 text-xs text-neutral-400">${escapeHtml(p.locales?.nombre || '')} • ${fecha} hs</span>
               </div>
               ${renderStatusBadge(p.estado, p.cadetes?.nombre)}
             </div>
+
+            ${tiempoBanner}
 
             <ul class="space-y-1.5 border-b border-neutral-800/80 pb-3">
               ${itemsHtml}
@@ -350,13 +374,13 @@ import Layout from '../layouts/Layout.astro';
 
             <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span class="text-[11px] font-semibold tracking-wider text-neutral-400 uppercase">${p.tipo_entrega} • ${p.metodo_pago}</span>
+                <span class="text-[11px] font-semibold tracking-wider text-neutral-400 uppercase">${escapeHtml(p.tipo_entrega)} • ${escapeHtml(p.metodo_pago)}</span>
                 <p class="text-lg font-extrabold text-[#FACC15]">${formatMoney(p.total)}</p>
               </div>
 
               ${
                 p.locales?.slug
-                  ? `<button type="button" data-repeat-order="${p.id}" class="cursor-pointer rounded-xl border border-yellow-400/50 bg-yellow-400/10 px-3.5 py-2 text-xs font-extrabold text-yellow-300 transition hover:bg-[#FACC15] hover:text-black">
+                  ? `<button type="button" data-repeat-order="${escapeHtml(p.id)}" class="cursor-pointer rounded-xl border border-yellow-400/50 bg-yellow-400/10 px-3.5 py-2 text-xs font-extrabold text-yellow-300 transition hover:bg-[#FACC15] hover:text-black">
                        🔄 Repetir pedido
                      </button>`
                   : ''

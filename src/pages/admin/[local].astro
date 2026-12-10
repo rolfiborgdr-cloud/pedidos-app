@@ -947,6 +947,8 @@ if (rawSession) {
   let activeSubFilter = 'all';
   let isInteractingWithSelect = false;
 
+  const selectedPrepTimes: Record<string, number> = {};
+  const PREP_OPTIONS = [15, 30, 45, 60];
   const formatMoney = (n: number) => '$' + Math.round(Number(n)).toLocaleString('es-AR');
   const DIAS_LABEL: Record<number, string> = { 0: 'Dom', 1: 'Lun', 2: 'Mar', 3: 'Mié', 4: 'Jue', 5: 'Vie', 6: 'Sáb' };
 
@@ -1611,10 +1613,41 @@ if (rawSession) {
 
     const safeId = escapeHtml(p.id);
 
+    const chosenMins = selectedPrepTimes[p.id] || Number(p.tiempo_estimado_min) || 30;
+    const estReadyStr =
+      p.tiempo_estimado_min && p.aceptado_at
+        ? new Date(new Date(p.aceptado_at).getTime() + Number(p.tiempo_estimado_min) * 60000).toLocaleTimeString('es-AR', {
+            timeZone: 'America/Argentina/Buenos_Aires',
+            hour: '2-digit',
+            minute: '2-digit',
+          })
+        : '';
+
     let actionButtons = '';
     if (isPending) {
+      const timePills = PREP_OPTIONS.map(
+        (m) => `
+          <button
+            type="button"
+            data-set-prep-time="${safeId}"
+            data-mins="${m}"
+            class="flex-1 cursor-pointer rounded-lg border py-1.5 text-xs font-extrabold transition ${
+              chosenMins === m
+                ? 'border-amber-400 bg-amber-400 text-black'
+                : 'border-neutral-700 bg-neutral-950 text-neutral-300 hover:border-amber-400/60'
+            }"
+          >
+            ${m} min
+          </button>
+        `
+      ).join('');
+
       actionButtons = `
-        <button type="button" data-accept-print="${safeId}" class="flex-1 cursor-pointer rounded-xl bg-emerald-500 py-3 text-xs font-extrabold text-black uppercase hover:bg-emerald-400">✓ Aceptar e Imprimir</button>
+        <div class="mb-2 w-full rounded-xl border border-neutral-800 bg-neutral-950/90 p-2.5">
+          <p class="mb-1.5 text-[11px] font-bold text-neutral-400 uppercase">⏱️ Tiempo estimado de entrega / retiro:</p>
+          <div class="flex gap-1.5">${timePills}</div>
+        </div>
+        <button type="button" data-accept-print="${safeId}" class="flex-1 cursor-pointer rounded-xl bg-emerald-500 py-3 text-xs font-extrabold text-black uppercase hover:bg-emerald-400">✓ Aceptar (${chosenMins}') e Imprimir</button>
         <button type="button" data-accept-only="${safeId}" class="cursor-pointer rounded-xl border border-neutral-700 px-3 py-3 text-xs font-bold text-neutral-300 hover:border-emerald-400">Aceptar</button>
         <button type="button" data-cancel="${safeId}" class="cursor-pointer rounded-xl border border-neutral-800 px-2.5 py-3 text-xs font-bold text-neutral-500 hover:border-red-500/50 hover:text-red-400" title="Cancelar pedido">✕</button>
       `;
@@ -1672,11 +1705,10 @@ if (rawSession) {
         <p class="text-xs font-semibold text-neutral-300">👤 ${cliente}</p>
         ${p.direccion_texto ? `<p class="mt-1 text-xs text-amber-200">📍 ${escapeHtml(p.direccion_texto)}</p>` : ''}
         ${
-          p.hora_entrega && p.hora_entrega !== 'Lo antes posible'
-            ? `<p class="mt-1 inline-block rounded-lg bg-amber-400/20 px-2.5 py-0.5 text-xs font-extrabold text-amber-300">🕒 Programado: ${escapeHtml(p.hora_entrega)}</p>`
+          p.tiempo_estimado_min
+            ? `<p class="mt-1 inline-block rounded-lg bg-amber-400/20 px-2.5 py-0.5 text-xs font-extrabold text-amber-300">⏱️ Demora asignada: ${Number(p.tiempo_estimado_min)} min${estReadyStr ? ` (aprox. ${estReadyStr} hs)` : ''}</p>`
             : ''
         }
-        ${
           p.ticket_codigo
             ? `<p class="mt-1.5 rounded-lg border border-pink-400/40 bg-pink-500/15 px-2.5 py-1 text-xs font-extrabold text-pink-300">🎟️ Ticket Canjeado: ${escapeHtml(p.ticket_codigo)} (-${formatMoney(p.monto_descuento_ticket || 0)})</p>`
             : ''
@@ -1756,8 +1788,14 @@ if (rawSession) {
     });
 
     const isDelivery = p.tipo_entrega === 'delivery';
-    const isProgramado = p.hora_entrega && p.hora_entrega !== 'Lo antes posible';
-
+    const prepMins = Number(p.tiempo_estimado_min) || 30;
+    const baseTimeMs = p.aceptado_at ? new Date(p.aceptado_at).getTime() : Date.now();
+    const horaAprox = new Date(baseTimeMs + prepMins * 60000).toLocaleTimeString('es-AR', {
+      timeZone: 'America/Argentina/Buenos_Aires',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    
     const itemsRows = (p.pedido_items || [])
       .map((i: any) => {
         const rawVar = String(i.variante || '');
@@ -1802,8 +1840,8 @@ if (rawSession) {
       ${
         isProgramado
           ? `<div style="background: #000; color: #fff; text-align: center; padding: 4px; margin-bottom: 6px; font-size: 13px; font-weight: 900;">
-               🕒 PROGRAMADO: ${escapeHtml(p.hora_entrega)}
-             </div>`
+        ⏱️ DEMORA: ${prepMins} MIN (APROX. ${horaAprox} HS)
+      </div>`
           : `<div style="font-size: 12px; font-weight: bold; margin-bottom: 4px;">ENTREGA: Lo antes posible</div>`
       }
 
@@ -1877,6 +1915,7 @@ if (rawSession) {
 
   views.pedidos.addEventListener('click', async (e) => {
     const target = e.target as HTMLElement;
+    const prepBtn = target.closest<HTMLElement>('[data-set-prep-time]');
     const acceptPrintId = target.dataset.acceptPrint;
     const acceptOnlyId = target.dataset.acceptOnly;
     const readySendId = target.dataset.readySend;
@@ -1884,25 +1923,44 @@ if (rawSession) {
     const finishId = target.dataset.finish;
     const cancelId = target.dataset.cancel;
 
+    if (prepBtn) {
+      const orderId = prepBtn.dataset.setPrepTime!;
+      selectedPrepTimes[orderId] = Number(prepBtn.dataset.mins || 30);
+      renderOrders();
+      return;
+    }
+
     if (acceptPrintId) {
+      const mins = selectedPrepTimes[acceptPrintId] || 30;
       await adminApi({
         table: 'pedidos',
         action: 'update',
         filters: [{ op: 'eq', col: 'id', val: acceptPrintId }],
-        payload: { estado: 'preparando' },
+        payload: {
+          estado: 'preparando',
+          tiempo_estimado_min: mins,
+          aceptado_at: new Date().toISOString(),
+        },
       });
       await loadOrders(false);
       printComanda(acceptPrintId);
     }
+
     if (acceptOnlyId) {
+      const mins = selectedPrepTimes[acceptOnlyId] || 30;
       await adminApi({
         table: 'pedidos',
         action: 'update',
         filters: [{ op: 'eq', col: 'id', val: acceptOnlyId }],
-        payload: { estado: 'preparando' },
+        payload: {
+          estado: 'preparando',
+          tiempo_estimado_min: mins,
+          aceptado_at: new Date().toISOString(),
+        },
       });
       await loadOrders(false);
     }
+
     if (readySendId) {
       await asignarCadeteAutomatico(readySendId);
     }
