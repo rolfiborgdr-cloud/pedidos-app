@@ -1,0 +1,28 @@
+---
+export const prerender = false;
+
+import { supabase } from '../lib/supabase';
+
+const { data: preferredLocal } = await supabase
+  .from('locales')
+  .select('slug')
+  .eq('slug', 'mozza')
+  .eq('activo', true)
+  .maybeSingle();
+
+let targetSlug = preferredLocal?.slug;
+
+if (!targetSlug) {
+  const { data: firstLocal } = await supabase
+    .from('locales')
+    .select('slug')
+    .eq('activo', true)
+    .order('created_at', { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  targetSlug = firstLocal?.slug;
+}
+
+return Astro.redirect(targetSlug ? `/${targetSlug}` : '/perfil');
+---
