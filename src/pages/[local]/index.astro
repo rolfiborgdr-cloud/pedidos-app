@@ -431,24 +431,52 @@ if (!local) {
   }
 
   // Inicialización con protección anti-bucle de sesión
-  async function init() {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
+  let initialized = false;
 
-    if (!session?.user) {
-      window.location.replace(`/?next=/${localSlug}`);
-      return;
-    }
+  async function startAppForUser(userId: string) {
+    if (initialized) return;
+    initialized = true;
+    currentUserId = userId;
 
-    currentUserId = session.user.id;
+    const { data: cliente } = await supabase
+      .from('clientes')
+      .select('nombre')
+      .eq('id', currentUserId)
+      .single();
 
-    const { data: cliente } = await supabase.from('clientes').select('nombre').eq('id', currentUserId).single();
     if (cliente) {
       (document.getElementById('user-badge') as HTMLElement).textContent = `👤 ${cliente.nombre}`;
     }
 
     await Promise.all([loadCatalogo(), loadDireccionesSelect()]);
+  }
+
+  async function init() {
+    // 1. Escuchar hidratación real de sesión de Supabase
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session?.user) {
+        authListener.subscription.unsubscribe();
+        startAppForUser(session.user.id);
+      } else if (event === 'SIGNED_OUT') {
+        window.location.replace(`/?next=/${localSlug}`);
+      }
+    });
+
+    // 2. Comprobación tras breve espera para permitir que localStorage termine de cargar
+    setTimeout(async () => {
+      if (initialized) return;
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (session?.user) {
+        authListener.subscription.unsubscribe();
+        startAppForUser(session.user.id);
+      } else {
+        authListener.subscription.unsubscribe();
+        window.location.replace(`/?next=/${localSlug}`);
+      }
+    }, 600);
   }
 
   async function loadCatalogo() {
