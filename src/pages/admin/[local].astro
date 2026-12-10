@@ -46,8 +46,8 @@ if (rawSession) {
         position: fixed;
         left: 0;
         top: 0;
-        width: 72mm;
-        padding: 3mm;
+        width: 80mm;
+        padding: 4mm;
         background: #ffffff !important;
         color: #000000 !important;
         font-family: monospace;
@@ -288,7 +288,7 @@ if (rawSession) {
             <div>
               <h2 class="text-lg font-extrabold text-white">🗺️ Mapa del Local y Radios de Envío</h2>
               <p class="text-xs text-neutral-400">
-                Hacé clic en el mapa (o arrastrá el pin) para ubicar tu local y visualizar los anillos y zonas de tarifas.
+                Hacé clic en el mapa (o arrastrá el pin) para ubicar tu local y visualizar los anillos de tarifas.
               </p>
             </div>
             <button
@@ -431,14 +431,7 @@ if (rawSession) {
       </div>
 
       <div class="rounded-3xl border border-neutral-800 bg-neutral-900/80 p-6">
-        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 class="text-lg font-extrabold text-white">🛵 Rendición por Cadete (Turno actual)</h3>
-            <p class="text-xs text-neutral-400">
-              Retención Mozza: <strong class="text-amber-300">$500 por envío</strong> • Efectivo: cadete rinde pedido + $500 • Virtual: Mozza paga envío - $500
-            </p>
-          </div>
-        </div>
+        <h3 class="mb-4 text-lg font-extrabold text-white">🛵 Rendición por Cadete (Turno actual)</h3>
         <div id="caja-cadetes-list" class="overflow-x-auto">
           <p class="text-sm text-neutral-500">Calculando envíos por repartidor...</p>
         </div>
@@ -680,7 +673,7 @@ if (rawSession) {
               <input
                 id="promo-nombre"
                 type="text"
-                placeholder="Ej: Jueves de Burgers 15% OFF"
+                placeholder="Ej: Martes de Doble Queso"
                 required
                 class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
               />
@@ -691,7 +684,7 @@ if (rawSession) {
               <input
                 id="promo-desc"
                 type="text"
-                placeholder="Ej: Descuento extra pagando en efectivo o virtual"
+                placeholder="Ej: $8.000 efectivo / $10.000 otros medios"
                 class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
               />
             </div>
@@ -718,29 +711,53 @@ if (rawSession) {
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Beneficio</label>
-                <select
-                  id="promo-tipo"
-                  class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
-                >
-                  <option value="porcentaje">% Descuento</option>
-                  <option value="monto_fijo">$ Descuento fijo</option>
-                  <option value="2x1">2x1 (llevá 2 pagá 1)</option>
-                </select>
-              </div>
+            <div>
+              <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Beneficio</label>
+              <select
+                id="promo-tipo"
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+              >
+                <option value="precio_fijo">💵 Precio Promocional Exacto (Efvo + Lista)</option>
+                <option value="porcentaje">% Descuento</option>
+                <option value="monto_fijo">$ Descuento fijo</option>
+                <option value="2x1">2x1 (llevá 2 pagá 1)</option>
+              </select>
+            </div>
 
-              <div id="box-promo-valor">
-                <label id="lbl-promo-valor" class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Porcentaje (%)</label>
+            <!-- Campos cuando es precio_fijo -->
+            <div id="box-promo-precio-fijo" class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="mb-1 block text-[11px] font-bold text-emerald-400 uppercase">Precio Efectivo ($)</label>
                 <input
-                  id="promo-valor"
+                  id="promo-precio-ef"
                   type="number"
-                  min="1"
-                  placeholder="Ej: 15"
-                  class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+                  min="0"
+                  placeholder="Ej: 8000"
+                  class="w-full rounded-xl border border-emerald-500/40 bg-neutral-950 px-3 py-2.5 text-sm font-bold text-white focus:border-emerald-400 focus:outline-none"
                 />
               </div>
+              <div>
+                <label class="mb-1 block text-[11px] font-bold text-amber-400 uppercase">Precio Lista ($)</label>
+                <input
+                  id="promo-precio-li"
+                  type="number"
+                  min="0"
+                  placeholder="Ej: 10000"
+                  class="w-full rounded-xl border border-amber-400/40 bg-neutral-950 px-3 py-2.5 text-sm font-bold text-white focus:border-amber-400 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <!-- Campo cuando es porcentaje o monto_fijo -->
+            <div id="box-promo-valor" class="hidden">
+              <label id="lbl-promo-valor" class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Porcentaje (%)</label>
+              <input
+                id="promo-valor"
+                type="number"
+                min="1"
+                placeholder="Ej: 15"
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+              />
             </div>
 
             <div>
@@ -749,9 +766,9 @@ if (rawSession) {
                 id="promo-aplica"
                 class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
               >
-                <option value="todo">Toda la carta</option>
-                <option value="categoria">Una categoría específica</option>
                 <option value="producto">Un producto específico</option>
+                <option value="categoria">Una categoría específica</option>
+                <option value="todo">Toda la carta</option>
               </select>
             </div>
 
@@ -763,7 +780,7 @@ if (rawSession) {
               ></select>
             </div>
 
-            <div id="box-promo-prod" class="hidden">
+            <div id="box-promo-prod">
               <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Elegí el producto</label>
               <select
                 id="promo-prod-select"
@@ -888,14 +905,12 @@ if (rawSession) {
     </section>
   </div>
 
-  <!-- Plantilla oculta de Comanda / Ticket de Cierre -->
+  <!-- Plantilla oculta de Comanda / Ticket de Cierre 80mm -->
   <div id="print-ticket" class="hidden print:block"></div>
 </Layout>
 
 <script>
   import { escapeHtml } from '../../lib/supabase';
-
-  const COMISION_ENVIO = 500;
 
   const pinScreen = document.getElementById('pin-screen')!;
   const adminPanel = document.getElementById('admin-panel')!;
@@ -1152,7 +1167,7 @@ if (rawSession) {
     if (!L) return;
 
     if (!adminMap) {
-      adminMap = L.map('admin-zonas-map').setView([localLat, localLng], 13);
+      adminMap = L.map('admin-zonas-map').setView([localLat, localLng], 14);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '© OpenStreetMap',
       }).addTo(adminMap);
@@ -1187,17 +1202,7 @@ if (rawSession) {
     adminCirclesLayer.clearLayers();
 
     for (const z of zonas) {
-      if (!z.activa) continue;
-      if (z.poligono && Array.isArray(z.poligono) && z.poligono.length >= 3) {
-        L.polygon(z.poligono, {
-          color: z.color || '#38BDF8',
-          fillColor: z.color || '#38BDF8',
-          fillOpacity: 0.16,
-          weight: 2,
-        })
-          .bindTooltip(`${escapeHtml(z.nombre)}: ${formatMoney(z.precio)}`)
-          .addTo(adminCirclesLayer);
-      } else if (z.radio_metros) {
+      if (z.activa && z.radio_metros) {
         L.circle([localLat, localLng], {
           radius: Number(z.radio_metros),
           color: z.color || '#38BDF8',
@@ -1230,7 +1235,7 @@ if (rawSession) {
     const zonas = await adminApi({
       table: 'zonas_envio',
       action: 'select',
-      orderBy: [{ col: 'precio', ascending: true }],
+      orderBy: [{ col: 'radio_metros', ascending: true }],
     });
 
     lastZonasCache = zonas || [];
@@ -1239,7 +1244,7 @@ if (rawSession) {
     if (lastZonasCache.length === 0) {
       listEl.innerHTML = `
         <div class="rounded-2xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-500">
-          Todavía no cargaste zonas de envío. Agregá la primera a la izquierda.
+          Todavía no cargaste anillos de envío. Agregá el primero a la izquierda.
         </div>
       `;
       return;
@@ -1256,11 +1261,7 @@ if (rawSession) {
             <div>
               <h4 class="font-bold text-white">${escapeHtml(z.nombre)}</h4>
               <p class="mt-0.5 text-xs text-neutral-400">
-                ${
-                  z.poligono
-                    ? `<span class="text-sky-300 font-semibold">Polígono barrial</span>`
-                    : `Hasta <strong class="text-sky-300">${Number(z.radio_metros) || '---'} m</strong> (${((Number(z.radio_metros) || 0) / 1000).toFixed(1)} km)`
-                }
+                Hasta <strong class="text-sky-300">${Number(z.radio_metros) || '---'} m</strong> (${((Number(z.radio_metros) || 0) / 1000).toFixed(1)} km)
               </p>
             </div>
           </div>
@@ -1802,7 +1803,7 @@ if (rawSession) {
   });
 
   // ==========================================
-  // 3. CAJA Y CIERRE DE TURNO (CON RENDICIÓN DE CADETES -$500)
+  // 3. CAJA Y CIERRE DE TURNO
   // ==========================================
   async function loadCajaData() {
     const openOrders = await adminApi({
@@ -1828,20 +1829,10 @@ if (rawSession) {
     let cantRetiro = 0;
 
     const prodMap = new Map<string, { nombre: string; variante: string; cantidad: number; subtotal: number }>();
-    const cadeteMap = new Map<
-      string,
-      {
-        nombre: string;
-        cantEfectivo: number;
-        cantVirtual: number;
-        comidaEfectivo: number;
-        enviosVirtualBruto: number;
-      }
-    >();
+    const cadeteMap = new Map<string, { nombre: string; envios: number; efectivoACobrar: number; totalEnvios: number }>();
 
     for (const p of validOrders) {
       const monto = Number(p.total) || 0;
-      const envio = Number(p.costo_envio) || 0;
       totalBonificadoTickets += Number(p.monto_descuento_ticket) || 0;
 
       if (p.metodo_pago === 'efectivo') totalEfectivo += monto;
@@ -1851,23 +1842,10 @@ if (rawSession) {
         cantDelivery++;
         const cadName = p.cadetes?.nombre || 'Sin cadete asignado';
         const cadKey = p.cadete_id || 'none';
-        const prevCad = cadeteMap.get(cadKey) || {
-          nombre: cadName,
-          cantEfectivo: 0,
-          cantVirtual: 0,
-          comidaEfectivo: 0,
-          enviosVirtualBruto: 0,
-        };
-
-        const soloComida = Math.max(0, monto - envio);
-        if (p.metodo_pago === 'efectivo') {
-          prevCad.cantEfectivo += 1;
-          prevCad.comidaEfectivo += soloComida;
-        } else {
-          prevCad.cantVirtual += 1;
-          prevCad.enviosVirtualBruto += envio;
-        }
-
+        const prevCad = cadeteMap.get(cadKey) || { nombre: cadName, envios: 0, efectivoACobrar: 0, totalEnvios: 0 };
+        prevCad.envios++;
+        if (p.metodo_pago === 'efectivo') prevCad.efectivoACobrar += monto;
+        prevCad.totalEnvios += Number(p.costo_envio) || 0;
         cadeteMap.set(cadKey, prevCad);
       } else {
         cantRetiro++;
@@ -1888,25 +1866,7 @@ if (rawSession) {
     }
 
     const detalleProductos = Array.from(prodMap.values()).sort((a, b) => b.cantidad - a.cantidad);
-    const detalleCadetes = Array.from(cadeteMap.values())
-      .map((c) => {
-        const totalEnvios = c.cantEfectivo + c.cantVirtual;
-        // 1. Mozza paga al cadete por envíos virtuales: envío - $500 por cada envío virtual
-        const pagaMozzaAlCadete = Math.max(0, c.enviosVirtualBruto - c.cantVirtual * COMISION_ENVIO);
-        // 2. Cadete paga a Mozza por envíos en efectivo: pedido (comida) + $500 por cada envío en efectivo
-        const pagaCadeteAMozza = c.comidaEfectivo + c.cantEfectivo * COMISION_ENVIO;
-        // Balance neto
-        const balanceNeto = pagaCadeteAMozza - pagaMozzaAlCadete;
-        return {
-          ...c,
-          totalEnvios,
-          pagaMozzaAlCadete,
-          pagaCadeteAMozza,
-          balanceNeto,
-        };
-      })
-      .sort((a, b) => b.totalEnvios - a.totalEnvios);
-
+    const detalleCadetes = Array.from(cadeteMap.values()).sort((a, b) => b.envios - a.envios);
     const fechaApertura = validOrders.length > 0 ? validOrders[0].created_at : new Date().toISOString();
 
     currentCajaSummary = {
@@ -1921,7 +1881,6 @@ if (rawSession) {
       cantRetiro,
       cantPedidos: validOrders.length,
       detalleProductos,
-      detalleCadetes,
     };
 
     (document.getElementById('stat-efectivo') as HTMLElement).textContent = formatMoney(totalEfectivo);
@@ -1949,10 +1908,9 @@ if (rawSession) {
           <thead>
             <tr class="border-b border-neutral-800 text-xs text-neutral-400 uppercase">
               <th class="pb-2">Cadete</th>
-              <th class="pb-2 text-center">Envíos (Efec / Virt)</th>
-              <th class="pb-2 text-right">Cobra Mozza (Efec + $500)</th>
-              <th class="pb-2 text-right">Paga Mozza (Virt - $500)</th>
-              <th class="pb-2 text-right">Balance Neto</th>
+              <th class="pb-2 text-center">Envíos</th>
+              <th class="pb-2 text-right">Efectivo a rendir</th>
+              <th class="pb-2 text-right">Acumulado envíos</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-neutral-800/60">
@@ -1960,28 +1918,10 @@ if (rawSession) {
               .map(
                 (c) => `
                 <tr>
-                  <td class="py-3 font-bold text-white">🛵 ${escapeHtml(c.nombre)}</td>
-                  <td class="py-3 text-center font-mono">
-                    <span class="font-extrabold text-white">${c.totalEnvios}</span>
-                    <span class="block text-[11px] text-neutral-400">💵 ${c.cantEfectivo} efec · 🏦 ${c.cantVirtual} virt</span>
-                  </td>
-                  <td class="py-3 text-right font-bold text-emerald-400">
-                    ${formatMoney(c.pagaCadeteAMozza)}
-                    <span class="block text-[11px] font-normal text-neutral-400">Pedido + ${formatMoney(c.cantEfectivo * COMISION_ENVIO)}</span>
-                  </td>
-                  <td class="py-3 text-right font-bold text-sky-400">
-                    ${formatMoney(c.pagaMozzaAlCadete)}
-                    <span class="block text-[11px] font-normal text-neutral-400">Envíos -${formatMoney(c.cantVirtual * COMISION_ENVIO)}</span>
-                  </td>
-                  <td class="py-3 text-right font-extrabold ${
-                    c.balanceNeto >= 0 ? 'text-amber-300' : 'text-rose-400'
-                  }">
-                    ${
-                      c.balanceNeto >= 0
-                        ? `+${formatMoney(c.balanceNeto)} a Mozza`
-                        : `-${formatMoney(Math.abs(c.balanceNeto))} al Cadete`
-                    }
-                  </td>
+                  <td class="py-2.5 font-bold text-white">${escapeHtml(c.nombre)}</td>
+                  <td class="py-2.5 text-center font-mono font-extrabold text-sky-400">${c.envios}</td>
+                  <td class="py-2.5 text-right font-bold text-emerald-400">${formatMoney(c.efectivoACobrar)}</td>
+                  <td class="py-2.5 text-right text-amber-300">${formatMoney(c.totalEnvios)}</td>
                 </tr>
               `
               )
@@ -2066,7 +2006,7 @@ if (rawSession) {
     }
   }
 
-  function printTicketCierre(c: any, cadetesDetalle: any[] = []) {
+  function printTicketCierre(c: any) {
     const ticketEl = document.getElementById('print-ticket')!;
     const fApertura = new Date(c.fecha_apertura).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     const fCierre = new Date(c.fecha_cierre).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -2081,31 +2021,6 @@ if (rawSession) {
         `
       )
       .join('');
-
-    const cadetesHtml =
-      cadetesDetalle.length > 0
-        ? `
-          <div style="font-size: 12px; border-bottom: 1px dashed #000; padding-bottom: 8px; margin-bottom: 8px;">
-            <div style="font-weight: bold; margin-bottom: 4px;">RENDICIÓN CADETES:</div>
-            ${cadetesDetalle
-              .map(
-                (cad: any) => `
-                <div style="margin-bottom: 6px; border-bottom: 1px dotted #999; padding-bottom: 4px;">
-                  <div><strong>${escapeHtml(cad.nombre)}</strong> (${cad.totalEnvios} env: ${cad.cantEfectivo} ef / ${cad.cantVirtual} virt)</div>
-                  <div style="display: flex; justify-content: space-between;"><span>Cobra Mozza (Ef+$500):</span><strong>${formatMoney(cad.pagaCadeteAMozza)}</strong></div>
-                  <div style="display: flex; justify-content: space-between;"><span>Paga Mozza (Virt-$500):</span><strong>${formatMoney(cad.pagaMozzaAlCadete)}</strong></div>
-                  <div style="display: flex; justify-content: space-between;"><span>Neto:</span><strong>${
-                    cad.balanceNeto >= 0
-                      ? `+${formatMoney(cad.balanceNeto)} a Mozza`
-                      : `-${formatMoney(Math.abs(cad.balanceNeto))} al Cadete`
-                  }</strong></div>
-                </div>
-              `
-              )
-              .join('')}
-          </div>
-        `
-        : '';
 
     ticketEl.innerHTML = `
       <div style="text-align: center; border-bottom: 1px dashed #000; padding-bottom: 8px; margin-bottom: 8px;">
@@ -2129,8 +2044,6 @@ if (rawSession) {
           <strong>TOTAL CAJA:</strong><strong>${formatMoney(c.total_general)}</strong>
         </div>
       </div>
-
-      ${cadetesHtml}
 
       <div style="font-size: 12px;">
         <div style="font-weight: bold; margin-bottom: 4px;">PRODUCTOS VENDIDOS:</div>
@@ -2164,7 +2077,6 @@ if (rawSession) {
 
     try {
       const nowIso = new Date().toISOString();
-      const cadetesSnap = currentCajaSummary.detalleCadetes || [];
 
       const cierre = await adminApi({
         table: 'cierres_caja',
@@ -2194,7 +2106,7 @@ if (rawSession) {
       btn.textContent = '🔒 Realizar Cierre de Caja e Imprimir';
 
       await Promise.all([loadCajaData(), loadOrders(false)]);
-      printTicketCierre(cierre, cadetesSnap);
+      printTicketCierre(cierre);
     } catch (err: any) {
       btn.disabled = false;
       btn.textContent = '🔒 Realizar Cierre de Caja e Imprimir';
@@ -2586,17 +2498,24 @@ if (rawSession) {
   });
 
   // ==========================================
-  // 6. PROMOCIONES POR DÍAS DE LA SEMANA
+  // 6. PROMOCIONES POR DÍAS DE LA SEMANA (CON PRECIO_FIJO)
   // ==========================================
   const promoTipoSelect = document.getElementById('promo-tipo') as HTMLSelectElement;
   const promoAplicaSelect = document.getElementById('promo-aplica') as HTMLSelectElement;
 
   promoTipoSelect.addEventListener('change', () => {
+    const boxPrecioFijo = document.getElementById('box-promo-precio-fijo')!;
     const boxValor = document.getElementById('box-promo-valor')!;
     const lblValor = document.getElementById('lbl-promo-valor')!;
-    if (promoTipoSelect.value === '2x1') {
+
+    if (promoTipoSelect.value === 'precio_fijo') {
+      boxPrecioFijo.classList.remove('hidden');
+      boxValor.classList.add('hidden');
+    } else if (promoTipoSelect.value === '2x1') {
+      boxPrecioFijo.classList.add('hidden');
       boxValor.classList.add('hidden');
     } else {
+      boxPrecioFijo.classList.add('hidden');
       boxValor.classList.remove('hidden');
       lblValor.textContent = promoTipoSelect.value === 'porcentaje' ? 'Porcentaje (%)' : 'Monto descuento ($)';
     }
@@ -2618,7 +2537,7 @@ if (rawSession) {
       adminApi({
         table: 'productos',
         action: 'select',
-        select: 'id, nombre',
+        select: 'id, nombre, precio_efectivo, precio_lista',
         orderBy: [{ col: 'nombre', ascending: true }],
       }),
       adminApi({
@@ -2635,7 +2554,10 @@ if (rawSession) {
 
     const prodSelect = document.getElementById('promo-prod-select') as HTMLSelectElement;
     prodSelect.innerHTML = (prods || [])
-      .map((p: any) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.nombre)}</option>`)
+      .map(
+        (p: any) =>
+          `<option value="${escapeHtml(p.id)}">${escapeHtml(p.nombre)} (Efvo: ${formatMoney(p.precio_efectivo)} / Lista: ${formatMoney(p.precio_lista)})</option>`
+      )
       .join('');
 
     const listEl = document.getElementById('promos-list')!;
@@ -2648,19 +2570,24 @@ if (rawSession) {
       .map((pr: any) => {
         const diasStr = (pr.dias_semana || []).map((d: number) => DIAS_LABEL[d]).join(', ') || 'Sin días';
         const badgeTipo =
-          pr.tipo_descuento === '2x1'
-            ? '2x1'
-            : pr.tipo_descuento === 'porcentaje'
-              ? `-${Number(pr.valor)}% OFF`
-              : `-${formatMoney(pr.valor)}`;
+          pr.tipo_descuento === 'precio_fijo'
+            ? `${formatMoney(pr.precio_promo_efectivo)} efvo / ${formatMoney(pr.precio_promo_lista)} lista`
+            : pr.tipo_descuento === '2x1'
+              ? '2x1'
+              : pr.tipo_descuento === 'porcentaje'
+                ? `-${Number(pr.valor)}% OFF`
+                : `-${formatMoney(pr.valor)}`;
+
+        const badgeColor =
+          pr.tipo_descuento === 'precio_fijo' ? 'bg-emerald-400 text-black' : 'bg-amber-400 text-black';
 
         return `
           <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border ${
             pr.activa ? 'border-amber-400/40 bg-neutral-900' : 'border-neutral-800 bg-neutral-950 opacity-60'
           } p-4">
             <div>
-              <div class="flex items-center gap-2">
-                <span class="rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-extrabold text-black uppercase">${badgeTipo}</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="rounded-full ${badgeColor} px-2.5 py-0.5 text-[11px] font-extrabold uppercase">${badgeTipo}</span>
                 <h3 class="font-bold text-white">${escapeHtml(pr.nombre)}</h3>
               </div>
               ${pr.descripcion ? `<p class="mt-1 text-xs text-neutral-400">${escapeHtml(pr.descripcion)}</p>` : ''}
@@ -2697,7 +2624,20 @@ if (rawSession) {
     }
 
     const tipo_descuento = promoTipoSelect.value;
-    const valor = tipo_descuento === '2x1' ? 0 : Number((document.getElementById('promo-valor') as HTMLInputElement).value || 0);
+    const precio_promo_efectivo =
+      tipo_descuento === 'precio_fijo' ? Number((document.getElementById('promo-precio-ef') as HTMLInputElement).value || 0) : null;
+    const precio_promo_lista =
+      tipo_descuento === 'precio_fijo' ? Number((document.getElementById('promo-precio-li') as HTMLInputElement).value || 0) : null;
+    const valor =
+      tipo_descuento === 'porcentaje' || tipo_descuento === 'monto_fijo'
+        ? Number((document.getElementById('promo-valor') as HTMLInputElement).value || 0)
+        : 0;
+
+    if (tipo_descuento === 'precio_fijo' && (!precio_promo_efectivo || !precio_promo_lista)) {
+      alert('Completá tanto el Precio Efectivo como el Precio Lista de la promoción.');
+      return;
+    }
+
     const aplica_a = promoAplicaSelect.value;
     const categoria_id = aplica_a === 'categoria' ? (document.getElementById('promo-cat-select') as HTMLSelectElement).value : null;
     const producto_id = aplica_a === 'producto' ? (document.getElementById('promo-prod-select') as HTMLSelectElement).value : null;
@@ -2712,6 +2652,8 @@ if (rawSession) {
           dias_semana: diasChecked,
           tipo_descuento,
           valor,
+          precio_promo_efectivo,
+          precio_promo_lista,
           aplica_a,
           categoria_id,
           producto_id,
@@ -2720,8 +2662,9 @@ if (rawSession) {
       });
       (e.target as HTMLFormElement).reset();
       document.getElementById('box-promo-cat')!.classList.add('hidden');
-      document.getElementById('box-promo-prod')!.classList.add('hidden');
-      document.getElementById('box-promo-valor')!.classList.remove('hidden');
+      document.getElementById('box-promo-prod')!.classList.remove('hidden');
+      document.getElementById('box-promo-precio-fijo')!.classList.remove('hidden');
+      document.getElementById('box-promo-valor')!.classList.add('hidden');
       loadPromosData();
     } catch (err: any) {
       alert('Error al guardar promoción: ' + err.message);
@@ -2870,6 +2813,7 @@ if (rawSession) {
       alert('Error al agregar producto: ' + err.message);
     }
   });
+
   views.carta.addEventListener('click', async (e) => {
     const target = e.target as HTMLElement;
     const toggleId = target.dataset.toggleStock;
