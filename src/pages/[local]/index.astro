@@ -8,7 +8,7 @@ const { local: slug } = Astro.params;
 
 const { data: local } = await supabase
   .from('locales')
-  .select('id, slug, nombre, lat, lng, horarios, alias_transferencia, titular_transferencia')
+  .select('id, slug, nombre, lat, lng, hora_apertura, hora_cierre, recepcion_activa, alias_transferencia, titular_transferencia')
   .eq('slug', slug)
   .eq('activo', true)
   .single();
