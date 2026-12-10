@@ -1178,7 +1178,18 @@ if (rawSession) {
     adminCirclesLayer.clearLayers();
 
     for (const z of zonas) {
-      if (z.activa && z.radio_metros) {
+      if (!z.activa) continue;
+
+      if (Array.isArray(z.poligono) && z.poligono.length > 0) {
+        L.polygon(z.poligono, {
+          color: z.color || '#38BDF8',
+          fillColor: z.color || '#38BDF8',
+          fillOpacity: 0.22,
+          weight: 2,
+        })
+          .bindTooltip(`${escapeHtml(z.nombre)}`)
+          .addTo(adminCirclesLayer);
+      } else if (z.radio_metros) {
         L.circle([localLat, localLng], {
           radius: Number(z.radio_metros),
           color: z.color || '#38BDF8',
@@ -1211,7 +1222,10 @@ if (rawSession) {
     const zonas = await adminApi({
       table: 'zonas_envio',
       action: 'select',
-      orderBy: [{ col: 'radio_metros', ascending: true }],
+      orderBy: [
+        { col: 'precio', ascending: true },
+        { col: 'orden', ascending: true },
+      ],
     });
 
     lastZonasCache = zonas || [];

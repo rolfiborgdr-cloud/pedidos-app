@@ -492,6 +492,7 @@ if (!local) {
     nombre: string;
     precio: number;
     radio_metros: number | null;
+    poligono?: number[][][] | null;
   }
 
   interface CartItem {
@@ -700,11 +701,11 @@ if (!local) {
   async function loadZonasSelect() {
     const { data: zonas } = await supabase
       .from('zonas_envio')
-      .select('id, nombre, precio, radio_metros')
+      .select('id, nombre, precio, radio_metros, poligono')
       .eq('local_id', localId)
       .eq('activa', true)
-      .order('radio_metros', { ascending: true, nullsFirst: false })
-      .order('precio', { ascending: true });
+      .order('precio', { ascending: true })
+      .order('orden', { ascending: true });
 
     zonasList = zonas || [];
     const boxZona = document.getElementById('box-zona-envio')!;
@@ -717,8 +718,26 @@ if (!local) {
 
     boxZona.classList.remove('hidden');
     selectZona.innerHTML = zonasList
-      .map((z) => `<option value="${z.id}">${z.nombre} (+${formatMoney(z.precio)})</option>`)
+      .map((z) => `<option value="${z.id}">${z.nombre}</option>`)
       .join('');
+  }
+
+  function isPointInPolygon(lat: number, lng: number, rings: number[][][]): boolean {
+    for (const ring of rings) {
+      let inside = false;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const yi = ring[i][0];
+        const xi = ring[i][1];
+        const yj = ring[j][0];
+        const xj = ring[j][1];
+
+        const intersect =
+          yi > lat !== yj > lat && lng < ((xj - xi) * (lat - yi)) / (yj - yi + 1e-12) + xi;
+        if (intersect) inside = !inside;
+      }
+      if (inside) return true;
+    }
+    return false;
   }
 
   function autoDetectZoneForSelectedAddress() {
@@ -740,6 +759,20 @@ if (!local) {
       return;
     }
 
+    // 1. Buscar coincidencia exacta dentro de los polígonos del mapa
+    const matchedPoly = zonasList.find(
+      (z) => Array.isArray(z.poligono) && z.poligono.length > 0 && isPointInPolygon(dirLat, dirLng, z.poligono)
+    );
+
+    if (matchedPoly) {
+      selectZona.value = matchedPoly.id;
+      autoBadge.textContent = `✓ Zona detectada en mapa`;
+      autoBadge.classList.remove('hidden');
+      renderCheckoutItems();
+      return;
+    }
+
+    // 2. Respaldo por radio en metros si no cae dentro de un polígono
     const distMeters = getDistanceMeters(localLat, localLng, dirLat, dirLng);
     const sortedZones = [...zonasList]
       .filter((z) => Number(z.radio_metros) > 0)
@@ -750,11 +783,11 @@ if (!local) {
       return;
     }
 
-    const matched =
+    const matchedRadius =
       sortedZones.find((z) => distMeters <= Number(z.radio_metros)) ||
       sortedZones[sortedZones.length - 1];
 
-    selectZona.value = matched.id;
+    selectZona.value = matchedRadius.id;
     autoBadge.textContent = `✓ A ${(distMeters / 1000).toFixed(1)} km del local`;
     autoBadge.classList.remove('hidden');
     renderCheckoutItems();
