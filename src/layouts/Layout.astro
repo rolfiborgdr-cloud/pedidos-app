@@ -190,14 +190,14 @@ const { title = 'Mozza | Pedidos Online' } = Astro.props;
         });
       })();
       // Ocultar splash screen apenas termina de cargar la pantalla
-window.addEventListener('load', () => {
-  const splash = document.getElementById('app-splash');
-  if (!splash) return;
-  setTimeout(() => {
-    splash.classList.add('opacity-0', 'pointer-events-none');
-    setTimeout(() => splash.remove(), 500);
-  }, 900);
-});
+      window.addEventListener('load', () => {
+        const splash = document.getElementById('app-splash');
+        if (!splash) return;
+        setTimeout(() => {
+          splash.classList.add('opacity-0', 'pointer-events-none');
+          setTimeout(() => splash.remove(), 500);
+        }, 900);
+      });
     </script>
   </body>
 </html>
