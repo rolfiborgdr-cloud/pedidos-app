@@ -1,0 +1,39 @@
+{
+  "name": "Mozza | Pedidos Online",
+  "short_name": "Mozza",
+  "description": "Pedí online en Mozza — Delivery y Take Away. Comé Rico.",
+  "start_url": "/mozza",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0D0D0D",
+  "theme_color": "#0D0D0D",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Pedir en Mozza",
+      "short_name": "Pedir",
+      "url": "/mozza",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Seguir mis pedidos",
+      "short_name": "Mis Pedidos",
+      "url": "/perfil",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
