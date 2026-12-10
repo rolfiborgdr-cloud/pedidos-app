@@ -51,6 +51,7 @@ if (rawSession) {
       }
       #pin-screen,
       #admin-panel,
+      #pos-modal,
       #pwa-install-banner {
         display: none !important;
       }
@@ -122,7 +123,7 @@ if (rawSession) {
         </span>
         <div>
           <h1 class="text-2xl font-extrabold text-white">Mostrador — {local.nombre}</h1>
-          <p class="text-xs text-neutral-400">Operación en vivo, cadetes, caja, estadísticas y tickets</p>
+          <p class="text-xs text-neutral-400">Operación en vivo, venta en mostrador, cadetes y caja</p>
         </div>
       </div>
 
@@ -201,7 +202,15 @@ if (rawSession) {
     <!-- ===================================================================== -->
     <main id="view-pedidos" class="mx-auto max-w-6xl space-y-5">
       <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neutral-800 bg-neutral-900/90 p-3">
-        <div class="relative min-w-[240px] flex-1">
+        <button
+          type="button"
+          id="btn-open-pos"
+          class="cursor-pointer rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-extrabold text-black uppercase shadow-md transition hover:bg-emerald-400"
+        >
+          + Nuevo Pedido Mostrador
+        </button>
+
+        <div class="relative min-w-[220px] flex-1">
           <input
             id="orders-search"
             type="search"
@@ -226,7 +235,7 @@ if (rawSession) {
       <div class="grid gap-8 lg:grid-cols-2">
         <section>
           <h2 class="mb-4 flex items-center gap-2 text-lg font-extrabold text-amber-400 uppercase">
-            ⏳ Nuevos por aceptar
+            ⏳ Nuevos por aceptar (Web)
             <span id="count-pendientes" class="rounded-full bg-amber-400 px-2.5 py-0.5 text-xs text-black">0</span>
           </h2>
           <div id="list-pendientes" class="space-y-4"></div>
@@ -919,6 +928,192 @@ if (rawSession) {
     </section>
   </div>
 
+  <!-- ======================================================================= -->
+  <!-- MODAL POS: NUEVO PEDIDO EN MOSTRADOR / TELÉFONO                         -->
+  <!-- ======================================================================= -->
+  <div
+    id="pos-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 p-2 backdrop-blur-sm sm:p-4"
+  >
+    <div class="flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-amber-400/40 bg-[#111111] shadow-2xl">
+      <div class="flex items-center justify-between border-b border-neutral-800 px-5 py-3.5">
+        <div>
+          <span class="text-[10px] font-extrabold tracking-wider text-emerald-400 uppercase">Venta Directa</span>
+          <h2 class="text-lg font-extrabold text-white">Nuevo Pedido en Mostrador / Teléfono</h2>
+        </div>
+        <button
+          type="button"
+          id="btn-close-pos"
+          class="cursor-pointer rounded-xl border border-neutral-700 px-3 py-1.5 text-xs font-bold text-neutral-300 hover:border-red-500 hover:text-red-300"
+        >
+          ✕ Cerrar
+        </button>
+      </div>
+
+      <div class="grid flex-1 overflow-y-auto lg:grid-cols-12">
+        <!-- Columna izquierda: Catálogo rápido -->
+        <div class="space-y-3 border-b border-neutral-800 p-4 lg:col-span-7 lg:border-r lg:border-b-0 lg:overflow-y-auto">
+          <div class="flex flex-wrap gap-2">
+            <input
+              id="pos-search-prod"
+              type="search"
+              placeholder="🔍 Buscar plato rápido..."
+              class="flex-1 rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+            />
+          </div>
+
+          <div id="pos-cat-pills" class="no-scrollbar flex gap-1.5 overflow-x-auto pb-1"></div>
+
+          <!-- Armador rápido Mitad y Mitad -->
+          <div id="pos-half-box" class="hidden rounded-2xl border border-amber-400/30 bg-neutral-950 p-3">
+            <p class="mb-2 text-[11px] font-extrabold text-amber-300 uppercase">🍕 Pizza Mitad y Mitad</p>
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <select id="pos-half-1" class="rounded-lg border border-neutral-700 bg-neutral-900 px-2.5 py-1.5 text-xs font-bold text-white"></select>
+              <select id="pos-half-2" class="rounded-lg border border-neutral-700 bg-neutral-900 px-2.5 py-1.5 text-xs font-bold text-white"></select>
+              <button
+                type="button"
+                id="btn-pos-add-half"
+                class="cursor-pointer rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-black uppercase hover:bg-amber-300"
+              >
+                + Mitad y Mitad
+              </button>
+            </div>
+          </div>
+
+          <div id="pos-products-grid" class="grid gap-2.5 sm:grid-cols-2">
+            <p class="text-xs text-neutral-500">Cargando carta...</p>
+          </div>
+        </div>
+
+        <!-- Columna derecha: Datos del cliente y resumen -->
+        <div class="flex flex-col justify-between space-y-4 bg-neutral-950/60 p-4 lg:col-span-5 lg:overflow-y-auto">
+          <div class="space-y-3">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="mb-1 block text-[11px] font-bold text-neutral-400 uppercase">Nombre cliente</label>
+                <input
+                  id="pos-cliente-nombre"
+                  type="text"
+                  placeholder="Ej: Juan / Mostrador"
+                  class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs font-bold text-white focus:border-amber-400 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-[11px] font-bold text-neutral-400 uppercase">Teléfono (opc.)</label>
+                <input
+                  id="pos-cliente-tel"
+                  type="tel"
+                  placeholder="3764..."
+                  class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <!-- Modalidad -->
+            <div>
+              <label class="mb-1 block text-[11px] font-bold text-neutral-400 uppercase">Modalidad</label>
+              <div class="grid grid-cols-2 gap-2">
+                <label id="pos-lbl-retiro" class="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-400 bg-amber-400/15 py-2 text-xs font-extrabold text-amber-300">
+                  <input type="radio" name="pos_entrega" value="retiro" checked class="hidden" />
+                  🏪 Retiro en local
+                </label>
+                <label id="pos-lbl-delivery" class="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-neutral-700 bg-neutral-950 py-2 text-xs font-bold text-neutral-400">
+                  <input type="radio" name="pos_entrega" value="delivery" class="hidden" />
+                  🛵 Delivery
+                </label>
+              </div>
+            </div>
+
+            <div id="pos-delivery-fields" class="hidden space-y-2 rounded-xl border border-sky-400/30 bg-sky-500/5 p-2.5">
+              <input
+                id="pos-direccion"
+                type="text"
+                placeholder="Calle y altura (Ej: Bolívar 1840)"
+                class="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-white focus:border-sky-400 focus:outline-none"
+              />
+              <select
+                id="pos-zona-select"
+                class="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs font-bold text-sky-300 focus:border-sky-400 focus:outline-none"
+              ></select>
+            </div>
+
+            <!-- Demora estimada -->
+            <div>
+              <label class="mb-1 block text-[11px] font-bold text-neutral-400 uppercase">⏱️ Demora estimada</label>
+              <div class="grid grid-cols-4 gap-1.5" id="pos-prep-pills">
+                {[15, 30, 45, 60].map((m) => (
+                  <button
+                    type="button"
+                    data-pos-mins={m}
+                    class:list={[
+                      'cursor-pointer rounded-lg border py-1.5 text-xs font-extrabold',
+                      m === 15
+                        ? 'border-amber-400 bg-amber-400 text-black'
+                        : 'border-neutral-700 bg-neutral-950 text-neutral-300',
+                    ]}
+                  >
+                    {m} min
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <!-- Medio de pago -->
+            <div>
+              <label class="mb-1 block text-[11px] font-bold text-neutral-400 uppercase">Medio de pago</label>
+              <div class="grid grid-cols-2 gap-2">
+                <label id="pos-lbl-ef" class="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-emerald-400 bg-emerald-500/15 py-2 text-xs font-extrabold text-emerald-300">
+                  <input type="radio" name="pos_pago" value="efectivo" checked class="hidden" />
+                  💵 Efectivo (-20%)
+                </label>
+                <label id="pos-lbl-vi" class="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-neutral-700 bg-neutral-950 py-2 text-xs font-bold text-neutral-400">
+                  <input type="radio" name="pos_pago" value="virtual" class="hidden" />
+                  💳 Lista / Transf
+                </label>
+              </div>
+            </div>
+
+            <input
+              id="pos-notas"
+              type="text"
+              placeholder="Nota general (ej: paga con $20.000)..."
+              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+            />
+
+            <!-- Lista de ítems cargados -->
+            <div id="pos-cart-list" class="max-h-48 space-y-2 overflow-y-auto rounded-2xl border border-neutral-800 bg-neutral-950 p-3">
+              <p class="text-center text-xs text-neutral-500">Seleccioná productos de la izquierda</p>
+            </div>
+          </div>
+
+          <div class="space-y-2.5 border-t border-neutral-800 pt-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-neutral-400 uppercase">Total Pedido</span>
+              <span id="pos-total-display" class="text-2xl font-extrabold text-amber-400">$0</span>
+            </div>
+
+            <div class="flex gap-2">
+              <button
+                type="button"
+                id="btn-pos-submit-print"
+                class="flex-1 cursor-pointer rounded-xl bg-emerald-500 py-3 text-xs font-extrabold text-black uppercase shadow hover:bg-emerald-400 disabled:opacity-50"
+              >
+                ✓ Crear e Imprimir (2 copias)
+              </button>
+              <button
+                type="button"
+                id="btn-pos-submit-only"
+                class="cursor-pointer rounded-xl border border-neutral-700 bg-neutral-900 px-3 py-3 text-xs font-bold text-neutral-300 hover:border-amber-400 disabled:opacity-50"
+              >
+                Solo cargar
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Plantilla oculta de Comanda / Ticket de Cierre 72mm -->
   <div id="print-ticket" class="hidden print:block"></div>
 </Layout>
@@ -949,6 +1144,24 @@ if (rawSession) {
 
   const selectedPrepTimes: Record<string, number> = {};
   const PREP_OPTIONS = [15, 30, 45, 60];
+
+  // Estado POS Mostrador
+  let posCatsCache: any[] = [];
+  let posProdsCache: any[] = [];
+  let posActiveCatId = 'all';
+  let posProdSearch = '';
+  let posPrepMins = 15;
+  let posCart: Array<{
+    key: string;
+    productoId: string;
+    half2ProductoId?: string;
+    nombre: string;
+    variante: string;
+    notaItem: string;
+    precioEfectivo: number;
+    precioLista: number;
+    cantidad: number;
+  }> = [];
 
   const formatMoney = (n: number) => '$' + Math.round(Number(n)).toLocaleString('es-AR');
   const DIAS_LABEL: Record<number, string> = { 0: 'Dom', 1: 'Lun', 2: 'Mar', 3: 'Mié', 4: 'Jue', 5: 'Vie', 6: 'Sáb' };
@@ -1065,6 +1278,420 @@ if (rawSession) {
 
     unlockPanel();
   });
+
+  // ==========================================
+  // 0. POS MOSTRADOR (TOMA DE PEDIDOS EN LOCAL)
+  // ==========================================
+  const posModal = document.getElementById('pos-modal')!;
+
+  function getPosMetodoPago(): 'efectivo' | 'virtual' {
+    const checked = document.querySelector<HTMLInputElement>('input[name="pos_pago"]:checked');
+    return checked?.value === 'virtual' ? 'virtual' : 'efectivo';
+  }
+
+  function getPosTipoEntrega(): 'retiro' | 'delivery' {
+    const checked = document.querySelector<HTMLInputElement>('input[name="pos_entrega"]:checked');
+    return checked?.value === 'delivery' ? 'delivery' : 'retiro';
+  }
+
+  async function openPosModal() {
+    posModal.classList.remove('hidden');
+    posModal.classList.add('flex');
+
+    const [cats, prods, zonas] = await Promise.all([
+      adminApi({
+        table: 'categorias',
+        action: 'select',
+        filters: [{ op: 'eq', col: 'activa', val: true }],
+        orderBy: [{ col: 'orden', ascending: true }],
+      }),
+      adminApi({
+        table: 'productos',
+        action: 'select',
+        filters: [{ op: 'eq', col: 'disponible', val: true }],
+        orderBy: [{ col: 'orden', ascending: true }],
+      }),
+      adminApi({
+        table: 'zonas_envio',
+        action: 'select',
+        filters: [{ op: 'eq', col: 'activa', val: true }],
+        orderBy: [{ col: 'precio', ascending: true }],
+      }),
+    ]);
+
+    posCatsCache = cats || [];
+    posProdsCache = prods || [];
+    lastZonasCache = zonas || [];
+
+    const zonaSelect = document.getElementById('pos-zona-select') as HTMLSelectElement;
+    zonaSelect.innerHTML =
+      `<option value="">Sin cargo de envío ($0)</option>` +
+      lastZonasCache.map((z: any) => `<option value="${escapeHtml(z.id)}">${escapeHtml(z.nombre)}</option>`).join('');
+
+    // Armador Mitad y Mitad en POS
+    const halfPizzas = posProdsCache.filter((p: any) => Number(p.precio_mitad_efectivo) > 0);
+    const halfBox = document.getElementById('pos-half-box')!;
+    if (halfPizzas.length >= 2) {
+      halfBox.classList.remove('hidden');
+      const opts = halfPizzas
+        .map((p: any) => `<option value="${escapeHtml(p.id)}">1/2 ${escapeHtml(p.nombre)}</option>`)
+        .join('');
+      const s1 = document.getElementById('pos-half-1') as HTMLSelectElement;
+      const s2 = document.getElementById('pos-half-2') as HTMLSelectElement;
+      s1.innerHTML = opts;
+      s2.innerHTML = opts;
+      s2.selectedIndex = 1;
+    } else {
+      halfBox.classList.add('hidden');
+    }
+
+    renderPosCats();
+    renderPosProducts();
+    renderPosCart();
+  }
+
+  function renderPosCats() {
+    const pillsEl = document.getElementById('pos-cat-pills')!;
+    const allCats = [{ id: 'all', nombre: 'Todas' }, ...posCatsCache];
+    pillsEl.innerHTML = allCats
+      .map(
+        (c: any) => `
+          <button
+            type="button"
+            data-pos-cat="${escapeHtml(c.id)}"
+            class="shrink-0 cursor-pointer rounded-full px-3 py-1 text-xs font-extrabold ${
+              posActiveCatId === c.id
+                ? 'bg-amber-400 text-black'
+                : 'border border-neutral-700 bg-neutral-950 text-neutral-300 hover:border-amber-400'
+            }"
+          >
+            ${escapeHtml(c.nombre)}
+          </button>
+        `
+      )
+      .join('');
+  }
+
+  function renderPosProducts() {
+    const grid = document.getElementById('pos-products-grid')!;
+    const filtered = posProdsCache.filter((p: any) => {
+      if (posActiveCatId !== 'all' && p.categoria_id !== posActiveCatId) return false;
+      if (posProdSearch && !String(p.nombre || '').toLowerCase().includes(posProdSearch)) return false;
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      grid.innerHTML = `<p class="text-xs text-neutral-500">No se encontraron productos.</p>`;
+      return;
+    }
+
+    grid.innerHTML = filtered
+      .map((p: any) => {
+        const tieneMitad = Number(p.precio_mitad_efectivo) > 0;
+        const opcionesHtml =
+          Array.isArray(p.opciones) && p.opciones.length > 0
+            ? `<select data-pos-opt="${escapeHtml(p.id)}" class="mt-2 w-full rounded-lg border border-neutral-700 bg-neutral-900 px-2 py-1 text-[11px] font-bold text-amber-300">
+                 ${p.opciones.map((op: string) => `<option value="${escapeHtml(op)}">${escapeHtml(op)}</option>`).join('')}
+               </select>`
+            : '';
+
+        return `
+          <div class="flex flex-col justify-between rounded-2xl border border-neutral-800 bg-neutral-950 p-3">
+            <div>
+              <p class="text-xs font-extrabold text-white">${escapeHtml(p.nombre)}</p>
+              <p class="mt-0.5 text-[11px] text-neutral-400">
+                Ef: <strong class="text-emerald-400">${formatMoney(p.precio_efectivo)}</strong> • Lista: ${formatMoney(p.precio_lista)}
+              </p>
+              ${opcionesHtml}
+            </div>
+            <div class="mt-2.5 flex gap-1.5">
+              ${
+                tieneMitad
+                  ? `<button type="button" data-pos-add="${escapeHtml(p.id)}" data-variante="1/2 Pizza" class="flex-1 cursor-pointer rounded-lg border border-amber-400/50 bg-amber-400/10 py-1.5 text-[11px] font-extrabold text-amber-300 hover:bg-amber-400/20">
+                       1/2 (${formatMoney(p.precio_mitad_efectivo)})
+                     </button>
+                     <button type="button" data-pos-add="${escapeHtml(p.id)}" data-variante="Entera" class="flex-1 cursor-pointer rounded-lg bg-amber-400 py-1.5 text-[11px] font-extrabold text-black hover:bg-amber-300">
+                       Entera
+                     </button>`
+                  : `<button type="button" data-pos-add="${escapeHtml(p.id)}" data-variante="" class="w-full cursor-pointer rounded-lg bg-amber-400 py-1.5 text-[11px] font-extrabold text-black uppercase hover:bg-amber-300">
+                       + Agregar
+                     </button>`
+              }
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function renderPosCart() {
+    const listEl = document.getElementById('pos-cart-list')!;
+    const totalEl = document.getElementById('pos-total-display')!;
+    const method = getPosMetodoPago();
+    const entrega = getPosTipoEntrega();
+
+    let envio = 0;
+    if (entrega === 'delivery') {
+      const zId = (document.getElementById('pos-zona-select') as HTMLSelectElement).value;
+      const zObj = lastZonasCache.find((z: any) => z.id === zId);
+      envio = zObj ? Number(zObj.precio || 0) : 0;
+    }
+
+    if (posCart.length === 0) {
+      listEl.innerHTML = `<p class="text-center text-xs text-neutral-500">Seleccioná productos de la izquierda</p>`;
+      totalEl.textContent = formatMoney(envio);
+      return;
+    }
+
+    let subtotal = 0;
+    listEl.innerHTML = posCart
+      .map((item, idx) => {
+        const unit = method === 'efectivo' ? item.precioEfectivo : item.precioLista;
+        const lineTotal = unit * item.cantidad;
+        subtotal += lineTotal;
+
+        return `
+          <div class="space-y-1 border-b border-neutral-800 pb-2 last:border-0 last:pb-0">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <div>
+                <span class="font-extrabold text-white">${item.cantidad}x ${escapeHtml(item.nombre)}</span>
+                ${item.variante ? `<span class="block text-[11px] text-amber-300">${escapeHtml(item.variante)}</span>` : ''}
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="font-mono font-bold text-emerald-400">${formatMoney(lineTotal)}</span>
+                <button type="button" data-pos-minus="${idx}" class="cursor-pointer rounded bg-neutral-800 px-2 py-0.5 font-bold text-white">-</button>
+                <button type="button" data-pos-plus="${idx}" class="cursor-pointer rounded bg-neutral-800 px-2 py-0.5 font-bold text-white">+</button>
+              </div>
+            </div>
+            <input
+              type="text"
+              data-pos-note="${idx}"
+              value="${escapeHtml(item.notaItem)}"
+              placeholder="Aclaración plato (ej: sin cebolla)..."
+              class="w-full rounded border border-neutral-800 bg-neutral-900 px-2 py-1 text-[11px] text-neutral-200 focus:border-amber-400 focus:outline-none"
+            />
+          </div>
+        `;
+      })
+      .join('');
+
+    totalEl.textContent = formatMoney(subtotal + envio);
+  }
+
+  document.getElementById('btn-open-pos')?.addEventListener('click', openPosModal);
+  document.getElementById('btn-close-pos')?.addEventListener('click', () => {
+    posModal.classList.add('hidden');
+    posModal.classList.remove('flex');
+  });
+
+  document.getElementById('pos-search-prod')?.addEventListener('input', (e) => {
+    posProdSearch = (e.target as HTMLInputElement).value.trim().toLowerCase();
+    renderPosProducts();
+  });
+
+  document.getElementById('pos-cat-pills')?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-pos-cat]');
+    if (!btn) return;
+    posActiveCatId = btn.dataset.posCat || 'all';
+    renderPosCats();
+    renderPosProducts();
+  });
+
+  document.getElementById('pos-products-grid')?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-pos-add]');
+    if (!btn) return;
+
+    const prodId = btn.dataset.posAdd!;
+    const prod = posProdsCache.find((p: any) => p.id === prodId);
+    if (!prod) return;
+
+    let variante = btn.dataset.variante || '';
+    if (!variante) {
+      const optSelect = document.querySelector<HTMLSelectElement>(`[data-pos-opt="${prodId}"]`);
+      if (optSelect) variante = optSelect.value;
+    }
+
+    const esMitad = variante === '1/2 Pizza';
+    const precioEfectivo =
+      esMitad && prod.precio_mitad_efectivo ? Number(prod.precio_mitad_efectivo) : Number(prod.precio_efectivo);
+    const precioLista =
+      esMitad && prod.precio_mitad_lista ? Number(prod.precio_mitad_lista) : Number(prod.precio_lista);
+
+    const existing = posCart.find((i) => i.productoId === prodId && !i.half2ProductoId && i.variante === variante && !i.notaItem);
+    if (existing) {
+      existing.cantidad++;
+    } else {
+      posCart.push({
+        key: `${prodId}-${variante}-${Date.now()}`,
+        productoId: prod.id,
+        nombre: prod.nombre,
+        variante,
+        notaItem: '',
+        precioEfectivo,
+        precioLista,
+        cantidad: 1,
+      });
+    }
+    renderPosCart();
+  });
+
+  document.getElementById('btn-pos-add-half')?.addEventListener('click', () => {
+    const s1 = document.getElementById('pos-half-1') as HTMLSelectElement;
+    const s2 = document.getElementById('pos-half-2') as HTMLSelectElement;
+    const p1 = posProdsCache.find((p: any) => p.id === s1.value);
+    const p2 = posProdsCache.find((p: any) => p.id === s2.value);
+    if (!p1 || !p2) return;
+
+    posCart.push({
+      key: `half-${p1.id}-${p2.id}-${Date.now()}`,
+      productoId: p1.id,
+      half2ProductoId: p2.id,
+      nombre: 'Pizza Mitad y Mitad',
+      variante: `1/2 ${p1.nombre} + 1/2 ${p2.nombre}`,
+      notaItem: '',
+      precioEfectivo: Number(p1.precio_mitad_efectivo || 0) + Number(p2.precio_mitad_efectivo || 0),
+      precioLista: Number(p1.precio_mitad_lista || 0) + Number(p2.precio_mitad_lista || 0),
+      cantidad: 1,
+    });
+    renderPosCart();
+  });
+
+  document.getElementById('pos-cart-list')?.addEventListener('click', (e) => {
+    const target = e.target as HTMLElement;
+    const plusIdx = target.dataset.posPlus;
+    const minusIdx = target.dataset.posMinus;
+    if (plusIdx !== undefined && posCart[Number(plusIdx)]) {
+      posCart[Number(plusIdx)].cantidad++;
+    }
+    if (minusIdx !== undefined && posCart[Number(minusIdx)]) {
+      const idx = Number(minusIdx);
+      posCart[idx].cantidad--;
+      if (posCart[idx].cantidad <= 0) posCart.splice(idx, 1);
+    }
+    renderPosCart();
+  });
+
+  document.getElementById('pos-cart-list')?.addEventListener('input', (e) => {
+    const input = e.target as HTMLInputElement;
+    const idx = input.dataset.posNote;
+    if (idx !== undefined && posCart[Number(idx)]) {
+      posCart[Number(idx)].notaItem = input.value;
+    }
+  });
+
+  document.querySelectorAll<HTMLInputElement>('input[name="pos_entrega"]').forEach((r) => {
+    r.addEventListener('change', () => {
+      const isDeliv = r.value === 'delivery';
+      document.getElementById('pos-delivery-fields')!.classList.toggle('hidden', !isDeliv);
+      document.getElementById('pos-lbl-retiro')!.className = !isDeliv
+        ? 'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-400 bg-amber-400/15 py-2 text-xs font-extrabold text-amber-300'
+        : 'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-neutral-700 bg-neutral-950 py-2 text-xs font-bold text-neutral-400';
+      document.getElementById('pos-lbl-delivery')!.className = isDeliv
+        ? 'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-sky-400 bg-sky-500/15 py-2 text-xs font-extrabold text-sky-300'
+        : 'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-neutral-700 bg-neutral-950 py-2 text-xs font-bold text-neutral-400';
+      renderPosCart();
+    });
+  });
+
+  document.getElementById('pos-zona-select')?.addEventListener('change', renderPosCart);
+
+  document.querySelectorAll<HTMLInputElement>('input[name="pos_pago"]').forEach((r) => {
+    r.addEventListener('change', () => {
+      const isEf = r.value === 'efectivo';
+      document.getElementById('pos-lbl-ef')!.className = isEf
+        ? 'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-emerald-400 bg-emerald-500/15 py-2 text-xs font-extrabold text-emerald-300'
+        : 'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-neutral-700 bg-neutral-950 py-2 text-xs font-bold text-neutral-400';
+      document.getElementById('pos-lbl-vi')!.className = !isEf
+        ? 'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-sky-400 bg-sky-500/15 py-2 text-xs font-extrabold text-sky-300'
+        : 'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-neutral-700 bg-neutral-950 py-2 text-xs font-bold text-neutral-400';
+      renderPosCart();
+    });
+  });
+
+  document.getElementById('pos-prep-pills')?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-pos-mins]');
+    if (!btn) return;
+    posPrepMins = Number(btn.dataset.posMins || 15);
+    document.querySelectorAll<HTMLButtonElement>('[data-pos-mins]').forEach((b) => {
+      b.className =
+        Number(b.dataset.posMins) === posPrepMins
+          ? 'cursor-pointer rounded-lg border border-amber-400 bg-amber-400 py-1.5 text-xs font-extrabold text-black'
+          : 'cursor-pointer rounded-lg border border-neutral-700 bg-neutral-950 py-1.5 text-xs font-extrabold text-neutral-300';
+    });
+  });
+
+  async function submitPosOrder(shouldPrint: boolean) {
+    if (posCart.length === 0) {
+      alert('Agregá al menos un producto al pedido.');
+      return;
+    }
+
+    const btnPrint = document.getElementById('btn-pos-submit-print') as HTMLButtonElement;
+    const btnOnly = document.getElementById('btn-pos-submit-only') as HTMLButtonElement;
+    btnPrint.disabled = true;
+    btnOnly.disabled = true;
+
+    try {
+      const clienteNombre = (document.getElementById('pos-cliente-nombre') as HTMLInputElement).value.trim();
+      const clienteTelefono = (document.getElementById('pos-cliente-tel') as HTMLInputElement).value.trim();
+      const tipoEntrega = getPosTipoEntrega();
+      const direccionTexto = (document.getElementById('pos-direccion') as HTMLInputElement).value.trim();
+      const zonaId = (document.getElementById('pos-zona-select') as HTMLSelectElement).value;
+      const metodoPago = getPosMetodoPago();
+      const notas = (document.getElementById('pos-notas') as HTMLInputElement).value.trim();
+
+      const res = await fetch('/api/admin/crear-pedido', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          localId,
+          clienteNombre,
+          clienteTelefono,
+          tipoEntrega,
+          direccionTexto,
+          zonaId,
+          metodoPago,
+          tiempoEstimadoMin: posPrepMins,
+          notas,
+          items: posCart.map((i) => ({
+            productoId: i.productoId,
+            half2ProductoId: i.half2ProductoId || null,
+            variante: i.variante,
+            notaItem: i.notaItem,
+            cantidad: i.cantidad,
+          })),
+        }),
+      });
+
+      const result = await res.json();
+      if (!res.ok || !result.ok) {
+        alert(result.error || 'Error al registrar pedido.');
+        return;
+      }
+
+      // Resetear formulario POS
+      posCart = [];
+      (document.getElementById('pos-cliente-nombre') as HTMLInputElement).value = '';
+      (document.getElementById('pos-cliente-tel') as HTMLInputElement).value = '';
+      (document.getElementById('pos-direccion') as HTMLInputElement).value = '';
+      (document.getElementById('pos-notas') as HTMLInputElement).value = '';
+      posModal.classList.add('hidden');
+      posModal.classList.remove('flex');
+
+      await loadOrders(false);
+      showToast(`✓ Pedido #${result.numero_pedido} cargado en cocina.`);
+
+      if (shouldPrint) {
+        printComanda(result.id);
+      }
+    } finally {
+      btnPrint.disabled = false;
+      btnOnly.disabled = false;
+    }
+  }
+
+  document.getElementById('btn-pos-submit-print')?.addEventListener('click', () => submitPosOrder(true));
+  document.getElementById('btn-pos-submit-only')?.addEventListener('click', () => submitPosOrder(false));
 
   // ==========================================
   // 1. GESTOR DE CADETES Y MAPA DE ENVÍOS
@@ -1596,7 +2223,7 @@ if (rawSession) {
     const hora = new Date(p.created_at).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
     const cliente = p.clientes
       ? `${escapeHtml(p.clientes.nombre)} ${escapeHtml(p.clientes.apellido)} (${escapeHtml(p.clientes.telefono)})`
-      : 'Cliente';
+      : `${escapeHtml(p.cliente_nombre_mostrador || 'Cliente Mostrador')}${p.cliente_telefono_mostrador ? ` (${escapeHtml(p.cliente_telefono_mostrador)})` : ''}`;
 
     const itemsHtml = (p.pedido_items || [])
       .map(
@@ -1690,6 +2317,11 @@ if (rawSession) {
           </div>
           <div class="flex items-center gap-1.5">
             ${
+              p.origen === 'mostrador'
+                ? `<span class="rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-extrabold text-amber-300 uppercase">Mostrador</span>`
+                : ''
+            }
+            ${
               p.estado === 'en_camino'
                 ? `<span class="rounded-full bg-sky-400 px-2.5 py-0.5 text-[11px] font-black text-black uppercase">En camino</span>`
                 : ''
@@ -1745,6 +2377,8 @@ if (rawSession) {
         o.clientes?.nombre,
         o.clientes?.apellido,
         o.clientes?.telefono,
+        o.cliente_nombre_mostrador,
+        o.cliente_telefono_mostrador,
         o.direccion_texto,
         o.cadetes?.nombre,
         o.ticket_codigo,
@@ -1768,7 +2402,7 @@ if (rawSession) {
     document.getElementById('list-pendientes')!.innerHTML =
       pendientes.length > 0
         ? pendientes.map((p) => renderCard(p, true)).join('')
-        : `<p class="rounded-2xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-500">No hay pedidos pendientes.</p>`;
+        : `<p class="rounded-2xl border border-dashed border-neutral-800 p-6 text-center text-sm text-neutral-500">No hay pedidos web pendientes.</p>`;
 
     document.getElementById('list-aceptados')!.innerHTML =
       aceptados.length > 0
@@ -1787,6 +2421,11 @@ if (rawSession) {
       hour: '2-digit',
       minute: '2-digit',
     });
+
+    const nombreClienteTicket = p.clientes
+      ? `${p.clientes.nombre || ''} ${p.clientes.apellido || ''}`.trim()
+      : p.cliente_nombre_mostrador || 'Cliente Mostrador';
+    const telClienteTicket = p.clientes?.telefono || p.cliente_telefono_mostrador || '';
 
     const isDelivery = p.tipo_entrega === 'delivery';
     const prepMins = Number(p.tiempo_estimado_min) || selectedPrepTimes[p.id] || 30;
@@ -1856,8 +2495,8 @@ if (rawSession) {
         }
 
         <div style="font-size: 13px; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 6px;">
-          <div><strong>CLIENTE:</strong> ${escapeHtml(p.clientes?.nombre || '')} ${escapeHtml(p.clientes?.apellido || '')}</div>
-          <div><strong>TEL:</strong> ${escapeHtml(p.clientes?.telefono || '')}</div>
+          <div><strong>CLIENTE:</strong> ${escapeHtml(nombreClienteTicket)}</div>
+          ${telClienteTicket ? `<div><strong>TEL:</strong> ${escapeHtml(telClienteTicket)}</div>` : ''}
           ${p.cadetes?.nombre ? `<div><strong>CADETE:</strong> ${escapeHtml(p.cadetes.nombre)}</div>` : ''}
           ${
             p.direccion_texto
