@@ -8,18 +8,18 @@
   "orientation": "portrait",
   "background_color": "#0D0D0D",
   "theme_color": "#0D0D0D",
-  "icons": [
+ "icons": [
     {
-      "src": "/icon-192.png",
+      "src": "/splash-mozza1.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "/icon-512.png",
+      "src": "/splash-mozza1.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "maskable"
     }
   ],
   "shortcuts": [
@@ -27,13 +27,13 @@
       "name": "Pedir en Mozza",
       "short_name": "Pedir",
       "url": "/mozza",
-      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/splash-mozza.png", "sizes": "192x192" }]
     },
     {
       "name": "Seguir mis pedidos",
       "short_name": "Mis Pedidos",
       "url": "/perfil",
-      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/splash-mozza.png", "sizes": "192x192" }]
     }
   ]
 }

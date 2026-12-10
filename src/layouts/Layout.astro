@@ -13,11 +13,18 @@ const { title = 'Mozza | Pedidos Online' } = Astro.props;
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0D0D0D" />
     <title>{title}</title>
+
+    <!-- Configuración PWA instalable -->
     <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#0D0D0D" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Mozza" />
     <link rel="icon" type="image/png" href="/splash-mozza1.png" />
     <link rel="apple-touch-icon" href="/splash-mozza1.png" />
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -44,15 +51,45 @@ const { title = 'Mozza | Pedidos Online' } = Astro.props;
       class="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(circle_at_top,rgba(250,204,21,0.11),transparent_55%)]"
     ></div>
 
-    <slot />
+    <!-- Banner discreto para instalar la App (Android/Chrome, iOS Safari y WebViews de IG/WPP) -->
+    <div
+      id="pwa-install-banner"
+      class="fixed top-3 left-1/2 z-50 hidden w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border border-yellow-400/60 bg-[#111111]/95 px-4 py-3 shadow-[0_10px_35px_rgba(0,0,0,0.85)] backdrop-blur-md"
+    >
+      <div class="flex items-center gap-3">
+        <img
+          src="/splash-mozza1.png"
+          alt="App Mozza"
+          class="h-10 w-10 shrink-0 rounded-xl border border-yellow-400/40 object-cover"
+        />
+        <div>
+          <p class="text-xs font-extrabold text-white">Instalá la App de Mozza</p>
+          <p id="pwa-install-desc" class="text-[11px] text-neutral-300">
+            Pedí más rápido desde tu pantalla de inicio
+          </p>
+        </div>
+      </div>
 
-    <script is:inline>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js').catch(() => {});
-        });
-      }
-    </script>
+      <div class="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          id="btn-pwa-install"
+          class="cursor-pointer rounded-xl bg-[#FACC15] px-3 py-1.5 text-xs font-extrabold text-black uppercase hover:bg-yellow-300"
+        >
+          Instalar
+        </button>
+        <button
+          type="button"
+          id="btn-pwa-dismiss"
+          aria-label="Cerrar aviso"
+          class="cursor-pointer rounded-lg px-2 py-1.5 text-xs font-bold text-neutral-400 hover:text-white"
+        >
+          ✕
+        </button>
+      </div>
+    </div>
+
+    <slot />
 
     <style is:global>
       html {
@@ -82,6 +119,83 @@ const { title = 'Mozza | Pedidos Online' } = Astro.props;
         border: 1.5px solid rgba(250, 204, 21, 0.32);
         box-shadow: 0 12px 40px rgba(0, 0, 0, 0.75), 0 0 28px rgba(250, 204, 21, 0.1);
       }
+
+      .no-scrollbar {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+      }
+      .no-scrollbar::-webkit-scrollbar {
+        display: none;
+      }
     </style>
+
+    <script is:inline>
+      // 1. Registrar Service Worker
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').catch(() => {});
+        });
+      }
+
+      // 2. Detección inteligente de instalación (Android, iOS y navegadores internos de IG/WPP)
+      (function () {
+        const banner = document.getElementById('pwa-install-banner');
+        const btnInstall = document.getElementById('btn-pwa-install');
+        const btnDismiss = document.getElementById('btn-pwa-dismiss');
+        const descEl = document.getElementById('pwa-install-desc');
+        if (!banner || !btnInstall || !btnDismiss || !descEl) return;
+
+        const isStandalone =
+          window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        const dismissedAt = Number(localStorage.getItem('mozza_pwa_dismissed') || '0');
+        if (isStandalone || Date.now() - dismissedAt < 3 * 24 * 60 * 60 * 1000) return;
+
+        const ua = navigator.userAgent || '';
+        const isInAppBrowser = /Instagram|FBAN|FBAV|WhatsApp/i.test(ua);
+        const isIos = /iphone|ipad|ipod/i.test(ua);
+        let deferredPrompt = null;
+
+        btnDismiss.addEventListener('click', () => {
+          localStorage.setItem('mozza_pwa_dismissed', String(Date.now()));
+          banner.classList.add('hidden');
+          banner.classList.remove('flex');
+        });
+
+        // Caso A: Abierto desde Instagram / Facebook / WhatsApp (WebView bloquea instalación)
+        if (isInAppBrowser) {
+          descEl.textContent = 'Tocá ⋮ arriba y elegí "Abrir en Chrome/Safari" para instalar';
+          btnInstall.classList.add('hidden');
+          banner.classList.remove('hidden');
+          banner.classList.add('flex');
+          return;
+        }
+
+        // Caso B: iPhone / iPad (Safari)
+        if (isIos) {
+          descEl.textContent = 'Tocá Compartir ⬆️ y luego "Agregar a inicio"';
+          btnInstall.classList.add('hidden');
+          banner.classList.remove('hidden');
+          banner.classList.add('flex');
+          return;
+        }
+
+        // Caso C: Android / Chrome con cartel nativo disponible
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferredPrompt = e;
+          banner.classList.remove('hidden');
+          banner.classList.add('flex');
+        });
+
+        btnInstall.addEventListener('click', async () => {
+          if (!deferredPrompt) return;
+          deferredPrompt.prompt();
+          await deferredPrompt.userChoice;
+          deferredPrompt = null;
+          banner.classList.add('hidden');
+          banner.classList.remove('flex');
+        });
+      })();
+    </script>
   </body>
 </html>
