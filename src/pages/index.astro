@@ -1,75 +1,61 @@
 ---
+export const prerender = false;
 import Layout from '../layouts/Layout.astro';
 ---
 
 <Layout title="Ingresar | Mozza Pedidos Online">
-  <main class="relative flex min-h-screen flex-col items-center justify-center px-4 py-10">
-    <!-- Cápsula Glass + Neón -->
-    <div class="w-full max-w-md rounded-[2.5rem] border-2 border-yellow-400/65 bg-black/80 p-6 shadow-[0_0_50px_rgba(250,204,21,0.22)] backdrop-blur-md sm:p-9">
-      <!-- Encabezado de marca -->
+  <main class="flex min-h-screen flex-col items-center justify-center px-4 py-10">
+    <div class="glass-panel w-full max-w-md rounded-3xl p-6 sm:p-8">
       <div class="mb-6 text-center">
-        <img
-          src="/logo-mozza.png"
-          alt="Mozza"
-          onerror="this.style.display='none'"
-          class="mx-auto -mt-4 -mb-6 w-48 sm:w-56"
-        />
-
-        <span class="inline-block rounded-full border border-yellow-400/40 bg-yellow-400/10 px-3.5 py-1 text-[11px] font-extrabold tracking-widest text-yellow-300 uppercase">
-          ⚡ Hasta 20% OFF en efectivo
+        <span class="inline-block rounded-full border border-yellow-400/30 bg-yellow-400/10 px-3 py-1 text-xs font-extrabold tracking-wider text-yellow-300 uppercase">
+          Acceso Rápido Clientes
         </span>
-
-        <h1 class="font-neon mt-3 text-3xl uppercase sm:text-4xl">
-          Tu cuenta
+        <h1 class="font-neon mt-3 text-2xl uppercase sm:text-3xl">
+          Tu cuenta para pedir
         </h1>
-        <p class="font-sub mt-1 text-xs font-semibold text-yellow-400/90 uppercase">
-          Comé Rico • Sin códigos al correo
+        <p class="mt-1 text-sm text-neutral-400">
+          Entrá con tu DNI y contraseña. Tu sesión queda guardada.
         </p>
       </div>
 
       <!-- Selector de pestañas -->
-      <div class="mb-6 grid grid-cols-2 gap-1.5 rounded-2xl border border-yellow-400/25 bg-neutral-950/90 p-1.5">
+      <div class="mb-6 grid grid-cols-2 gap-2 rounded-xl border border-neutral-800 bg-neutral-950 p-1.5">
         <button
           id="tab-login"
           type="button"
-          class="cursor-pointer rounded-xl bg-[#FACC15] py-2.5 text-xs font-extrabold tracking-wider text-black uppercase shadow-[0_0_16px_rgba(250,204,21,0.35)] transition"
+          class="cursor-pointer rounded-lg bg-[#FACC15] py-2 text-sm font-extrabold text-black transition"
         >
           Ingresar
         </button>
         <button
           id="tab-register"
           type="button"
-          class="cursor-pointer rounded-xl py-2.5 text-xs font-bold tracking-wider text-neutral-400 uppercase transition hover:text-yellow-200"
+          class="cursor-pointer rounded-lg py-2 text-sm font-semibold text-neutral-400 transition hover:text-white"
         >
           Registrarme
         </button>
       </div>
 
-      <!-- Mensaje de alerta -->
-      <div
-        id="auth-alert"
-        class="mb-4 hidden rounded-2xl border px-4 py-3 text-xs font-semibold"
-      ></div>
+      <div id="auth-alert" class="mb-4 hidden rounded-xl border px-4 py-3 text-sm font-medium"></div>
 
       <!-- FORMULARIO DE LOGIN -->
-      <form id="form-login" class="space-y-4">
+      <form id="form-login" action="javascript:void(0)" class="space-y-4">
         <div>
-          <label for="login-dni" class="mb-1.5 block text-[11px] font-bold tracking-wider text-yellow-300/90 uppercase">
+          <label for="login-dni" class="mb-1.5 block text-xs font-semibold tracking-wider text-neutral-300 uppercase">
             DNI (sin puntos)
           </label>
           <input
             id="login-dni"
             type="text"
             inputmode="numeric"
-            pattern="[0-9]{7,8}"
             placeholder="Ej: 38123456"
             required
-            class="w-full rounded-xl border border-neutral-800 bg-neutral-950/90 px-4 py-3 text-sm text-white placeholder-neutral-500 transition focus:border-[#FACC15] focus:outline-none"
+            class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
           />
         </div>
 
         <div>
-          <label for="login-password" class="mb-1.5 block text-[11px] font-bold tracking-wider text-yellow-300/90 uppercase">
+          <label for="login-password" class="mb-1.5 block text-xs font-semibold tracking-wider text-neutral-300 uppercase">
             Contraseña
           </label>
           <input
@@ -77,36 +63,25 @@ import Layout from '../layouts/Layout.astro';
             type="password"
             placeholder="Tu contraseña"
             required
-            class="w-full rounded-xl border border-neutral-800 bg-neutral-950/90 px-4 py-3 text-sm text-white placeholder-neutral-500 transition focus:border-[#FACC15] focus:outline-none"
+            class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
           />
         </div>
 
         <button
           id="btn-login"
           type="submit"
-          class="mt-2 w-full cursor-pointer rounded-xl bg-[#FACC15] py-3.5 text-sm font-extrabold tracking-wide text-black uppercase shadow-[0_0_22px_rgba(250,204,21,0.35)] transition hover:scale-[1.01] hover:bg-yellow-300 disabled:opacity-50"
+          class="mt-2 w-full cursor-pointer rounded-xl bg-[#FACC15] py-3.5 text-sm font-extrabold text-black uppercase shadow-lg transition hover:bg-yellow-300 disabled:opacity-50"
         >
-          🍔 Entrar a pedir
+          Entrar a pedir
         </button>
 
         <div class="pt-1 text-center">
           <a
-            id="link-forgot-pass"
-            href="https://wa.me/3758507458?text=Hola!%20Olvid%C3%A9%20mi%20contrase%C3%B1a%20para%20pedir%20en%20Mozza.%20Mi%20DNI%20es:%20"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="text-xs text-neutral-400 underline-offset-4 transition hover:text-yellow-300 hover:underline"
-          >
-            ¿Olvidaste tu contraseña? Pedí blanqueo por WhatsApp
-          </a>
-        </div>
-
-        <div class="pt-1 text-center">
-          <a
+            id="link-forgot-wsp"
             href="https://wa.me/5493764119633?text=Hola!%20Olvid%C3%A9%20mi%20contrase%C3%B1a%20para%20hacer%20pedidos%20online.%20Mi%20DNI%20es:%20"
             target="_blank"
             rel="noopener noreferrer"
-            class="text-xs text-neutral-400 underline-offset-4 transition hover:text-yellow-300 hover:underline"
+            class="text-xs text-neutral-400 underline-offset-4 hover:text-yellow-300 hover:underline"
           >
             ¿Olvidaste tu contraseña? Pedí blanqueo por WhatsApp
           </a>
@@ -114,25 +89,24 @@ import Layout from '../layouts/Layout.astro';
       </form>
 
       <!-- FORMULARIO DE REGISTRO -->
-      <form id="form-register" class="hidden space-y-3.5">
+      <form id="form-register" action="javascript:void(0)" class="hidden space-y-4">
         <div>
-          <label for="reg-dni" class="mb-1 block text-[11px] font-bold tracking-wider text-yellow-300/90 uppercase">
+          <label for="reg-dni" class="mb-1.5 block text-xs font-semibold tracking-wider text-neutral-300 uppercase">
             DNI (sin puntos)
           </label>
           <input
             id="reg-dni"
             type="text"
             inputmode="numeric"
-            pattern="[0-9]{7,8}"
             placeholder="Ej: 38123456"
             required
-            class="w-full rounded-xl border border-neutral-800 bg-neutral-950/90 px-4 py-2.5 text-sm text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
+            class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
           />
         </div>
 
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label for="reg-nombre" class="mb-1 block text-[11px] font-bold tracking-wider text-yellow-300/90 uppercase">
+            <label for="reg-nombre" class="mb-1.5 block text-xs font-semibold tracking-wider text-neutral-300 uppercase">
               Nombre
             </label>
             <input
@@ -140,12 +114,12 @@ import Layout from '../layouts/Layout.astro';
               type="text"
               placeholder="Ej: Juan"
               required
-              class="w-full rounded-xl border border-neutral-800 bg-neutral-950/90 px-3.5 py-2.5 text-sm text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
+              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
             />
           </div>
 
           <div>
-            <label for="reg-apellido" class="mb-1 block text-[11px] font-bold tracking-wider text-yellow-300/90 uppercase">
+            <label for="reg-apellido" class="mb-1.5 block text-xs font-semibold tracking-wider text-neutral-300 uppercase">
               Apellido
             </label>
             <input
@@ -153,13 +127,13 @@ import Layout from '../layouts/Layout.astro';
               type="text"
               placeholder="Ej: Pérez"
               required
-              class="w-full rounded-xl border border-neutral-800 bg-neutral-950/90 px-3.5 py-2.5 text-sm text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
+              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
             />
           </div>
         </div>
 
         <div>
-          <label for="reg-telefono" class="mb-1 block text-[11px] font-bold tracking-wider text-yellow-300/90 uppercase">
+          <label for="reg-telefono" class="mb-1.5 block text-xs font-semibold tracking-wider text-neutral-300 uppercase">
             Teléfono (WhatsApp)
           </label>
           <input
@@ -167,12 +141,12 @@ import Layout from '../layouts/Layout.astro';
             type="tel"
             placeholder="Ej: 3764123456"
             required
-            class="w-full rounded-xl border border-neutral-800 bg-neutral-950/90 px-4 py-2.5 text-sm text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
+            class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
           />
         </div>
 
         <div>
-          <label for="reg-password" class="mb-1 block text-[11px] font-bold tracking-wider text-yellow-300/90 uppercase">
+          <label for="reg-password" class="mb-1.5 block text-xs font-semibold tracking-wider text-neutral-300 uppercase">
             Creá una contraseña (mín. 6 caracteres)
           </label>
           <input
@@ -181,14 +155,14 @@ import Layout from '../layouts/Layout.astro';
             minlength="6"
             placeholder="Mínimo 6 caracteres"
             required
-            class="w-full rounded-xl border border-neutral-800 bg-neutral-950/90 px-4 py-2.5 text-sm text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
+            class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
           />
         </div>
 
         <button
           id="btn-register"
           type="submit"
-          class="mt-2 w-full cursor-pointer rounded-xl bg-[#FACC15] py-3.5 text-sm font-extrabold tracking-wide text-black uppercase shadow-[0_0_22px_rgba(250,204,21,0.35)] transition hover:scale-[1.01] hover:bg-yellow-300 disabled:opacity-50"
+          class="mt-2 w-full cursor-pointer rounded-xl bg-[#FACC15] py-3.5 text-sm font-extrabold text-black uppercase shadow-lg transition hover:bg-yellow-300 disabled:opacity-50"
         >
           Crear mi cuenta
         </button>
@@ -200,23 +174,16 @@ import Layout from '../layouts/Layout.astro';
 <script>
   import { supabase, dniToEmail } from '../lib/supabase';
 
-  const MY_PERSONAL_WSP = '5493764XXXXXX'; // Reemplazá por tu WhatsApp personal
-  const loginDniInput = document.getElementById('login-dni') as HTMLInputElement;
-  const forgotLink = document.getElementById('link-forgot-pass') as HTMLAnchorElement;
+  function getTargetDestination(): string {
+    const params = new URLSearchParams(window.location.search);
+    const next = params.get('next');
+    if (next && next.startsWith('/') && next !== '/' && !next.startsWith('//')) {
+      return next;
+    }
+    return '/mozza';
+  }
 
-  loginDniInput?.addEventListener('input', () => {
-    const dni = loginDniInput.value.replace(/\D/g, '');
-    const msg = encodeURIComponent(
-      `Hola! Olvidé mi contraseña para pedir en Mozza. Mi DNI es: ${dni}`
-    );
-    forgotLink.href = `https://wa.me/${MY_PERSONAL_WSP}?text=${msg}`;
-  });
-
-
-  const params = new URLSearchParams(window.location.search);
-  const nextUrl = params.get('next') || '/mozza';
-
-  // Verificar sesión real en servidor antes de redirigir (evita bucle infinito en móviles)
+  // Verificar sesión existente con freno anti-bucle
   (async function checkExistingSession() {
     const {
       data: { user },
@@ -225,23 +192,34 @@ import Layout from '../layouts/Layout.astro';
 
     if (error || !user) {
       await supabase.auth.signOut();
+      sessionStorage.removeItem('mozza_redirect_guard');
       return;
     }
 
-    const params = new URLSearchParams(window.location.search);
-    const nextUrl = params.get('next') || '/mozza';
-    if (nextUrl.startsWith('/') && nextUrl !== '/') {
-      window.location.replace(nextUrl);
+    // Freno: si ya redirigió hace menos de 5 segundos, frenar para no entrar en bucle
+    const lastRedirect = Number(sessionStorage.getItem('mozza_redirect_guard') || '0');
+    if (Date.now() - lastRedirect < 5000) {
+      sessionStorage.removeItem('mozza_redirect_guard');
+      return;
     }
+
+    sessionStorage.setItem('mozza_redirect_guard', String(Date.now()));
+    window.location.replace(getTargetDestination());
   })();
-  
-  checkExistingSession();
 
   const tabLogin = document.getElementById('tab-login') as HTMLButtonElement;
   const tabRegister = document.getElementById('tab-register') as HTMLButtonElement;
   const formLogin = document.getElementById('form-login') as HTMLFormElement;
   const formRegister = document.getElementById('form-register') as HTMLFormElement;
   const alertBox = document.getElementById('auth-alert') as HTMLDivElement;
+  const loginDniInput = document.getElementById('login-dni') as HTMLInputElement;
+  const forgotLink = document.getElementById('link-forgot-wsp') as HTMLAnchorElement;
+
+  loginDniInput?.addEventListener('input', () => {
+    const clean = loginDniInput.value.replace(/\D/g, '');
+    const msg = `Hola! Olvidé mi contraseña para hacer pedidos online. Mi DNI es: ${clean}`;
+    forgotLink.href = `https://wa.me/5493764119633?text=${encodeURIComponent(msg)}`;
+  });
 
   function showAlert(message: string, isError = true) {
     alertBox.textContent = message;
@@ -265,35 +243,34 @@ import Layout from '../layouts/Layout.astro';
     alertBox.classList.add('hidden');
   }
 
-  const activeTabClass =
-    'cursor-pointer rounded-xl bg-[#FACC15] py-2.5 text-xs font-extrabold tracking-wider text-black uppercase shadow-[0_0_16px_rgba(250,204,21,0.35)] transition';
-  const inactiveTabClass =
-    'cursor-pointer rounded-xl py-2.5 text-xs font-bold tracking-wider text-neutral-400 uppercase transition hover:text-yellow-200';
-
   tabLogin.addEventListener('click', () => {
     hideAlert();
-    tabLogin.className = activeTabClass;
-    tabRegister.className = inactiveTabClass;
+    tabLogin.classList.add('bg-[#FACC15]', 'text-black', 'font-extrabold');
+    tabLogin.classList.remove('text-neutral-400', 'font-semibold');
+    tabRegister.classList.remove('bg-[#FACC15]', 'text-black', 'font-extrabold');
+    tabRegister.classList.add('text-neutral-400', 'font-semibold');
     formLogin.classList.remove('hidden');
     formRegister.classList.add('hidden');
   });
 
   tabRegister.addEventListener('click', () => {
     hideAlert();
-    tabRegister.className = activeTabClass;
-    tabLogin.className = inactiveTabClass;
+    tabRegister.classList.add('bg-[#FACC15]', 'text-black', 'font-extrabold');
+    tabRegister.classList.remove('text-neutral-400', 'font-semibold');
+    tabLogin.classList.remove('bg-[#FACC15]', 'text-black', 'font-extrabold');
+    tabLogin.classList.add('text-neutral-400', 'font-semibold');
     formRegister.classList.remove('hidden');
     formLogin.classList.add('hidden');
   });
 
+  // LOGIN
   formLogin.addEventListener('submit', async (e) => {
     e.preventDefault();
     hideAlert();
 
     const btn = document.getElementById('btn-login') as HTMLButtonElement;
-    const rawDni = (document.getElementById('login-dni') as HTMLInputElement).value.trim();
+    const cleanDni = loginDniInput.value.replace(/\D/g, '');
     const password = (document.getElementById('login-password') as HTMLInputElement).value;
-    const cleanDni = rawDni.replace(/\D/g, '');
 
     if (cleanDni.length < 7) {
       showAlert('Ingresá un DNI válido (sin puntos).');
@@ -303,32 +280,33 @@ import Layout from '../layouts/Layout.astro';
     btn.disabled = true;
     btn.textContent = 'Ingresando...';
 
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email: dniToEmail(cleanDni),
       password,
     });
 
-    if (error) {
+    if (error || !data.session) {
       btn.disabled = false;
-      btn.textContent = '🍔 Entrar a pedir';
+      btn.textContent = 'Entrar a pedir';
       showAlert('DNI o contraseña incorrectos. Si aún no tenés cuenta, tocá "Registrarme".');
       return;
     }
 
-    window.location.href = nextUrl;
+    sessionStorage.setItem('mozza_redirect_guard', String(Date.now()));
+    window.location.replace(getTargetDestination());
   });
 
+  // REGISTRO
   formRegister.addEventListener('submit', async (e) => {
     e.preventDefault();
     hideAlert();
 
     const btn = document.getElementById('btn-register') as HTMLButtonElement;
-    const rawDni = (document.getElementById('reg-dni') as HTMLInputElement).value.trim();
+    const cleanDni = (document.getElementById('reg-dni') as HTMLInputElement).value.replace(/\D/g, '');
     const nombre = (document.getElementById('reg-nombre') as HTMLInputElement).value.trim();
     const apellido = (document.getElementById('reg-apellido') as HTMLInputElement).value.trim();
     const telefono = (document.getElementById('reg-telefono') as HTMLInputElement).value.trim();
     const password = (document.getElementById('reg-password') as HTMLInputElement).value;
-    const cleanDni = rawDni.replace(/\D/g, '');
 
     if (cleanDni.length < 7) {
       showAlert('Ingresá un DNI válido de 7 u 8 números (sin puntos).');
@@ -347,14 +325,14 @@ import Layout from '../layouts/Layout.astro';
       btn.disabled = false;
       btn.textContent = 'Crear mi cuenta';
       if (authError?.message.includes('already registered')) {
-        showAlert('Ese DNI ya está registrado. Probá iniciar sesión en la pestaña "Ingresar".');
+        showAlert('Ese DNI ya está registrado. Probá iniciar sesión en "Ingresar".');
       } else {
         showAlert(authError?.message || 'No se pudo crear la cuenta.');
       }
       return;
     }
 
-    const { error: profileError } = await supabase.from('clientes').insert({
+    await supabase.from('clientes').upsert({
       id: authData.user.id,
       dni: cleanDni,
       nombre,
@@ -362,16 +340,10 @@ import Layout from '../layouts/Layout.astro';
       telefono,
     });
 
-    if (profileError) {
-      btn.disabled = false;
-      btn.textContent = 'Crear mi cuenta';
-      showAlert('Cuenta creada, pero hubo un problema al guardar tus datos: ' + profileError.message);
-      return;
-    }
-
     showAlert('¡Cuenta creada con éxito! Entrando...', false);
+    sessionStorage.setItem('mozza_redirect_guard', String(Date.now()));
     setTimeout(() => {
-      window.location.href = nextUrl;
+      window.location.replace(getTargetDestination());
     }, 500);
   });
 </script>
