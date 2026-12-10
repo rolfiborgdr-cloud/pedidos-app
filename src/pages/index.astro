@@ -216,18 +216,7 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.
     return '/mozza';
   }
 
-  // Verificar sesión real contra servidor
-  (async function checkExistingSession() {
-    try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (session?.user) {
-        window.location.replace(getTargetDestination());
-      }
-    } catch {}
-  })();
-
+  // Sin redirección automática al cargar: cero posibilidad de bucle
   loginDniInput?.addEventListener('input', () => {
     const clean = loginDniInput.value.replace(/\D/g, '');
     const msg = `Hola! Olvidé mi contraseña para hacer pedidos online. Mi DNI es: ${clean}`;
@@ -285,7 +274,6 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.
       }
 
       btnLogin.textContent = 'Entrando...';
-      sessionStorage.setItem('mozza_redirect_guard', String(Date.now()));
       window.location.href = getTargetDestination();
     } catch (err: any) {
       btnLogin.disabled = false;
@@ -340,7 +328,6 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.
       });
 
       showAlert('¡Cuenta creada con éxito! Entrando...', false);
-      sessionStorage.setItem('mozza_redirect_guard', String(Date.now()));
       window.location.href = getTargetDestination();
     } catch (err: any) {
       btnRegister.disabled = false;
