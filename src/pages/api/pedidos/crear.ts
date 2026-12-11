@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { supabaseAdmin } from '../../../lib/supabaseAdmin';
+import { getValidMpToken } from '../../../lib/mercadopago';
 
 export const prerender = false;
 
@@ -331,7 +332,7 @@ export const POST: APIRoute = async ({ request }) => {
       totalFinal > 0;
 
     // Verificar token de MP antes de crear el pedido si va por tarjeta en delivery
-    const mpToken = import.meta.env.MP_ACCESS_TOKEN || process.env.MP_ACCESS_TOKEN;
+    const mpToken = requiereMP ? await getValidMpToken(localId) : null;
     if (requiereMP && !mpToken) {
       return new Response(
         JSON.stringify({
@@ -423,7 +424,7 @@ export const POST: APIRoute = async ({ request }) => {
           failure: `${siteUrl}/perfil?pago=fallo&pedido=${pedidoCreado.numero_pedido}`,
         },
         auto_return: 'approved',
-        notification_url: `${siteUrl}/api/mp/webhook`,
+        notification_url: `${siteUrl}/api/mp/webhook?localId=${encodeURIComponent(localId)}`,
       };
 
       const mpRes = await fetch('https://api.mercadopago.com/checkout/preferences', {
