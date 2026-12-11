@@ -8,7 +8,9 @@ const { local: slug } = Astro.params;
 
 const { data: local } = await supabase
   .from('locales')
-  .select('*')
+  .select(
+    'id, slug, nombre, lat, lng, hora_apertura, hora_cierre, recepcion_activa, alias_transferencia, titular_transferencia'
+  )
   .eq('slug', slug)
   .eq('activo', true)
   .single();
@@ -18,128 +20,148 @@ if (!local) {
 }
 ---
 
-<Layout title={`Pedir en ${local.nombre} | Mozza Online`}>
+<Layout title={`${local.nombre} | Hacer pedido`}>
   <div
     id="app-local"
     data-local-id={local.id}
     data-local-slug={local.slug}
     data-local-nombre={local.nombre}
-    data-local-lat={local.lat ?? ''}
-    data-local-lng={local.lng ?? ''}
-    data-local-alias={local.alias_transferencia ?? ''}
-    data-local-titular={local.titular_transferencia ?? ''}
-    class="min-h-screen pb-36"
+    data-local-lat={local.lat ?? -27.3671}
+    data-local-lng={local.lng ?? -55.8961}
+    data-apertura={local.hora_apertura || '20:00'}
+    data-cierre={local.hora_cierre || '23:59'}
+    data-recepcion={local.recepcion_activa ? '1' : '0'}
+    data-alias={local.alias_transferencia || ''}
+    data-titular={local.titular_transferencia || ''}
+    class="min-h-screen pb-32"
   >
-    <!-- Barra superior glass + neón -->
-    <header class="sticky top-0 z-30 border-b border-yellow-400/35 bg-[#0D0D0D]/85 shadow-[0_8px_30px_rgba(0,0,0,0.85)] backdrop-blur-md">
-      <div class="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
-        <div class="flex items-center gap-3">
+    <!-- Encabezado principal -->
+    <header class="sticky top-0 z-30 border-b border-yellow-400/20 bg-[#0D0D0D]/90 backdrop-blur-md">
+      <div class="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
+        <div class="flex items-center gap-3 min-w-0">
           <img
             src="/logo-mozza.png"
             alt={local.nombre}
+            class="h-10 w-auto shrink-0 object-contain drop-shadow-[0_0_12px_rgba(250,204,21,0.35)]"
             onerror="this.style.display='none'"
-            class="h-10 w-auto object-contain mix-blend-screen drop-shadow-[0_0_12px_rgba(250,204,21,0.35)]"
           />
-          <div>
-            <span class="font-sub block text-[10px] font-bold tracking-[0.22em] text-yellow-400 uppercase">
-              Pedido Online · Delivery & Take Away
-            </span>
-            <h1 class="font-neon text-xl tracking-wider uppercase sm:text-2xl">{local.nombre}</h1>
+          <div class="min-w-0">
+            <h1 class="font-neon truncate text-2xl uppercase leading-none sm:text-3xl">
+              {local.nombre}
+            </h1>
+            <p id="store-live-status" class="mt-0.5 truncate text-[11px] font-semibold text-emerald-400">
+              Verificando horario...
+            </p>
           </div>
         </div>
 
         <a
           href="/perfil"
           id="user-badge"
-          class="rounded-full border border-yellow-400/45 bg-black/70 px-4 py-2 text-xs font-extrabold tracking-wide text-yellow-200 shadow-[0_0_15px_rgba(250,204,21,0.12)] transition hover:border-yellow-300 hover:bg-yellow-400 hover:text-black"
+          class="shrink-0 rounded-xl border border-yellow-400/35 bg-neutral-900/90 px-3 py-2 text-xs font-bold text-yellow-200 transition hover:border-[#FACC15] hover:text-[#FACC15]"
         >
-          Mi Perfil
+          👤 Mi Perfil
         </a>
       </div>
 
-      <!-- Barra de navegación rápida de categorías -->
-      <div class="border-t border-yellow-400/15 bg-black/50 px-4 py-2.5">
-        <nav id="cat-nav" class="no-scrollbar mx-auto flex max-w-5xl items-center gap-2 overflow-x-auto sm:justify-center"></nav>
-      </div>
+      <!-- Barra de categorías -->
+      <nav
+        id="cat-nav"
+        class="no-scrollbar mx-auto flex max-w-3xl gap-2 overflow-x-auto px-4 pb-2.5 pt-1"
+      ></nav>
     </header>
 
-    <main class="mx-auto max-w-5xl px-4 pt-5">
-      <!-- Banner de Promos de Hoy -->
-      <div
-        id="promos-hoy-banner"
-        class="glass-panel mb-5 hidden rounded-3xl p-4 sm:p-5"
-      >
-        <div class="flex items-center gap-2">
-          <span class="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-yellow-400 shadow-[0_0_10px_#facc15]"></span>
-          <p class="font-sub text-xs font-extrabold tracking-widest text-yellow-300 uppercase">
-            Promos Activas de Hoy
-          </p>
-        </div>
-        <div id="promos-hoy-list" class="mt-3 flex flex-wrap gap-2"></div>
-      </div>
+    <main class="mx-auto max-w-3xl px-4 pt-4">
+      <!-- Banner de Promociones activas del día -->
+      <section id="promos-banner" class="mb-5 hidden rounded-2xl border border-yellow-400/40 bg-yellow-400/10 p-3.5">
+        <p class="text-[11px] font-extrabold tracking-wider text-yellow-300 uppercase">
+          🔥 Promos activas de hoy
+        </p>
+        <div id="promos-list" class="mt-1.5 space-y-1 text-xs text-neutral-200"></div>
+      </section>
 
-      <!-- Armador Pizza Mitad y Mitad -->
-      <div id="box-half-pizza" class="glass-panel mb-7 hidden rounded-3xl p-4 sm:p-5">
-        <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-          <div>
-            <span class="rounded-full border border-yellow-400/40 bg-yellow-400/10 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-yellow-300 uppercase">
-              Combiná a tu gusto
-            </span>
-            <h2 class="font-neon mt-1.5 text-lg uppercase sm:text-xl">🍕 Pizza Mitad y Mitad</h2>
-            <p class="mt-0.5 text-xs text-neutral-300">
-              Elegí dos mitades distintas. Se calcula automáticamente el valor en Efectivo y Lista.
-            </p>
+      <!-- Contenedor temporal oculto: el armador se mueve automáticamente dentro de la categoría Pizzas -->
+      <div id="half-pizza-staging" class="hidden">
+        <div
+          id="half-pizza-builder"
+          class="glass-panel hidden rounded-2xl p-4"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-extrabold text-[#FACC15] uppercase">
+                🍕 Armá tu Pizza Mitad y Mitad
+              </h3>
+              <p id="half-pizza-preview" class="mt-0.5 text-[11px] text-neutral-300">
+                Seleccioná las 2 mitades para ver el total
+              </p>
+            </div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2">
-            <select
-              id="select-half-1"
-              class="min-w-[155px] flex-1 rounded-xl border border-yellow-400/35 bg-neutral-950/90 px-3 py-2.5 text-xs font-semibold text-white focus:border-yellow-400 focus:outline-none"
-            ></select>
-            <span class="text-sm font-extrabold text-yellow-400">+</span>
-            <select
-              id="select-half-2"
-              class="min-w-[155px] flex-1 rounded-xl border border-yellow-400/35 bg-neutral-950/90 px-3 py-2.5 text-xs font-semibold text-white focus:border-yellow-400 focus:outline-none"
-            ></select>
-            <button
-              type="button"
-              id="btn-add-half-combo"
-              class="cursor-pointer rounded-xl bg-[#FACC15] px-4 py-2.5 text-xs font-extrabold text-black uppercase shadow-[0_0_16px_rgba(250,204,21,0.35)] transition hover:bg-yellow-300"
-            >
-              + Agregar Mitades
-            </button>
+          <div class="mt-3 grid gap-2.5 sm:grid-cols-2">
+            <div>
+              <label for="select-half-1" class="mb-1 block text-[11px] font-bold text-neutral-400 uppercase">
+                Primera mitad
+              </label>
+              <select
+                id="select-half-1"
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-xs font-semibold text-white focus:border-[#FACC15] focus:outline-none"
+              >
+                <option value="" selected disabled>Elegir primera mitad</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="select-half-2" class="mb-1 block text-[11px] font-bold text-neutral-400 uppercase">
+                Segunda mitad
+              </label>
+              <select
+                id="select-half-2"
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-xs font-semibold text-white focus:border-[#FACC15] focus:outline-none"
+              >
+                <option value="" selected disabled>Elegir segunda mitad</option>
+              </select>
+            </div>
           </div>
+
+          <button
+            type="button"
+            id="btn-add-half-combo"
+            disabled
+            class="mt-3 w-full cursor-not-allowed rounded-xl bg-[#FACC15] px-4 py-2.5 text-xs font-extrabold text-black uppercase opacity-50 transition hover:bg-yellow-300"
+          >
+            Elegí ambas mitades
+          </button>
         </div>
       </div>
 
-      <!-- Listado de categorías y productos -->
-      <div id="menu-container" class="space-y-9">
-        <div class="glass-panel rounded-3xl p-8 text-center">
-          <p class="font-sub text-sm font-semibold text-yellow-300 uppercase">Cargando la carta de {local.nombre}...</p>
+      <!-- Catálogo dinámico -->
+      <div id="menu-container" class="space-y-8">
+        <div class="glass-panel rounded-2xl p-8 text-center text-sm text-neutral-400">
+          Cargando la carta de {local.nombre}...
         </div>
       </div>
     </main>
 
-    <!-- Barra flotante inferior del carrito -->
+    <!-- Barra inferior fija del carrito -->
     <div
       id="cart-bar"
-      class="fixed inset-x-0 bottom-0 z-40 hidden border-t border-yellow-400/60 bg-[#0D0D0D]/95 p-4 shadow-[0_-10px_40px_rgba(0,0,0,0.9)] backdrop-blur-md"
+      class="fixed right-0 bottom-0 left-0 z-30 hidden border-t border-yellow-400/35 bg-[#111111]/95 px-4 py-3 shadow-[0_-10px_35px_rgba(0,0,0,0.85)] backdrop-blur-md"
     >
-      <div class="mx-auto flex max-w-5xl items-center justify-between gap-4">
+      <div class="mx-auto flex max-w-3xl items-center justify-between gap-3">
         <div>
-          <p id="cart-count" class="text-xs font-bold tracking-wider text-yellow-300 uppercase">0 productos</p>
-          <div class="mt-0.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <p id="cart-total-efvo" class="text-xl font-extrabold text-[#FACC15] sm:text-2xl">$0 Efvo</p>
-            <p id="cart-total-lista" class="text-xs font-semibold text-neutral-400 sm:text-sm">($0 Lista)</p>
-          </div>
+          <p id="cart-count-label" class="text-[11px] font-bold text-neutral-400 uppercase">
+            0 productos
+          </p>
+          <p id="cart-total-efvo" class="text-xl font-extrabold text-[#FACC15] sm:text-2xl">
+            $0 EFECTIVO
+          </p>
         </div>
-
         <button
           type="button"
           id="btn-open-checkout"
-          class="cursor-pointer rounded-2xl bg-[#FACC15] px-6 py-3.5 text-xs font-extrabold tracking-wider text-black uppercase shadow-[0_0_24px_rgba(250,204,21,0.45)] transition hover:scale-[1.02] hover:bg-yellow-300 sm:text-sm"
+          class="cursor-pointer rounded-xl bg-[#FACC15] px-5 py-3 text-xs font-extrabold text-black uppercase shadow-[0_0_20px_rgba(250,204,21,0.35)] transition hover:bg-yellow-300 sm:text-sm"
         >
-          Ver Pedido →
+          Ver pedido →
         </button>
       </div>
     </div>
@@ -147,41 +169,61 @@ if (!local) {
     <!-- Modal de Checkout -->
     <div
       id="checkout-modal"
-      class="fixed inset-0 z-50 hidden items-end justify-center bg-black/85 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      class="fixed inset-0 z-50 hidden items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-4"
     >
-      <div class="glass-panel max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-6 sm:rounded-3xl">
-        <div class="mb-4 flex items-center justify-between border-b border-yellow-400/25 pb-3">
-          <div>
-            <span class="font-sub text-[10px] font-bold tracking-widest text-yellow-400 uppercase">Último paso</span>
-            <h2 class="font-neon text-xl uppercase">Confirmar Pedido</h2>
-          </div>
+      <div class="glass-panel max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-5 sm:rounded-3xl">
+        <div class="mb-4 flex items-center justify-between border-b border-neutral-800 pb-3">
+          <h2 class="font-neon text-2xl uppercase">Tu Pedido</h2>
           <button
             type="button"
             id="btn-close-checkout"
-            class="cursor-pointer rounded-xl border border-neutral-700 bg-black/60 px-3 py-1.5 text-sm font-bold text-neutral-300 hover:border-yellow-400 hover:text-white"
+            class="cursor-pointer rounded-lg border border-neutral-700 px-2.5 py-1 text-xs font-bold text-neutral-300 hover:border-yellow-400 hover:text-white"
           >
-            ✕
+            ✕ Cerrar
           </button>
         </div>
 
-        <!-- Resumen de ítems -->
-        <div id="checkout-items" class="mb-5 space-y-2.5 rounded-2xl border border-yellow-400/20 bg-black/60 p-4 text-sm"></div>
+        <form id="form-checkout" class="space-y-4">
+          <!-- Detalle de productos en carrito -->
+          <div id="checkout-items" class="space-y-2.5"></div>
 
-        <form id="form-checkout" onsubmit="return false;" class="space-y-4">
-          <!-- Tipo de entrega -->
+          <!-- Ticket de Regalo / Cupón -->
+          <div class="rounded-2xl border border-neutral-800 bg-neutral-950/80 p-3">
+            <label for="input-ticket-codigo" class="mb-1.5 block text-[11px] font-bold text-neutral-400 uppercase">
+              🎟️ ¿Tenés un Ticket de Regalo o Cupón?
+            </label>
+            <div class="flex gap-2">
+              <input
+                type="text"
+                id="input-ticket-codigo"
+                placeholder="Ej: MOZZA10"
+                class="flex-1 rounded-xl border border-neutral-700 bg-neutral-900 px-3 py-2 text-xs font-bold text-white uppercase focus:border-[#FACC15] focus:outline-none"
+              />
+              <button
+                type="button"
+                id="btn-apply-ticket"
+                class="cursor-pointer rounded-xl border border-yellow-400/50 bg-yellow-400/15 px-3.5 py-2 text-xs font-extrabold text-yellow-300 uppercase hover:bg-yellow-400/25"
+              >
+                Aplicar
+              </button>
+            </div>
+            <p id="ticket-feedback" class="mt-1.5 hidden text-[11px] font-semibold"></p>
+          </div>
+
+          <!-- Modalidad de entrega -->
           <div>
-            <label class="mb-1.5 block text-xs font-bold tracking-wider text-yellow-300 uppercase">¿Cómo lo recibís?</label>
-            <div class="grid grid-cols-2 gap-2.5">
+            <label class="mb-1.5 block text-xs font-bold text-neutral-400 uppercase">¿Cómo lo recibís?</label>
+            <div class="grid grid-cols-2 gap-2">
               <label
-                class="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-yellow-400 bg-yellow-400/15 p-3 text-xs font-extrabold text-yellow-300 shadow-[0_0_14px_rgba(250,204,21,0.15)]"
-                id="lbl-delivery"
+                id="lbl-entrega-delivery"
+                class="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FACC15] bg-[#FACC15]/15 p-2.5 text-xs font-extrabold text-yellow-300"
               >
                 <input type="radio" name="tipo_entrega" value="delivery" checked class="hidden" />
                 🛵 Delivery
               </label>
               <label
-                class="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-950/90 p-3 text-xs font-bold text-neutral-400"
-                id="lbl-retiro"
+                id="lbl-entrega-retiro"
+                class="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-neutral-700 bg-neutral-950 p-2.5 text-xs font-extrabold text-neutral-300"
               >
                 <input type="radio" name="tipo_entrega" value="retiro" class="hidden" />
                 🏪 Retiro en local
@@ -189,151 +231,247 @@ if (!local) {
             </div>
           </div>
 
-          <!-- Selector de dirección -->
-          <div id="box-direcciones">
-            <div class="mb-1.5 flex items-center justify-between">
-              <label for="select-direccion" class="text-xs font-bold tracking-wider text-yellow-300 uppercase">
-                Dirección de envío
-              </label>
-              <a href="/perfil" class="text-[11px] font-bold text-yellow-400 underline-offset-2 hover:underline">
-                + Cargar otra en Mi Perfil
-              </a>
-            </div>
-            <select
-              id="select-direccion"
-              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-3 text-sm text-white focus:border-yellow-400 focus:outline-none"
-            ></select>
-          </div>
-
-          <!-- Forma de pago detallada -->
-          <div>
-            <label for="select-metodo-pago" class="mb-1.5 block text-xs font-bold tracking-wider text-yellow-300 uppercase">
-              Elegí cómo pagás
-            </label>
-            <select
-              id="select-metodo-pago"
-              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-3 text-sm font-semibold text-white focus:border-yellow-400 focus:outline-none"
-            >
-              <option value="efectivo">💵 Efectivo (Precio con descuento aplicado)</option>
-              <option value="transferencia">📲 Transferencia / Mercado Pago (Precio Lista)</option>
-              <option value="tarjeta_debito" class="only-retiro hidden">💳 Tarjeta de Débito (Solo retiro en local)</option>
-              <option value="tarjeta_credito" class="only-retiro hidden">💳 Tarjeta de Crédito (Solo retiro en local)</option>
-              <option value="qr" class="only-retiro hidden">📱 Pago con QR (Solo retiro en local)</option>
-            </select>
-
-            <!-- Caja de Alias para transferencia -->
-            <div
-              id="box-alias-transferencia"
-              class="mt-2.5 hidden rounded-xl border border-yellow-400/40 bg-yellow-400/10 p-3 text-xs text-yellow-100"
-            >
-              <div class="flex items-center justify-between gap-2">
-                <div>
-                  <p class="font-bold text-yellow-300">Datos para transferir:</p>
-                  <p id="texto-alias-transferencia" class="mt-0.5 font-mono text-sm font-extrabold text-white select-all"></p>
-                </div>
-                <button
-                  type="button"
-                  id="btn-copiar-alias"
-                  class="shrink-0 cursor-pointer rounded-lg border border-yellow-400/50 bg-yellow-400/20 px-2.5 py-1.5 text-[11px] font-extrabold text-yellow-200 hover:bg-yellow-400 hover:text-black"
-                >
-                  📋 Copiar
-                </button>
+          <!-- Dirección y Zona (solo Delivery) -->
+          <div id="box-delivery" class="space-y-3 rounded-2xl border border-neutral-800 bg-neutral-950/80 p-3">
+            <div>
+              <div class="mb-1 flex items-center justify-between">
+                <label for="select-direccion" class="text-[11px] font-bold text-neutral-400 uppercase">
+                  Dirección de envío
+                </label>
+                <a href="/perfil" class="text-[11px] font-bold text-yellow-300 underline">
+                  + Cargar / editar
+                </a>
               </div>
-              <p class="mt-1.5 text-[11px] text-neutral-300">Enviá el comprobante por WhatsApp luego de confirmar el pedido.</p>
+              <select
+                id="select-direccion"
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-xs font-semibold text-white focus:border-[#FACC15] focus:outline-none"
+              >
+                <option value="">Cargando tus direcciones...</option>
+              </select>
+            </div>
+
+            <div id="box-zona-envio">
+              <label for="select-zona" class="mb-1 block text-[11px] font-bold text-neutral-400 uppercase">
+                Zona / Tarifa de envío
+              </label>
+              <select
+                id="select-zona"
+                class="w-full rounded-xl border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-xs font-semibold text-white focus:border-[#FACC15] focus:outline-none"
+              >
+                <option value="">Sin costo de envío configurado</option>
+              </select>
             </div>
           </div>
 
-          <!-- Ticket de regalo / cupón -->
-          <div class="rounded-2xl border border-neutral-800 bg-black/60 p-3.5">
-            <label for="input-ticket-codigo" class="mb-1.5 block text-xs font-bold tracking-wider text-neutral-300 uppercase">
-              🎟️ Ticket de Regalo o Cupón
-            </label>
-            <div class="flex gap-2">
-              <input
-                id="input-ticket-codigo"
-                type="text"
-                placeholder="Ej: MOZZA-VIP"
-                class="flex-1 rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs font-bold text-white uppercase focus:border-yellow-400 focus:outline-none"
-              />
+          <!-- Aviso de demora asignada por el local -->
+          <div class="rounded-xl border border-yellow-400/30 bg-yellow-400/10 px-3.5 py-2.5 text-xs text-yellow-200">
+            ⏱️ <strong>Tiempo de entrega:</strong> Apenas aceptemos tu pedido en cocina te confirmamos en tu perfil si demora 15, 30, 45 o 60 min.
+          </div>
+
+          <!-- Forma de pago -->
+          <div>
+            <label class="mb-1.5 block text-xs font-bold text-neutral-400 uppercase">Forma de pago</label>
+            <div class="grid grid-cols-2 gap-2">
+              <label
+                id="lbl-pago-efectivo"
+                class="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FACC15] bg-[#FACC15]/15 p-2.5 text-xs font-extrabold text-yellow-300"
+              >
+                <input type="radio" name="metodo_pago" value="efectivo" checked class="hidden" />
+                💵 Efectivo (Desc.)
+              </label>
+
+              <label
+                id="lbl-pago-transf"
+                class="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-neutral-700 bg-neutral-950 p-2.5 text-xs font-extrabold text-neutral-300"
+              >
+                <input type="radio" name="metodo_pago" value="transferencia" class="hidden" />
+                🏦 Transferencia
+              </label>
+
+              <label
+                id="lbl-pago-tarjeta"
+                class="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-neutral-700 bg-neutral-950 p-2.5 text-xs font-extrabold text-neutral-300"
+              >
+                <input type="radio" name="metodo_pago" value="tarjeta" class="hidden" />
+                <span id="txt-pago-tarjeta">💳 Tarjeta (MP)</span>
+              </label>
+
+              <label
+                id="lbl-pago-qr"
+                class="hidden cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-neutral-700 bg-neutral-950 p-2.5 text-xs font-extrabold text-neutral-300"
+              >
+                <input type="radio" name="metodo_pago" value="qr" class="hidden" />
+                📱 QR en local
+              </label>
+            </div>
+
+            <!-- Sub-selector Débito / Crédito -->
+            <div id="box-sub-tarjeta" class="mt-2 hidden grid-cols-2 gap-2">
+              <label
+                id="lbl-sub-debito"
+                class="flex cursor-pointer items-center justify-center rounded-xl border border-sky-400 bg-sky-500/15 py-2 text-xs font-bold text-sky-300"
+              >
+                <input type="radio" name="sub_tarjeta" value="tarjeta_debito" checked class="hidden" />
+                Débito
+              </label>
+              <label
+                id="lbl-sub-credito"
+                class="flex cursor-pointer items-center justify-center rounded-xl border border-neutral-700 bg-neutral-950 py-2 text-xs font-bold text-neutral-400"
+              >
+                <input type="radio" name="sub_tarjeta" value="tarjeta_credito" class="hidden" />
+                Crédito
+              </label>
+            </div>
+
+            <p id="aviso-pago-delivery" class="mt-1.5 text-[11px] text-neutral-400">
+              * En Delivery las tarjetas se abonan por <strong>Mercado Pago</strong>. QR disponible únicamente en <strong>Retiro en local</strong>.
+            </p>
+          </div>
+
+          <!-- Caja de Alias automático (solo cuando elige Transferencia) -->
+          <div
+            id="box-transferencia"
+            class="hidden rounded-2xl border border-sky-400/40 bg-sky-500/10 p-3.5 text-xs text-sky-100"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p id="transf-alias-text" class="truncate font-extrabold text-sky-300"></p>
+                <p id="transf-titular-text" class="mt-0.5 text-[11px] text-neutral-300"></p>
+              </div>
               <button
                 type="button"
-                id="btn-aplicar-ticket"
-                class="cursor-pointer rounded-xl border border-yellow-400/50 bg-yellow-400/15 px-3.5 py-2 text-xs font-extrabold text-yellow-300 hover:bg-yellow-400/25"
+                id="btn-copy-alias"
+                class="shrink-0 cursor-pointer rounded-xl bg-sky-400 px-3 py-1.5 text-[11px] font-extrabold text-black uppercase hover:bg-sky-300"
               >
-                Aplicar
+                📋 Copiar Alias
               </button>
             </div>
-            <p id="ticket-feedback" class="mt-1.5 hidden text-xs font-semibold"></p>
           </div>
 
-          <!-- Aviso de demora -->
-          <div class="rounded-xl border border-yellow-400/30 bg-yellow-400/10 px-3.5 py-2.5 text-xs text-yellow-200">
-            ⏱️ <strong>Tiempo de entrega:</strong> Apenas aceptemos tu pedido en cocina te confirmamos en tu perfil la demora estimada.
-          </div>
-
-          <!-- Notas generales -->
+          <!-- Aclaraciones generales -->
           <div>
-            <label for="checkout-notas" class="mb-1.5 block text-xs font-bold tracking-wider text-yellow-300 uppercase">
-              Aclaraciones del pedido (opcional)
+            <label for="checkout-notas" class="mb-1 block text-xs font-bold text-neutral-400 uppercase">
+              Aclaraciones (opcional)
             </label>
             <input
-              id="checkout-notas"
               type="text"
-              placeholder="Ej: Pago con $20.000, tocar timbre, etc."
-              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white placeholder-neutral-500 focus:border-yellow-400 focus:outline-none"
+              id="checkout-notas"
+              maxlength="200"
+              placeholder="Ej: Pago con $20.000, tocar timbre fuerte..."
+              class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-xs text-white focus:border-[#FACC15] focus:outline-none"
             />
           </div>
 
-          <!-- Resumen de totales -->
-          <div class="rounded-2xl border border-yellow-400/35 bg-black/75 px-4 py-3.5">
-            <div class="flex items-center justify-between text-xs text-neutral-400">
-              <span>Envío estimado:</span>
-              <span id="checkout-envio-label" class="font-semibold text-neutral-200">$0</span>
-            </div>
-            <div class="mt-1.5 flex items-center justify-between border-t border-neutral-800 pt-2">
-              <p class="text-xs font-extrabold tracking-wider text-yellow-300 uppercase">Total a pagar</p>
-              <span id="checkout-total" class="text-2xl font-extrabold text-[#FACC15]">$0</span>
-            </div>
-          </div>
+          <!-- Desglose final de totales -->
+          <div
+            id="checkout-breakdown"
+            class="space-y-1.5 rounded-2xl border border-yellow-400/30 bg-neutral-950/90 p-3.5 text-xs"
+          ></div>
 
           <button
-            type="button"
+            type="submit"
             id="btn-confirmar-pedido"
-            class="w-full cursor-pointer rounded-2xl bg-emerald-400 py-4 text-sm font-extrabold tracking-wider text-black uppercase shadow-[0_0_24px_rgba(52,211,153,0.35)] transition hover:bg-emerald-300 disabled:opacity-50"
+            class="w-full cursor-pointer rounded-2xl bg-[#FACC15] py-3.5 text-sm font-extrabold text-black uppercase shadow-[0_0_24px_rgba(250,204,21,0.35)] transition hover:bg-yellow-300"
           >
-            Enviar pedido a cocina ✓
+            Enviar pedido al local ✓
           </button>
         </form>
       </div>
     </div>
 
-    <!-- Modal de confirmación exitosa -->
+    <!-- Modal para personalizar nota / quitar ingredientes de un ítem -->
+    <div
+      id="note-modal"
+      class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+    >
+      <div class="glass-panel w-full max-w-sm rounded-3xl p-5">
+        <h3 id="note-modal-title" class="text-sm font-extrabold text-[#FACC15] uppercase">
+          Personalizar plato
+        </h3>
+        <p class="mt-0.5 text-[11px] text-neutral-400">
+          Tocá para quitar ingredientes o escribí una aclaración puntual:
+        </p>
+
+        <div id="note-quick-chips" class="mt-3 flex flex-wrap gap-1.5"></div>
+
+        <input
+          type="text"
+          id="note-modal-input"
+          maxlength="120"
+          placeholder="Ej: Sin cebolla, bien cocida..."
+          class="mt-3 w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-xs text-white focus:border-[#FACC15] focus:outline-none"
+        />
+
+        <div class="mt-4 flex justify-end gap-2">
+          <button
+            type="button"
+            id="btn-note-cancel"
+            class="cursor-pointer rounded-xl border border-neutral-700 px-3.5 py-2 text-xs font-bold text-neutral-300"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            id="btn-note-save"
+            class="cursor-pointer rounded-xl bg-[#FACC15] px-4 py-2 text-xs font-extrabold text-black uppercase"
+          >
+            Guardar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal de foto ampliada -->
+    <div
+      id="photo-modal"
+      class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/90 p-4 backdrop-blur-sm"
+    >
+      <div class="relative max-w-sm w-full">
+        <button
+          type="button"
+          id="btn-close-photo"
+          class="absolute -top-10 right-0 cursor-pointer rounded-xl border border-neutral-700 bg-neutral-900 px-3 py-1 text-xs font-bold text-white"
+        >
+          ✕ Cerrar
+        </button>
+        <img
+          id="photo-modal-img"
+          src=""
+          alt=""
+          class="max-h-[75vh] w-full rounded-2xl border border-yellow-400/40 object-contain bg-neutral-950"
+        />
+        <p id="photo-modal-caption" class="mt-2 text-center text-sm font-bold text-yellow-300"></p>
+      </div>
+    </div>
+
+    <!-- Modal de pedido enviado con éxito -->
     <div
       id="success-modal"
-      class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+      class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
     >
-      <div class="glass-panel w-full max-w-md rounded-3xl p-8 text-center">
-        <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-emerald-400/40 bg-emerald-500/20 text-3xl">
+      <div class="glass-panel w-full max-w-sm rounded-3xl p-6 text-center">
+        <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/20 text-3xl">
           ✅
         </div>
-        <h2 class="font-neon text-2xl uppercase">¡Pedido Recibido!</h2>
-        <p id="success-numero" class="mt-1 font-mono text-sm font-extrabold text-yellow-400">Pedido #---</p>
-        <p class="mt-3 text-sm leading-relaxed text-neutral-300">
-          Ya entró en el mostrador de <strong class="text-white">{local.nombre}</strong>. Seguí el estado en vivo y la demora confirmada desde <strong class="text-yellow-300">Mi Perfil</strong>.
+        <h3 class="font-neon mt-3 text-3xl uppercase">¡Pedido enviado!</h3>
+        <p id="success-numero" class="mt-1 text-base font-extrabold text-[#FACC15]"></p>
+        <p class="mt-2 text-xs leading-relaxed text-neutral-300">
+          Ya llegó al mostrador de {local.nombre}. Podés ver el estado en vivo y la demora confirmada desde tu perfil.
         </p>
-        <div class="mt-6 flex flex-col gap-2.5">
+
+        <div class="mt-5 flex flex-col gap-2">
           <a
             href="/perfil"
-            class="rounded-xl bg-[#FACC15] py-3.5 text-xs font-extrabold tracking-wider text-black uppercase shadow-[0_0_20px_rgba(250,204,21,0.35)] hover:bg-yellow-300"
+            class="rounded-xl bg-[#FACC15] py-3 text-xs font-extrabold text-black uppercase hover:bg-yellow-300"
           >
-            Seguir mi pedido en Mi Perfil →
+            Ver estado en Mi Perfil
           </a>
           <button
             type="button"
             id="btn-nuevo-pedido"
-            class="cursor-pointer rounded-xl border border-neutral-700 bg-black/50 py-3 text-xs font-semibold text-neutral-300 hover:border-yellow-400/50 hover:text-white"
+            class="cursor-pointer rounded-xl border border-neutral-700 bg-neutral-950 py-2.5 text-xs font-bold text-neutral-300 hover:border-yellow-400"
           >
-            Hacer otro pedido
+            Seguir viendo la carta
           </button>
         </div>
       </div>
@@ -342,15 +480,13 @@ if (!local) {
 </Layout>
 
 <script>
-  import { supabase, escapeHtml } from '../../lib/supabase';
+  import { supabase } from '../../lib/supabase';
 
-  const appEl = document.getElementById('app-local') as HTMLElement;
-  const localId = appEl.dataset.localId!;
-  const localSlug = appEl.dataset.localSlug!;
-  const localLat = appEl.dataset.localLat ? Number(appEl.dataset.localLat) : null;
-  const localLng = appEl.dataset.localLng ? Number(appEl.dataset.localLng) : null;
-  const localAlias = appEl.dataset.localAlias || '';
-  const localTitular = appEl.dataset.localTitular || '';
+  interface Categoria {
+    id: string;
+    nombre: string;
+    orden: number;
+  }
 
   interface Producto {
     id: string;
@@ -362,16 +498,50 @@ if (!local) {
     precio_mitad_efectivo: number | null;
     precio_mitad_lista: number | null;
     destacado: string | null;
+    disponible: boolean;
+    orden: number;
+    opciones?: string[];
     imagen_url?: string | null;
+  }
+
+  interface Promocion {
+    id: string;
+    nombre: string;
+    descripcion: string | null;
+    dias_semana: number[];
+    tipo_descuento: 'porcentaje' | 'monto_fijo' | '2x1' | 'precio_fijo';
+    valor: number;
+    precio_promo_efectivo?: number | null;
+    precio_promo_lista?: number | null;
+    aplica_a: 'todo' | 'categoria' | 'producto';
+    categoria_id: string | null;
+    producto_id: string | null;
+    activa: boolean;
+  }
+
+  interface ZonaEnvio {
+    id: string;
+    nombre: string;
+    precio: number;
+    radio_metros: number | null;
+    poligono?: [number, number][] | null;
+    orden: number;
+  }
+
+  interface TicketRegalo {
+    id: string;
+    codigo: string;
+    motivo: string | null;
+    tipo: 'producto_gratis' | 'saldo_fijo' | 'porcentaje';
+    producto_id: string | null;
+    valor: number;
+    envio_gratis: boolean;
   }
 
   interface CartItem {
     key: string;
     productoId: string;
-    mitad1Id?: string;
-    mitad2Id?: string;
-    esMitadCombinada?: boolean;
-    esMitad?: boolean;
+    half2ProductoId?: string;
     categoriaId: string;
     nombre: string;
     variante: string;
@@ -379,20 +549,44 @@ if (!local) {
     precioEfectivo: number;
     precioLista: number;
     cantidad: number;
+    esMitad?: boolean;
     esRegaloTicket?: boolean;
   }
 
-  let currentUserId = '';
-  let categoriasList: any[] = [];
-  let productosList: Producto[] = [];
-  let promosHoy: any[] = [];
-  let zonasEnvio: any[] = [];
-  let direccionesCliente: any[] = [];
-  let appliedTicket: any = null;
-  let cart: CartItem[] = [];
-  let initialized = false;
+  const appEl = document.getElementById('app-local')!;
+  const localId = appEl.dataset.localId!;
+  const localSlug = appEl.dataset.localSlug!;
+  const localLat = Number(appEl.dataset.localLat || -27.3671);
+  const localLng = Number(appEl.dataset.localLng || -55.8961);
+  const aliasStr = (appEl.dataset.alias || '').trim();
+  const titularStr = (appEl.dataset.titular || '').trim();
 
-  const formatMoney = (n: number) => '$' + Number(n).toLocaleString('es-AR');
+  let currentUserId = '';
+  let allCategories: Categoria[] = [];
+  let allProducts: Producto[] = [];
+  let activePromos: Promocion[] = [];
+  let zonasList: ZonaEnvio[] = [];
+  let cart: CartItem[] = [];
+  let appliedTicket: TicketRegalo | null = null;
+  let editingNoteKey: string | null = null;
+
+  const checkoutModal = document.getElementById('checkout-modal')!;
+  const noteModal = document.getElementById('note-modal')!;
+  const photoModal = document.getElementById('photo-modal')!;
+
+  function escapeHtml(unsafe: unknown): string {
+    if (unsafe === null || unsafe === undefined) return '';
+    return String(unsafe)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  function formatMoney(n: number): string {
+    return '$' + Math.round(Number(n) || 0).toLocaleString('es-AR');
+  }
 
   function slugifyNombre(nombre: string): string {
     return nombre
@@ -403,14 +597,14 @@ if (!local) {
       .replace(/^-+|-+$/g, '');
   }
 
-  // Control manual de imágenes (1 línea por producto dentro de pedidos-app/public/productos/)
+  // Mapa manual de fotos en public/productos/ (1 línea por producto)
   const PRODUCT_IMAGES: Record<string, string> = {
-    // === EMPANADAS ===
+    // Empanadas
     'jamon-y-queso': '/productos/jamon-y-queso.png',
     'carne': '/productos/carne.png',
     'empaburger': '/productos/empaburger.png',
 
-    // === HAMBURGUESAS ===
+    // Hamburguesas
     'criolla': '/productos/criolla.png',
     'onion': '/productos/onion.png',
     'doble-queso': '/productos/doble-queso.png',
@@ -419,7 +613,7 @@ if (!local) {
     'doble-huevo': '/productos/doble-huevo.png',
     'triple-bacon': '/productos/triple-bacon.png',
 
-    // === PIZZAS ===
+    // Pizzas
     'mozzarella': '/productos/mozzarella.png',
     'mozzarella-con-jamon': '/productos/mozzarella-con-jamon.png',
     'fugazzeta': '/productos/fugazzeta.png',
@@ -432,12 +626,12 @@ if (!local) {
     'primavera': '/productos/primavera.png',
     'tomate-y-morron': '/productos/tomate-y-morron.png',
 
-    // === PAPAS FRITAS ===
+    // Papas Fritas
     'clasicas': '/productos/papas-clasicas.png',
     'gratinadas': '/productos/papas-gratinadas.png',
     'de-la-casa': '/productos/papas-de-la-casa.png',
 
-    // === BEBIDAS SIN ALCOHOL ===
+    // Bebidas sin alcohol individuales
     'coca-cola-lata-354-ml': '/productos/coca-cola-lata-354-ml.png',
     'coca-cola-500-ml': '/productos/coca-cola-500-ml.png',
     'coca-cola-1-5-l': '/productos/coca-cola-1-5-l.png',
@@ -453,7 +647,7 @@ if (!local) {
     'fanta-1-5-l': '/productos/fanta-1-5-l.png',
     'fanta-manzana-2-5-l': '/productos/fanta-manzana-2-5-l.png',
 
-    // === CERVEZAS ===
+    // Cervezas individuales
     'corona-porron-330-ml': '/productos/corona-porron-330-ml.png',
     'corona-porron-330-ml-sin-alcohol': '/productos/corona-porron-330-ml-sin-alcohol.png',
     'heineken-lata-473-ml': '/productos/heineken-lata-473-ml.png',
@@ -467,14 +661,14 @@ if (!local) {
     return PRODUCT_IMAGES[slug] || `/productos/${slug}.png`;
   }
 
-  function getCategoryFallbackEmoji(catNombre: string): string {
-    const n = catNombre.toLowerCase();
-    if (n.includes('cerveza')) return '🍺';
-    if (n.includes('bebida')) return '🥤';
-    if (n.includes('pizza')) return '🍕';
-    if (n.includes('hamburguesa')) return '🍔';
-    if (n.includes('empanada')) return '🥟';
-    if (n.includes('papa')) return '🍟';
+  function getCategoryFallbackIcon(catNombre: string): string {
+    const low = catNombre.toLowerCase();
+    if (low.includes('cerveza')) return '🍺';
+    if (low.includes('bebida')) return '🥤';
+    if (low.includes('pizza')) return '🍕';
+    if (low.includes('hamburg')) return '🍔';
+    if (low.includes('empanada')) return '🥟';
+    if (low.includes('papa')) return '🍟';
     return '🍽️';
   }
 
@@ -483,39 +677,67 @@ if (!local) {
       timeZone: 'America/Argentina/Buenos_Aires',
       weekday: 'short',
     }).format(new Date());
-    const map: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+    const map: Record<string, number> = {
+      Sun: 0,
+      Mon: 1,
+      Tue: 2,
+      Wed: 3,
+      Thu: 4,
+      Fri: 5,
+      Sat: 6,
+    };
     return map[dayStr] ?? new Date().getDay();
   }
 
-  function calcularDistanciaMetros(lat1: number, lon1: number, lat2: number, lon2: number): number {
-    const R = 6371e3;
-    const p1 = (lat1 * Math.PI) / 180;
-    const p2 = (lat2 * Math.PI) / 180;
-    const dp = ((lat2 - lat1) * Math.PI) / 180;
-    const dl = ((lon2 - lon1) * Math.PI) / 180;
-    const a =
-      Math.sin(dp / 2) * Math.sin(dp / 2) +
-      Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
-    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  function checkStoreOpenStatus() {
+    const apertura = appEl.dataset.apertura || '20:00';
+    const cierre = appEl.dataset.cierre || '23:59';
+    const recepcionManual = appEl.dataset.recepcion === '1';
+
+    const nowAr = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'America/Argentina/Buenos_Aires',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date());
+
+    const inSchedule =
+      apertura <= cierre
+        ? nowAr >= apertura && nowAr <= cierre
+        : nowAr >= apertura || nowAr <= cierre;
+    const isOpen = recepcionManual && inSchedule;
+
+    const statusEl = document.getElementById('store-live-status')!;
+    if (isOpen) {
+      statusEl.textContent = `🟢 Abierto (${apertura} a ${cierre} hs) • Pedidos en el acto`;
+      statusEl.className = 'mt-0.5 truncate text-[11px] font-semibold text-emerald-400';
+    } else {
+      statusEl.textContent = `🔴 Cerrado ahora (abre ${apertura} hs)`;
+      statusEl.className = 'mt-0.5 truncate text-[11px] font-semibold text-amber-300';
+    }
   }
 
-  function getActivePromoForProduct(prodId: string, catId: string) {
+  function getActivePromoForProduct(prodId: string, catId: string): Promocion | null {
     return (
-      promosHoy.find((pr) => pr.aplica_a === 'producto' && pr.producto_id === prodId) ||
-      promosHoy.find((pr) => pr.aplica_a === 'categoria' && pr.categoria_id === catId) ||
-      promosHoy.find((pr) => pr.aplica_a === 'todo') ||
+      activePromos.find((p) => p.aplica_a === 'producto' && p.producto_id === prodId) ||
+      activePromos.find((p) => p.aplica_a === 'categoria' && p.categoria_id === catId) ||
+      activePromos.find((p) => p.aplica_a === 'todo') ||
       null
     );
   }
 
-  function getProductUnitPrices(prod: Producto, esMitad = false) {
-    let ef = esMitad && prod.precio_mitad_efectivo ? Number(prod.precio_mitad_efectivo) : Number(prod.precio_efectivo);
-    let li = esMitad && prod.precio_mitad_lista ? Number(prod.precio_mitad_lista) : Number(prod.precio_lista);
-    const origEf = ef;
-    const origLi = li;
+  function getProductPrices(prod: Producto, esMitad = false) {
+    let ef =
+      esMitad && prod.precio_mitad_efectivo
+        ? Number(prod.precio_mitad_efectivo)
+        : Number(prod.precio_efectivo);
+    let li =
+      esMitad && prod.precio_mitad_lista
+        ? Number(prod.precio_mitad_lista)
+        : Number(prod.precio_lista);
 
-    const promo = !esMitad ? getActivePromoForProduct(prod.id, prod.categoria_id) : null;
-    if (promo) {
+    const promo = getActivePromoForProduct(prod.id, prod.categoria_id);
+    if (promo && !esMitad) {
       if (promo.tipo_descuento === 'precio_fijo') {
         ef = Number(promo.precio_promo_efectivo ?? ef);
         li = Number(promo.precio_promo_lista ?? li);
@@ -529,36 +751,1277 @@ if (!local) {
       }
     }
 
-    return { ef, li, origEf, origLi, promo };
+    return { ef, li, promo };
   }
 
-  function getProductCartQuantity(prodId: string): number {
-    return cart
-      .filter((i) => !i.esMitadCombinada && !i.esRegaloTicket && i.productoId === prodId)
-      .reduce((sum, i) => sum + i.cantidad, 0);
+  function getCartItemLineTotal(item: CartItem, useEfectivo: boolean): number {
+    if (item.esRegaloTicket) return 0;
+    const baseUnit = useEfectivo ? item.precioEfectivo : item.precioLista;
+
+    if (item.esMitad || item.half2ProductoId) {
+      return baseUnit * item.cantidad;
+    }
+
+    const promo = getActivePromoForProduct(item.productoId, item.categoriaId);
+    if (promo && promo.tipo_descuento === '2x1') {
+      return Math.ceil(item.cantidad / 2) * baseUnit;
+    }
+
+    return baseUnit * item.cantidad;
   }
 
-  function syncCardQuantityBadges() {
-    document.querySelectorAll<HTMLElement>('[data-qty-badge]').forEach((badge) => {
-      const prodId = badge.dataset.qtyBadge!;
-      const qty = getProductCartQuantity(prodId);
+  function getSubtotal(useEfectivo: boolean): number {
+    return cart.reduce((acc, item) => acc + getCartItemLineTotal(item, useEfectivo), 0);
+  }
+
+  function getSelectedMetodoPago(): string {
+    const mainVal =
+      (document.querySelector('input[name="metodo_pago"]:checked') as HTMLInputElement)?.value ||
+      'efectivo';
+    if (mainVal === 'tarjeta') {
+      return (
+        (document.querySelector('input[name="sub_tarjeta"]:checked') as HTMLInputElement)?.value ||
+        'tarjeta_debito'
+      );
+    }
+    return mainVal;
+  }
+
+  function getSelectedTipoEntrega(): 'delivery' | 'retiro' {
+    return (
+      ((document.querySelector('input[name="tipo_entrega"]:checked') as HTMLInputElement)
+        ?.value as 'delivery' | 'retiro') || 'delivery'
+    );
+  }
+
+  function getSelectedShippingCost(): number {
+    if (getSelectedTipoEntrega() !== 'delivery') return 0;
+    if (appliedTicket?.envio_gratis) return 0;
+    const selZona = document.getElementById('select-zona') as HTMLSelectElement | null;
+    const zona = zonasList.find((z) => z.id === selZona?.value);
+    return zona ? Number(zona.precio) : 0;
+  }
+
+  // Cálculo de distancia Haversine y punto en polígono para auto-detectar zona de envío
+  function getDistanceMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+    const R = 6371000;
+    const toRad = (deg: number) => (deg * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function isPointInPolygon(lat: number, lng: number, polygon: [number, number][]): boolean {
+    let inside = false;
+    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+      const xi = polygon[i][0],
+        yi = polygon[i][1];
+      const xj = polygon[j][0],
+        yj = polygon[j][1];
+      const intersect =
+        yi > lng !== yj > lng && lat < ((xj - xi) * (lng - yi)) / (yj - yi + 1e-12) + xi;
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function autoDetectZoneForSelectedAddress() {
+    const selectDir = document.getElementById('select-direccion') as HTMLSelectElement | null;
+    const selectZona = document.getElementById('select-zona') as HTMLSelectElement | null;
+    if (!selectDir || !selectZona || zonasList.length === 0) return;
+
+    const selectedOption = selectDir.selectedOptions[0];
+    if (!selectedOption) return;
+
+    const dirLat = Number(selectedOption.dataset.lat);
+    const dirLng = Number(selectedOption.dataset.lng);
+    if (!dirLat || !dirLng) return;
+
+    // 1. Intentar por polígono si las zonas tienen polígonos dibujados
+    const polyMatch = zonasList.find(
+      (z) => Array.isArray(z.poligono) && z.poligono.length >= 3 && isPointInPolygon(dirLat, dirLng, z.poligono)
+    );
+    if (polyMatch) {
+      selectZona.value = polyMatch.id;
+      renderCheckoutItems();
+      return;
+    }
+
+    // 2. Respaldo por radio en metros
+    const distMeters = getDistanceMeters(localLat, localLng, dirLat, dirLng);
+    const sortedZones = [...zonasList]
+      .filter((z) => Number(z.radio_metros) > 0)
+      .sort((a, b) => Number(a.radio_metros) - Number(b.radio_metros));
+
+    if (sortedZones.length === 0) return;
+
+    const matched =
+      sortedZones.find((z) => distMeters <= Number(z.radio_metros)) ||
+      sortedZones[sortedZones.length - 1];
+
+    selectZona.value = matched.id;
+    renderCheckoutItems();
+  }
+
+  async function loadCatalogo() {
+    const todayDow = getArgentinaDayOfWeek();
+
+    const [catRes, prodRes, promoRes, zonasRes] = await Promise.all([
+      supabase
+        .from('categorias')
+        .select('id, nombre, orden')
+        .eq('local_id', localId)
+        .eq('activa', true)
+        .order('orden', { ascending: true }),
+      supabase
+        .from('productos')
+        .select('*')
+        .eq('local_id', localId)
+        .eq('disponible', true)
+        .order('orden', { ascending: true }),
+      supabase
+        .from('promociones')
+        .select('*')
+        .eq('local_id', localId)
+        .eq('activa', true),
+      supabase
+        .from('zonas_envio')
+        .select('id, nombre, precio, radio_metros, poligono, orden')
+        .eq('local_id', localId)
+        .eq('activa', true)
+        .order('orden', { ascending: true }),
+    ]);
+
+    allCategories = (catRes.data as Categoria[]) || [];
+    allProducts = (prodRes.data as Producto[]) || [];
+    const allPromos = (promoRes.data as Promocion[]) || [];
+    activePromos = allPromos.filter(
+      (p) => Array.isArray(p.dias_semana) && p.dias_semana.includes(todayDow)
+    );
+    zonasList = (zonasRes.data as ZonaEnvio[]) || [];
+
+    renderPromosBanner();
+    renderZonasSelect();
+    renderCatalogo();
+    renderHalfPizzaBuilder();
+    tryLoadRepeatOrder();
+  }
+
+  function renderPromosBanner() {
+    const banner = document.getElementById('promos-banner')!;
+    const listEl = document.getElementById('promos-list')!;
+    if (activePromos.length === 0) {
+      banner.classList.add('hidden');
+      return;
+    }
+
+    listEl.innerHTML = activePromos
+      .map(
+        (p) =>
+          `<p>• <strong class="text-yellow-300">${escapeHtml(p.nombre)}</strong>${
+            p.descripcion ? ` — ${escapeHtml(p.descripcion)}` : ''
+          }</p>`
+      )
+      .join('');
+    banner.classList.remove('hidden');
+  }
+
+  function renderZonasSelect() {
+    const selZona = document.getElementById('select-zona') as HTMLSelectElement;
+    const boxZona = document.getElementById('box-zona-envio')!;
+    if (zonasList.length === 0) {
+      boxZona.classList.add('hidden');
+      selZona.innerHTML = `<option value="">Sin tarifa de envío</option>`;
+      return;
+    }
+    boxZona.classList.remove('hidden');
+    selZona.innerHTML = zonasList
+      .map(
+        (z) =>
+          `<option value="${z.id}">${escapeHtml(z.nombre)} — ${formatMoney(Number(z.precio))}</option>`
+      )
+      .join('');
+  }
+
+  function renderCatalogo() {
+    const navEl = document.getElementById('cat-nav')!;
+    const container = document.getElementById('menu-container')!;
+
+    // Antes de re-renderizar, resguardar el armador Mitad y Mitad si estaba dentro del menú
+    const staging = document.getElementById('half-pizza-staging');
+    const builderBox = document.getElementById('half-pizza-builder');
+    if (staging && builderBox && !staging.contains(builderBox)) {
+      staging.appendChild(builderBox);
+    }
+
+    const visibleCats = allCategories.filter((cat) =>
+      allProducts.some((p) => p.categoria_id === cat.id)
+    );
+
+    if (visibleCats.length === 0) {
+      navEl.innerHTML = '';
+      container.innerHTML = `<div class="glass-panel rounded-2xl p-8 text-center text-sm text-neutral-400">No hay productos disponibles en este momento.</div>`;
+      return;
+    }
+
+    navEl.innerHTML = visibleCats
+      .map(
+        (cat) => `
+          <a
+            href="#cat-${cat.id}"
+            class="shrink-0 rounded-full border border-neutral-800 bg-neutral-900/90 px-3.5 py-1.5 text-xs font-bold text-neutral-200 transition hover:border-[#FACC15] hover:text-[#FACC15]"
+          >
+            ${escapeHtml(cat.nombre)}
+          </a>
+        `
+      )
+      .join('');
+
+    container.innerHTML = visibleCats
+      .map((cat) => {
+        const prods = allProducts.filter((p) => p.categoria_id === cat.id);
+        const isPizzaCat = cat.nombre.toLowerCase().includes('pizza');
+        const halfSlotHtml = isPizzaCat ? `<div id="half-pizza-slot" class="mb-4"></div>` : '';
+        const fallbackIcon = getCategoryFallbackIcon(cat.nombre);
+
+        const cardsHtml = prods
+          .map((prod) => {
+            const { ef, li, promo } = getProductPrices(prod, false);
+            const origEf = Number(prod.precio_efectivo);
+            const tieneDoblePrecio = ef !== li;
+            const tienePromoRebaja = ef < origEf;
+            const tieneMitad = Number(prod.precio_mitad_efectivo) > 0;
+            const opciones = Array.isArray(prod.opciones) ? prod.opciones : [];
+            const imgSrc = getProductImageSrc(prod);
+
+            const promoBadge = promo
+              ? `<span class="rounded-full bg-emerald-400 px-2 py-0.5 text-[10px] font-extrabold text-black uppercase">${
+                  promo.tipo_descuento === '2x1' ? '2x1 HOY' : 'PROMO'
+                }</span>`
+              : '';
+
+            const destBadge = prod.destacado
+              ? `<span class="rounded-full bg-[#FACC15] px-2 py-0.5 text-[10px] font-extrabold text-black uppercase">${escapeHtml(
+                  prod.destacado
+                )}</span>`
+              : '';
+
+            const opcionesHtml =
+              opciones.length > 0
+                ? `
+                  <div class="mt-2">
+                    <select
+                      data-prod-option="${prod.id}"
+                      class="w-full max-w-[200px] rounded-lg border border-neutral-700 bg-neutral-950 px-2.5 py-1 text-[11px] font-semibold text-yellow-200 focus:border-[#FACC15] focus:outline-none"
+                    >
+                      ${opciones
+                        .map((op) => `<option value="${escapeHtml(op)}">${escapeHtml(op)}</option>`)
+                        .join('')}
+                    </select>
+                  </div>
+                `
+                : '';
+
+            const halfButtonsHtml = tieneMitad
+              ? `
+                <div class="mt-3 grid grid-cols-2 gap-2 border-t border-neutral-800/80 pt-2.5">
+                  <button
+                    type="button"
+                    data-add-half="${prod.id}"
+                    class="cursor-pointer rounded-xl border border-yellow-400/50 bg-yellow-400/10 py-2 text-[11px] font-extrabold text-yellow-300 transition hover:bg-yellow-400/20"
+                  >
+                    + 1/2 (${formatMoney(Number(prod.precio_mitad_efectivo))})
+                  </button>
+                  <button
+                    type="button"
+                    data-add-full="${prod.id}"
+                    class="cursor-pointer rounded-xl bg-[#FACC15] py-2 text-[11px] font-extrabold text-black transition hover:bg-yellow-300"
+                  >
+                    + Entera (${formatMoney(ef)})
+                  </button>
+                </div>
+              `
+              : '';
+
+            return `
+              <article class="glass-panel rounded-2xl p-3.5 transition hover:border-yellow-400/50">
+                <div class="flex items-start justify-between gap-3">
+                  <!-- Info del producto (izquierda) -->
+                  <div class="flex min-w-0 flex-1 flex-col justify-between">
+                    <div>
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <h3 class="text-sm font-extrabold leading-snug text-white sm:text-base">
+                          ${escapeHtml(prod.nombre)}
+                        </h3>
+                        ${promoBadge}
+                        ${destBadge}
+                      </div>
+                      ${
+                        prod.descripcion
+                          ? `<p class="mt-1 line-clamp-2 text-[11px] leading-relaxed text-neutral-400 sm:text-xs">${escapeHtml(
+                              prod.descripcion
+                            )}</p>`
+                          : ''
+                      }
+                      ${opcionesHtml}
+                    </div>
+
+                    <!-- Precios -->
+                    <div class="mt-2.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                      <div class="flex items-baseline gap-1.5">
+                        ${
+                          tienePromoRebaja
+                            ? `<span class="text-xs text-neutral-500 line-through">${formatMoney(origEf)}</span>`
+                            : ''
+                        }
+                        <span class="text-base font-extrabold text-[#FACC15] sm:text-lg">${formatMoney(ef)}</span>
+                        ${
+                          tieneDoblePrecio
+                            ? `<span class="text-[10px] font-bold text-yellow-200/80 uppercase">EFECTIVO</span>`
+                            : ''
+                        }
+                      </div>
+                      ${
+                        tieneDoblePrecio
+                          ? `<span class="text-[11px] text-neutral-400">Lista: ${formatMoney(li)}</span>`
+                          : ''
+                      }
+                    </div>
+                  </div>
+
+                  <!-- Miniatura derecha + badge cantidad + botón + -->
+                  <div class="relative h-24 w-24 shrink-0 sm:h-28 sm:w-28">
+                    <div
+                      data-zoom-img="${escapeHtml(imgSrc)}"
+                      data-zoom-title="${escapeHtml(prod.nombre)}"
+                      class="flex h-full w-full cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950"
+                    >
+                      <img
+                        src="${escapeHtml(imgSrc)}"
+                        alt="${escapeHtml(prod.nombre)}"
+                        loading="lazy"
+                        class="h-full w-full object-cover object-center"
+                        onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
+                      />
+                      <span class="hidden select-none text-3xl">${fallbackIcon}</span>
+                    </div>
+
+                    <!-- Contador de cantidad cargada (arriba a la derecha de la foto) -->
+                    <span
+                      id="qty-badge-${prod.id}"
+                      class="pointer-events-none absolute -top-2 -right-2 hidden h-6 min-w-[24px] items-center justify-center rounded-full border-2 border-[#0D0D0D] bg-[#FACC15] px-1.5 text-[11px] font-black text-black shadow"
+                    >0</span>
+
+                    ${
+                      !tieneMitad
+                        ? `
+                          <button
+                            type="button"
+                            data-add-full="${prod.id}"
+                            aria-label="Agregar ${escapeHtml(prod.nombre)}"
+                            class="absolute -right-1.5 -bottom-1.5 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 border-[#0D0D0D] bg-[#FACC15] text-xl font-black leading-none text-black shadow-[0_4px_14px_rgba(250,204,21,0.45)] transition active:scale-95 hover:bg-yellow-300"
+                          >
+                            +
+                          </button>
+                        `
+                        : ''
+                    }
+                  </div>
+                </div>
+
+                ${halfButtonsHtml}
+              </article>
+            `;
+          })
+          .join('');
+
+        return `
+          <section id="cat-${cat.id}" class="scroll-mt-32">
+            <div class="mb-3 flex items-baseline justify-between border-b border-yellow-400/20 pb-2">
+              <h2 class="font-neon text-2xl uppercase sm:text-3xl">${escapeHtml(cat.nombre)}</h2>
+              <span class="text-[11px] font-semibold text-neutral-500">${prods.length} opc.</span>
+            </div>
+            ${halfSlotHtml}
+            <div class="grid gap-3">
+              ${cardsHtml}
+            </div>
+          </section>
+        `;
+      })
+      .join('');
+
+    // Mover el armador Mitad y Mitad adentro de la categoría Pizzas
+    const pizzaSlot = document.getElementById('half-pizza-slot');
+    if (pizzaSlot && builderBox) {
+      pizzaSlot.appendChild(builderBox);
+    }
+
+    syncProductCardBadges();
+  }
+
+  function renderHalfPizzaBuilder() {
+    const builderBox = document.getElementById('half-pizza-builder');
+    const sel1 = document.getElementById('select-half-1') as HTMLSelectElement | null;
+    const sel2 = document.getElementById('select-half-2') as HTMLSelectElement | null;
+    const btnAdd = document.getElementById('btn-add-half-combo') as HTMLButtonElement | null;
+    const previewEl = document.getElementById('half-pizza-preview');
+
+    if (!builderBox || !sel1 || !sel2 || !btnAdd) return;
+
+    const halfPizzas = allProducts.filter(
+      (p) => p.disponible && Number(p.precio_mitad_efectivo) > 0
+    );
+
+    if (halfPizzas.length < 2) {
+      builderBox.classList.add('hidden');
+      return;
+    }
+
+    builderBox.classList.remove('hidden');
+
+    const optionsHtml = halfPizzas
+      .map(
+        (p) =>
+          `<option value="${p.id}">1/2 ${escapeHtml(p.nombre)} (${formatMoney(
+            Number(p.precio_mitad_efectivo)
+          )} EFECTIVO)</option>`
+      )
+      .join('');
+
+    sel1.innerHTML = `<option value="" selected disabled>Elegir primera mitad</option>${optionsHtml}`;
+    sel2.innerHTML = `<option value="" selected disabled>Elegir segunda mitad</option>${optionsHtml}`;
+
+    function syncHalfBuilderState() {
+      const id1 = sel1!.value;
+      const id2 = sel2!.value;
+
+      if (!id1 || !id2) {
+        btnAdd!.disabled = true;
+        btnAdd!.classList.add('opacity-50', 'cursor-not-allowed');
+        btnAdd!.classList.remove('cursor-pointer');
+        btnAdd!.textContent = 'Elegí ambas mitades';
+        if (previewEl) previewEl.textContent = 'Seleccioná las 2 mitades para ver el total';
+        return;
+      }
+
+      const p1 = halfPizzas.find((p) => p.id === id1);
+      const p2 = halfPizzas.find((p) => p.id === id2);
+      if (!p1 || !p2) return;
+
+      const totalEf = Number(p1.precio_mitad_efectivo) + Number(p2.precio_mitad_efectivo);
+      const totalLi = Number(p1.precio_mitad_lista) + Number(p2.precio_mitad_lista);
+
+      btnAdd!.disabled = false;
+      btnAdd!.classList.remove('opacity-50', 'cursor-not-allowed');
+      btnAdd!.classList.add('cursor-pointer');
+      btnAdd!.textContent = `+ Agregar Mitad y Mitad (${formatMoney(totalEf)})`;
+      if (previewEl) {
+        previewEl.textContent = `EFECTIVO: ${formatMoney(totalEf)} · Lista: ${formatMoney(totalLi)}`;
+      }
+    }
+
+    sel1.onchange = syncHalfBuilderState;
+    sel2.onchange = syncHalfBuilderState;
+    syncHalfBuilderState();
+  }
+
+  function addProductToCart(prodId: string, esMitad: boolean) {
+    const prod = allProducts.find((p) => p.id === prodId);
+    if (!prod) return;
+
+    const { ef, li } = getProductPrices(prod, esMitad);
+    let variante = esMitad ? '1/2 Pizza' : 'Entera';
+
+    if (!esMitad) {
+      const optSelect = document.querySelector<HTMLSelectElement>(`[data-prod-option="${prod.id}"]`);
+      if (optSelect && optSelect.value) {
+        variante = optSelect.value;
+      } else if (!Number(prod.precio_mitad_efectivo)) {
+        variante = '';
+      }
+    }
+
+    const key = `${prod.id}::${variante}`;
+    const existing = cart.find((i) => i.key === key && !i.esRegaloTicket);
+    if (existing) {
+      existing.cantidad += 1;
+    } else {
+      cart.push({
+        key,
+        productoId: prod.id,
+        categoriaId: prod.categoria_id,
+        nombre: prod.nombre,
+        variante,
+        notaItem: '',
+        precioEfectivo: ef,
+        precioLista: li,
+        cantidad: 1,
+        esMitad,
+      });
+    }
+
+    updateCartUI();
+  }
+
+  function syncProductCardBadges() {
+    const countsByProd = new Map<string, number>();
+    for (const item of cart) {
+      if (item.esRegaloTicket || item.half2ProductoId) continue;
+      countsByProd.set(item.productoId, (countsByProd.get(item.productoId) || 0) + item.cantidad);
+    }
+
+    for (const prod of allProducts) {
+      const badge = document.getElementById(`qty-badge-${prod.id}`);
+      if (!badge) continue;
+      const qty = countsByProd.get(prod.id) || 0;
       if (qty > 0) {
         badge.textContent = String(qty);
         badge.classList.remove('hidden');
         badge.classList.add('flex');
       } else {
-        badge.textContent = '0';
         badge.classList.add('hidden');
         badge.classList.remove('flex');
       }
-    });
+    }
   }
 
-  // Inicialización con espera segura de sesión Supabase
+  function updateCartUI() {
+    syncProductCardBadges();
+
+    const cartBar = document.getElementById('cart-bar')!;
+    const countEl = document.getElementById('cart-count-label')!;
+    const totalEfEl = document.getElementById('cart-total-efvo')!;
+
+    const totalItems = cart.reduce((acc, i) => acc + i.cantidad, 0);
+    if (totalItems === 0) {
+      cartBar.classList.add('hidden');
+      if (!checkoutModal.classList.contains('hidden')) {
+        checkoutModal.classList.add('hidden');
+        checkoutModal.classList.remove('flex');
+      }
+      return;
+    }
+
+    cartBar.classList.remove('hidden');
+    countEl.textContent = `${totalItems} ${totalItems === 1 ? 'producto' : 'productos'}`;
+    totalEfEl.textContent = `${formatMoney(getSubtotal(true))} EFECTIVO`;
+
+    if (!checkoutModal.classList.contains('hidden')) {
+      renderCheckoutItems();
+    }
+  }
+
+  function syncPaymentStyles() {
+    const mainVal =
+      (document.querySelector('input[name="metodo_pago"]:checked') as HTMLInputElement)?.value ||
+      'efectivo';
+    const subVal =
+      (document.querySelector('input[name="sub_tarjeta"]:checked') as HTMLInputElement)?.value ||
+      'tarjeta_debito';
+
+    const activeMain =
+      'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FACC15] bg-[#FACC15]/15 p-2.5 text-xs font-extrabold text-yellow-300';
+    const idleMain =
+      'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-neutral-700 bg-neutral-950 p-2.5 text-xs font-extrabold text-neutral-300';
+
+    const lblEf = document.getElementById('lbl-pago-efectivo')!;
+    const lblTr = document.getElementById('lbl-pago-transf')!;
+    const lblTa = document.getElementById('lbl-pago-tarjeta')!;
+    const lblQr = document.getElementById('lbl-pago-qr')!;
+    const boxSub = document.getElementById('box-sub-tarjeta')!;
+
+    lblEf.className = mainVal === 'efectivo' ? activeMain : idleMain;
+    lblTr.className = mainVal === 'transferencia' ? activeMain : idleMain;
+    lblTa.className = mainVal === 'tarjeta' ? activeMain : idleMain;
+    if (!lblQr.classList.contains('hidden')) {
+      lblQr.className = mainVal === 'qr' ? activeMain : idleMain;
+    }
+
+    if (mainVal === 'tarjeta') {
+      boxSub.classList.remove('hidden');
+      boxSub.classList.add('grid');
+    } else {
+      boxSub.classList.add('hidden');
+      boxSub.classList.remove('grid');
+    }
+
+    const activeSub =
+      'flex cursor-pointer items-center justify-center rounded-xl border border-sky-400 bg-sky-500/15 py-2 text-xs font-bold text-sky-300';
+    const idleSub =
+      'flex cursor-pointer items-center justify-center rounded-xl border border-neutral-700 bg-neutral-950 py-2 text-xs font-bold text-neutral-400';
+
+    document.getElementById('lbl-sub-debito')!.className =
+      subVal === 'tarjeta_debito' ? activeSub : idleSub;
+    document.getElementById('lbl-sub-credito')!.className =
+      subVal === 'tarjeta_credito' ? activeSub : idleSub;
+  }
+
+  function syncPaymentOptionsByDelivery() {
+    const tipoEntrega = getSelectedTipoEntrega();
+    const lblTarjeta = document.getElementById('lbl-pago-tarjeta')!;
+    const txtTarjeta = document.getElementById('txt-pago-tarjeta');
+    const lblQr = document.getElementById('lbl-pago-qr')!;
+    const avisoDelivery = document.getElementById('aviso-pago-delivery')!;
+    const boxDelivery = document.getElementById('box-delivery')!;
+    const lblDel = document.getElementById('lbl-entrega-delivery')!;
+    const lblRet = document.getElementById('lbl-entrega-retiro')!;
+
+    const activeDel =
+      'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FACC15] bg-[#FACC15]/15 p-2.5 text-xs font-extrabold text-yellow-300';
+    const idleDel =
+      'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-neutral-700 bg-neutral-950 p-2.5 text-xs font-extrabold text-neutral-300';
+
+    lblDel.className = tipoEntrega === 'delivery' ? activeDel : idleDel;
+    lblRet.className = tipoEntrega === 'retiro' ? activeDel : idleDel;
+
+    // Tarjeta siempre visible (en Delivery cobra por Mercado Pago, en Retiro cobra en el local)
+    lblTarjeta.classList.remove('hidden');
+    lblTarjeta.classList.add('flex');
+
+    if (tipoEntrega === 'retiro') {
+      boxDelivery.classList.add('hidden');
+      if (txtTarjeta) txtTarjeta.textContent = '💳 Tarjeta (Local)';
+      lblQr.classList.remove('hidden');
+      lblQr.classList.add('flex');
+      avisoDelivery.classList.add('hidden');
+    } else {
+      boxDelivery.classList.remove('hidden');
+      if (txtTarjeta) txtTarjeta.textContent = '💳 Tarjeta (MP)';
+      lblQr.classList.add('hidden');
+      lblQr.classList.remove('flex');
+      avisoDelivery.classList.remove('hidden');
+
+      const currentMain = (
+        document.querySelector('input[name="metodo_pago"]:checked') as HTMLInputElement
+      )?.value;
+      if (currentMain === 'qr') {
+        const radioEf = document.querySelector<HTMLInputElement>(
+          'input[name="metodo_pago"][value="efectivo"]'
+        )!;
+        radioEf.checked = true;
+      }
+    }
+
+    syncPaymentStyles();
+    renderCheckoutItems();
+  }
+
+  function renderCheckoutItems() {
+    const container = document.getElementById('checkout-items')!;
+    const breakdownEl = document.getElementById('checkout-breakdown')!;
+    const boxTransf = document.getElementById('box-transferencia')!;
+    const btnConfirm = document.getElementById('btn-confirmar-pedido') as HTMLButtonElement;
+
+    const metodoPago = getSelectedMetodoPago();
+    const tipoEntrega = getSelectedTipoEntrega();
+    const useEfectivo = metodoPago === 'efectivo';
+
+    // Mostrar u ocultar cartel de Alias automático
+    if (metodoPago === 'transferencia') {
+      (document.getElementById('transf-alias-text') as HTMLElement).textContent = aliasStr
+        ? `Alias: ${aliasStr}`
+        : 'Alias: (pendiente de configurar por el local)';
+      (document.getElementById('transf-titular-text') as HTMLElement).textContent = titularStr
+        ? `Titular: ${titularStr}`
+        : '';
+      boxTransf.classList.remove('hidden');
+    } else {
+      boxTransf.classList.add('hidden');
+    }
+
+    // Cambiar etiqueta del botón si va a Mercado Pago
+    const vaPorMP =
+      tipoEntrega === 'delivery' &&
+      (metodoPago === 'tarjeta_debito' || metodoPago === 'tarjeta_credito');
+    btnConfirm.textContent = vaPorMP
+      ? 'Ir a pagar con Mercado Pago →'
+      : 'Enviar pedido al local ✓';
+
+    container.innerHTML = cart
+      .map((item) => {
+        const lineTotal = getCartItemLineTotal(item, useEfectivo);
+        return `
+          <div class="rounded-2xl border border-neutral-800 bg-neutral-950/90 p-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-xs font-extrabold text-white">
+                  ${escapeHtml(item.nombre)}
+                  ${item.esRegaloTicket ? '<span class="ml-1 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-300">REGALO</span>' : ''}
+                </p>
+                ${
+                  item.variante
+                    ? `<p class="text-[11px] text-yellow-200/90">${escapeHtml(item.variante)}</p>`
+                    : ''
+                }
+                ${
+                  item.notaItem
+                    ? `<p class="mt-0.5 text-[11px] font-semibold text-amber-300">✏️ ${escapeHtml(item.notaItem)}</p>`
+                    : ''
+                }
+              </div>
+
+              <div class="shrink-0 text-right">
+                <p class="text-xs font-extrabold text-[#FACC15]">
+                  ${item.esRegaloTicket ? 'GRATIS' : formatMoney(lineTotal)}
+                </p>
+              </div>
+            </div>
+
+            ${
+              !item.esRegaloTicket
+                ? `
+                  <div class="mt-2.5 flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      data-edit-note="${escapeHtml(item.key)}"
+                      class="cursor-pointer rounded-lg border border-neutral-700 bg-neutral-900 px-2.5 py-1 text-[11px] font-bold text-neutral-300 hover:border-yellow-400 hover:text-yellow-300"
+                    >
+                      ✏️ ${item.notaItem ? 'Editar nota' : 'Quitar ingred. / Nota'}
+                    </button>
+
+                    <div class="flex items-center gap-2">
+                      <button
+                        type="button"
+                        data-dec-item="${escapeHtml(item.key)}"
+                        class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-neutral-700 bg-neutral-900 text-xs font-black text-white hover:border-red-400"
+                      >−</button>
+                      <span class="min-w-[18px] text-center text-xs font-extrabold text-white">${item.cantidad}</span>
+                      <button
+                        type="button"
+                        data-inc-item="${escapeHtml(item.key)}"
+                        class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg bg-[#FACC15] text-xs font-black text-black hover:bg-yellow-300"
+                      >+</button>
+                    </div>
+                  </div>
+                `
+                : ''
+            }
+          </div>
+        `;
+      })
+      .join('');
+
+    // Cálculos de subtotal, descuento ticket y envío
+    const subtotalComida = getSubtotal(useEfectivo);
+    let descuentoTicket = 0;
+    if (appliedTicket) {
+      if (appliedTicket.tipo === 'saldo_fijo') {
+        descuentoTicket = Math.min(subtotalComida, Number(appliedTicket.valor));
+      } else if (appliedTicket.tipo === 'porcentaje') {
+        descuentoTicket = Math.round(subtotalComida * (Number(appliedTicket.valor) / 100));
+      }
+    }
+
+    const subtotalConDesc = Math.max(0, subtotalComida - descuentoTicket);
+    const costoEnvio = getSelectedShippingCost();
+    const totalFinal = subtotalConDesc + costoEnvio;
+
+    let rowsHtml = `
+      <div class="flex items-center justify-between text-neutral-300">
+        <span>Subtotal pedido (${useEfectivo ? 'EFECTIVO' : 'Lista'})</span>
+        <span class="font-bold">${formatMoney(subtotalComida)}</span>
+      </div>
+    `;
+
+    if (descuentoTicket > 0) {
+      rowsHtml += `
+        <div class="flex items-center justify-between text-emerald-300">
+          <span>Descuento cupón (${escapeHtml(appliedTicket?.codigo)})</span>
+          <span class="font-bold">-${formatMoney(descuentoTicket)}</span>
+        </div>
+      `;
+    }
+
+    if (tipoEntrega === 'delivery') {
+      rowsHtml += `
+        <div class="flex items-center justify-between text-neutral-300">
+          <span>Envío a domicilio</span>
+          <span class="font-bold">${
+            appliedTicket?.envio_gratis
+              ? '<span class="text-emerald-300">GRATIS (Cupón)</span>'
+              : formatMoney(costoEnvio)
+          }</span>
+        </div>
+      `;
+    }
+
+    rowsHtml += `
+      <div class="mt-2 flex items-center justify-between border-t border-neutral-800 pt-2 text-base font-extrabold text-[#FACC15]">
+        <span>${tipoEntrega === 'delivery' ? 'Total con envío' : 'Total del pedido'}</span>
+        <span>${formatMoney(totalFinal)}</span>
+      </div>
+    `;
+
+    breakdownEl.innerHTML = rowsHtml;
+  }
+
+  async function loadDireccionesSelect() {
+    const selectDir = document.getElementById('select-direccion') as HTMLSelectElement;
+    const { data: dirs } = await supabase
+      .from('direcciones')
+      .select('id, alias, direccion, referencia, es_principal, lat, lng')
+      .eq('cliente_id', currentUserId)
+      .order('es_principal', { ascending: false });
+
+    if (!dirs || dirs.length === 0) {
+      selectDir.innerHTML = `<option value="">Sin direcciones cargadas (andá a Mi Perfil)</option>`;
+      return;
+    }
+
+    selectDir.innerHTML = dirs
+      .map((d: any) => {
+        const texto = `${d.direccion}${d.referencia ? ` (${d.referencia})` : ''}`;
+        return `<option value="${escapeHtml(texto)}" data-lat="${d.lat ?? ''}" data-lng="${d.lng ?? ''}">${escapeHtml(
+          d.alias || 'Casa'
+        )}: ${escapeHtml(texto)}</option>`;
+      })
+      .join('');
+
+    autoDetectZoneForSelectedAddress();
+  }
+
+  function tryLoadRepeatOrder() {
+    try {
+      const raw = localStorage.getItem('mozza_repeat_order');
+      if (!raw) return;
+      localStorage.removeItem('mozza_repeat_order');
+      const items = JSON.parse(raw);
+      if (!Array.isArray(items)) return;
+
+      for (const it of items) {
+        const prod = allProducts.find((p) => p.id === it.producto_id);
+        if (!prod) continue;
+        const esMitad = String(it.variante || '').startsWith('1/2');
+        const { ef, li } = getProductPrices(prod, esMitad);
+        const key = `${prod.id}::${it.variante || ''}`;
+        cart.push({
+          key,
+          productoId: prod.id,
+          categoriaId: prod.categoria_id,
+          nombre: prod.nombre,
+          variante: it.variante || '',
+          notaItem: '',
+          precioEfectivo: ef,
+          precioLista: li,
+          cantidad: Math.max(1, Number(it.cantidad) || 1),
+          esMitad,
+        });
+      }
+      if (cart.length > 0) updateCartUI();
+    } catch {
+      // Ignorar si no es válido
+    }
+  }
+
+  // Clicks en catálogo (Agregar +, 1/2, Entera, Zoom foto)
+  document.getElementById('menu-container')?.addEventListener('click', (e) => {
+    const target = e.target as HTMLElement;
+
+    const btnFull = target.closest<HTMLElement>('[data-add-full]');
+    if (btnFull) {
+      addProductToCart(btnFull.dataset.addFull!, false);
+      return;
+    }
+
+    const btnHalf = target.closest<HTMLElement>('[data-add-half]');
+    if (btnHalf) {
+      addProductToCart(btnHalf.dataset.addHalf!, true);
+      return;
+    }
+
+    const zoomBox = target.closest<HTMLElement>('[data-zoom-img]');
+    if (zoomBox) {
+      const imgEl = zoomBox.querySelector('img');
+      if (imgEl && imgEl.style.display !== 'none') {
+        (document.getElementById('photo-modal-img') as HTMLImageElement).src =
+          zoomBox.dataset.zoomImg || '';
+        (document.getElementById('photo-modal-caption') as HTMLElement).textContent =
+          zoomBox.dataset.zoomTitle || '';
+        photoModal.classList.remove('hidden');
+        photoModal.classList.add('flex');
+      }
+    }
+  });
+
+  document.getElementById('btn-close-photo')?.addEventListener('click', () => {
+    photoModal.classList.add('hidden');
+    photoModal.classList.remove('flex');
+  });
+  photoModal.addEventListener('click', (e) => {
+    if (e.target === photoModal) {
+      photoModal.classList.add('hidden');
+      photoModal.classList.remove('flex');
+    }
+  });
+
+  // Agregar Pizza Mitad y Mitad (valida selección y resetea placeholders al confirmar)
+  document.getElementById('btn-add-half-combo')?.addEventListener('click', () => {
+    const sel1 = document.getElementById('select-half-1') as HTMLSelectElement;
+    const sel2 = document.getElementById('select-half-2') as HTMLSelectElement;
+    const id1 = sel1.value;
+    const id2 = sel2.value;
+    if (!id1 || !id2) return;
+
+    const p1 = allProducts.find((p) => p.id === id1);
+    const p2 = allProducts.find((p) => p.id === id2);
+    if (!p1 || !p2) return;
+
+    const precioEfectivo =
+      Number(p1.precio_mitad_efectivo) + Number(p2.precio_mitad_efectivo);
+    const precioLista = Number(p1.precio_mitad_lista) + Number(p2.precio_mitad_lista);
+    const variante = `1/2 ${p1.nombre} + 1/2 ${p2.nombre}`;
+    const key = `half::${p1.id}::${p2.id}`;
+
+    const existing = cart.find((i) => i.key === key && !i.esRegaloTicket);
+    if (existing) {
+      existing.cantidad += 1;
+    } else {
+      cart.push({
+        key,
+        productoId: p1.id,
+        half2ProductoId: p2.id,
+        categoriaId: p1.categoria_id,
+        nombre: 'Pizza Mitad y Mitad',
+        variante,
+        notaItem: '',
+        precioEfectivo,
+        precioLista,
+        cantidad: 1,
+        esMitad: true,
+      });
+    }
+
+    updateCartUI();
+
+    // Resetear ambos selectores para evitar clics sin querer
+    sel1.value = '';
+    sel2.value = '';
+    sel1.dispatchEvent(new Event('change'));
+  });
+
+  // Abrir / Cerrar modal Checkout
+  document.getElementById('btn-open-checkout')?.addEventListener('click', () => {
+    checkoutModal.classList.remove('hidden');
+    checkoutModal.classList.add('flex');
+    autoDetectZoneForSelectedAddress();
+    syncPaymentOptionsByDelivery();
+  });
+
+  document.getElementById('btn-close-checkout')?.addEventListener('click', () => {
+    checkoutModal.classList.add('hidden');
+    checkoutModal.classList.remove('flex');
+  });
+
+  // Controles dentro de la lista del Checkout (+, -, Editar nota)
+  document.getElementById('checkout-items')?.addEventListener('click', (e) => {
+    const target = e.target as HTMLElement;
+    const incKey = target.dataset.incItem;
+    const decKey = target.dataset.decItem;
+    const noteKey = target.dataset.editNote;
+
+    if (incKey) {
+      const item = cart.find((i) => i.key === incKey);
+      if (item) {
+        item.cantidad += 1;
+        updateCartUI();
+      }
+      return;
+    }
+
+    if (decKey) {
+      const idx = cart.findIndex((i) => i.key === decKey);
+      if (idx >= 0) {
+        cart[idx].cantidad -= 1;
+        if (cart[idx].cantidad <= 0) cart.splice(idx, 1);
+        updateCartUI();
+      }
+      return;
+    }
+
+    if (noteKey) {
+      const item = cart.find((i) => i.key === noteKey);
+      if (!item) return;
+      editingNoteKey = noteKey;
+      (document.getElementById('note-modal-title') as HTMLElement).textContent = item.nombre;
+      const inputEl = document.getElementById('note-modal-input') as HTMLInputElement;
+      inputEl.value = item.notaItem || '';
+
+      const chips = [
+        'Sin cebolla',
+        'Sin tomate',
+        'Sin lechuga',
+        'Sin morrón',
+        'Sin ajo',
+        'Sin aderezos',
+        'Sin orégano',
+      ];
+      const chipsBox = document.getElementById('note-quick-chips')!;
+      chipsBox.innerHTML = chips
+        .map(
+          (c) =>
+            `<button type="button" data-chip="${c}" class="cursor-pointer rounded-full border border-neutral-700 bg-neutral-900 px-2.5 py-1 text-[11px] font-bold text-neutral-200 hover:border-[#FACC15] hover:text-yellow-300">${c}</button>`
+        )
+        .join('');
+
+      noteModal.classList.remove('hidden');
+      noteModal.classList.add('flex');
+    }
+  });
+
+  document.getElementById('note-quick-chips')?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-chip]');
+    if (!btn) return;
+    const chip = btn.dataset.chip!;
+    const inputEl = document.getElementById('note-modal-input') as HTMLInputElement;
+    const parts = inputEl.value
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (!parts.includes(chip)) {
+      parts.push(chip);
+      inputEl.value = parts.join(', ');
+    }
+  });
+
+  document.getElementById('btn-note-cancel')?.addEventListener('click', () => {
+    noteModal.classList.add('hidden');
+    noteModal.classList.remove('flex');
+    editingNoteKey = null;
+  });
+
+  document.getElementById('btn-note-save')?.addEventListener('click', () => {
+    if (editingNoteKey) {
+      const item = cart.find((i) => i.key === editingNoteKey);
+      if (item) {
+        item.notaItem = (document.getElementById('note-modal-input') as HTMLInputElement).value
+          .trim()
+          .slice(0, 120);
+        renderCheckoutItems();
+      }
+    }
+    noteModal.classList.add('hidden');
+    noteModal.classList.remove('flex');
+    editingNoteKey = null;
+  });
+
+  // Aplicar Ticket de Regalo / Cupón
+  document.getElementById('btn-apply-ticket')?.addEventListener('click', async () => {
+    const inputEl = document.getElementById('input-ticket-codigo') as HTMLInputElement;
+    const fb = document.getElementById('ticket-feedback')!;
+    const code = inputEl.value.trim().toUpperCase();
+
+    // Quitar regalo previo si existía
+    cart = cart.filter((i) => !i.esRegaloTicket);
+    appliedTicket = null;
+
+    if (!code) {
+      fb.classList.add('hidden');
+      updateCartUI();
+      return;
+    }
+
+    const { data: tk } = await supabase
+      .from('tickets_regalo')
+      .select('*')
+      .eq('local_id', localId)
+      .eq('codigo', code)
+      .eq('activo', true)
+      .maybeSingle();
+
+    if (!tk) {
+      fb.textContent = '❌ Código inválido o inactivo.';
+      fb.className = 'mt-1.5 text-[11px] font-semibold text-red-400';
+      updateCartUI();
+      return;
+    }
+
+    if (tk.usos_actuales >= tk.usos_maximos) {
+      fb.textContent = '❌ Este cupón ya alcanzó el límite de usos.';
+      fb.className = 'mt-1.5 text-[11px] font-semibold text-red-400';
+      updateCartUI();
+      return;
+    }
+
+    if (tk.fecha_vencimiento) {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      if (todayIso > tk.fecha_vencimiento) {
+        fb.textContent = '❌ Este cupón está vencido.';
+        fb.className = 'mt-1.5 text-[11px] font-semibold text-red-400';
+        updateCartUI();
+        return;
+      }
+    }
+
+    appliedTicket = tk as TicketRegalo;
+
+    if (appliedTicket.tipo === 'producto_gratis' && appliedTicket.producto_id) {
+      const giftProd = allProducts.find((p) => p.id === appliedTicket!.producto_id);
+      if (giftProd) {
+        cart.push({
+          key: `gift::${giftProd.id}`,
+          productoId: giftProd.id,
+          categoriaId: giftProd.categoria_id,
+          nombre: giftProd.nombre,
+          variante: 'Ticket Regalo',
+          notaItem: '',
+          precioEfectivo: 0,
+          precioLista: 0,
+          cantidad: 1,
+          esRegaloTicket: true,
+        });
+      }
+    }
+
+    fb.textContent = `✅ Cupón ${appliedTicket.codigo} aplicado${
+      appliedTicket.motivo ? ` (${appliedTicket.motivo})` : ''
+    }.`;
+    fb.className = 'mt-1.5 text-[11px] font-semibold text-emerald-400';
+    updateCartUI();
+  });
+
+  // Listeners de entrega, dirección, zona y forma de pago
+  document.querySelectorAll('input[name="tipo_entrega"]').forEach((r) => {
+    r.addEventListener('change', syncPaymentOptionsByDelivery);
+  });
+
+  document.querySelectorAll('input[name="metodo_pago"]').forEach((r) => {
+    r.addEventListener('change', () => {
+      syncPaymentStyles();
+      renderCheckoutItems();
+    });
+  });
+
+  document.querySelectorAll('input[name="sub_tarjeta"]').forEach((r) => {
+    r.addEventListener('change', () => {
+      syncPaymentStyles();
+      renderCheckoutItems();
+    });
+  });
+
+  document.getElementById('select-direccion')?.addEventListener('change', autoDetectZoneForSelectedAddress);
+  document.getElementById('select-zona')?.addEventListener('change', renderCheckoutItems);
+
+  document.getElementById('btn-copy-alias')?.addEventListener('click', async () => {
+    if (!aliasStr) return;
+    try {
+      await navigator.clipboard.writeText(aliasStr);
+      const btn = document.getElementById('btn-copy-alias')!;
+      btn.textContent = '✓ Copiado';
+      setTimeout(() => (btn.textContent = '📋 Copiar Alias'), 1800);
+    } catch {
+      alert(`Alias: ${aliasStr}`);
+    }
+  });
+
+  // Envío seguro del pedido al servidor (con soporte de redirección a Mercado Pago)
+  document.getElementById('form-checkout')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btn-confirmar-pedido') as HTMLButtonElement;
+    const method = getSelectedMetodoPago();
+    const tipoEntrega = getSelectedTipoEntrega();
+    const direccionBase = (document.getElementById('select-direccion') as HTMLSelectElement).value;
+    const zonaId = (document.getElementById('select-zona') as HTMLSelectElement)?.value || '';
+    const notas = (document.getElementById('checkout-notas') as HTMLInputElement).value.trim();
+    const horaEntrega = 'Confirmado por el local';
+
+    if (tipoEntrega === 'delivery' && !direccionBase) {
+      alert('Seleccioná una dirección de envío (o cargala primero en Mi Perfil).');
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Validando y enviando...';
+
+    const { data: sessionData } = await supabase.auth.getSession();
+    const accessToken = sessionData.session?.access_token;
+
+    if (!accessToken) {
+      window.location.href = `/?next=/${localSlug}`;
+      return;
+    }
+
+    const itemsToSend = cart
+      .filter((i) => !i.esRegaloTicket)
+      .map((i) => ({
+        productoId: i.productoId,
+        half2ProductoId: i.half2ProductoId || null,
+        variante: i.variante,
+        notaItem: i.notaItem,
+        cantidad: i.cantidad,
+      }));
+
+    const res = await fetch('/api/pedidos/crear', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({
+        localId,
+        tipoEntrega,
+        direccionBase,
+        zonaId,
+        metodoPago: method,
+        horaEntrega,
+        notas,
+        ticketCodigo: appliedTicket ? appliedTicket.codigo : null,
+        items: itemsToSend,
+      }),
+    });
+
+    const result = await res.json();
+
+    if (!res.ok || !result.ok) {
+      btn.disabled = false;
+      syncPaymentOptionsByDelivery();
+      alert(result.error || 'Error al enviar el pedido.');
+      return;
+    }
+
+    // Si es tarjeta en Delivery, redirigir directo a Mercado Pago Checkout Pro
+    if (result.init_point) {
+      cart = [];
+      appliedTicket = null;
+      updateCartUI();
+      btn.textContent = 'Redirigiendo a Mercado Pago...';
+      window.location.href = result.init_point;
+      return;
+    }
+
+    cart = [];
+    appliedTicket = null;
+    (document.getElementById('input-ticket-codigo') as HTMLInputElement).value = '';
+    document.getElementById('ticket-feedback')!.classList.add('hidden');
+    updateCartUI();
+    btn.disabled = false;
+    syncPaymentOptionsByDelivery();
+
+    checkoutModal.classList.add('hidden');
+    checkoutModal.classList.remove('flex');
+
+    (document.getElementById('success-numero') as HTMLElement).textContent = `Pedido #${result.numero_pedido}`;
+    const successModal = document.getElementById('success-modal')!;
+    successModal.classList.remove('hidden');
+    successModal.classList.add('flex');
+  });
+
+  document.getElementById('btn-nuevo-pedido')?.addEventListener('click', () => {
+    const successModal = document.getElementById('success-modal')!;
+    successModal.classList.add('hidden');
+    successModal.classList.remove('flex');
+  });
+
+  // Inicialización con espera segura de hidratación de sesión
+  let initialized = false;
+
   async function startAppForUser(userId: string) {
     if (initialized) return;
     initialized = true;
     currentUserId = userId;
+    checkStoreOpenStatus();
 
     const { data: cliente } = await supabase
       .from('clientes')
@@ -598,623 +2061,6 @@ if (!local) {
       }
     }, 600);
   }
-
-  async function loadCatalogo() {
-    const todayDow = getArgentinaDayOfWeek();
-    const [{ data: cats }, { data: prods }, { data: promos }, { data: zonas }] = await Promise.all([
-      supabase.from('categorias').select('*').eq('local_id', localId).eq('activa', true).order('orden'),
-      supabase.from('productos').select('*').eq('local_id', localId).eq('disponible', true).order('orden'),
-      supabase.from('promociones').select('*').eq('local_id', localId).eq('activa', true),
-      supabase.from('zonas_envio').select('*').eq('local_id', localId).eq('activa', true).order('radio_metros'),
-    ]);
-
-    categoriasList = cats || [];
-    productosList = prods || [];
-    zonasEnvio = zonas || [];
-    promosHoy = (promos || []).filter((pr) => Array.isArray(pr.dias_semana) && pr.dias_semana.includes(todayDow));
-
-    renderPromosBanner();
-    renderHalfPizzaBuilder();
-    renderCatalogo();
-  }
-
-  function renderPromosBanner() {
-    const banner = document.getElementById('promos-hoy-banner')!;
-    const list = document.getElementById('promos-hoy-list')!;
-    if (promosHoy.length === 0) {
-      banner.classList.add('hidden');
-      return;
-    }
-    banner.classList.remove('hidden');
-    list.innerHTML = promosHoy
-      .map(
-        (pr) => `
-          <span class="rounded-full border border-yellow-400/40 bg-black/70 px-3.5 py-1.5 text-xs font-bold text-white">
-            🔥 ${escapeHtml(pr.nombre)}${pr.descripcion ? ` — <span class="font-normal text-yellow-300">${escapeHtml(pr.descripcion)}</span>` : ''}
-          </span>
-        `
-      )
-      .join('');
-  }
-
-  function renderHalfPizzaBuilder() {
-    const box = document.getElementById('box-half-pizza')!;
-    const halfProds = productosList.filter((p) => Number(p.precio_mitad_efectivo) > 0);
-    if (halfProds.length < 2) {
-      box.classList.add('hidden');
-      return;
-    }
-    box.classList.remove('hidden');
-    const opts = halfProds
-      .map(
-        (p) =>
-          `<option value="${p.id}">1/2 ${escapeHtml(p.nombre)} (${formatMoney(Number(p.precio_mitad_efectivo))} efvo)</option>`
-      )
-      .join('');
-    document.getElementById('select-half-1')!.innerHTML = opts;
-    document.getElementById('select-half-2')!.innerHTML = opts;
-  }
-
-  function renderCatalogo() {
-    const nav = document.getElementById('cat-nav')!;
-    const container = document.getElementById('menu-container')!;
-
-    nav.innerHTML = categoriasList
-      .map(
-        (c) =>
-          `<a href="#cat-${c.id}" class="shrink-0 rounded-full border border-yellow-400/25 bg-neutral-950/90 px-4 py-1.5 text-xs font-extrabold tracking-wider text-neutral-200 uppercase transition hover:border-yellow-400 hover:bg-yellow-400 hover:text-black">${escapeHtml(c.nombre)}</a>`
-      )
-      .join('');
-
-    container.innerHTML = categoriasList
-      .map((cat) => {
-        const items = productosList.filter((p) => p.categoria_id === cat.id);
-        const fallbackEmoji = getCategoryFallbackEmoji(cat.nombre);
-
-        return `
-          <section id="cat-${cat.id}" class="scroll-mt-36">
-            <div class="mb-4 flex items-center gap-3 border-b border-yellow-400/30 pb-2">
-              <h2 class="font-neon text-2xl uppercase sm:text-3xl">${escapeHtml(cat.nombre)}</h2>
-            </div>
-
-            <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-              ${items
-                .map((p) => {
-                  const { ef, li, origEf, promo } = getProductUnitPrices(p, false);
-                  const tieneDescuentoPromo = promo && ef < origEf;
-                  const tieneDoblePrecio = ef !== li;
-                  const tieneMitad = Number(p.precio_mitad_efectivo) > 0;
-                  const imgSrc = getProductImageSrc(p);
-                  const qtyInCart = getProductCartQuantity(p.id);
-
-                  return `
-                    <article class="glass-panel flex flex-col justify-between rounded-2xl p-3.5 transition hover:border-yellow-400/60">
-                      <div class="flex items-center justify-between gap-3">
-                        <!-- Columna izquierda: nombre, descripción y precios -->
-                        <div class="flex min-w-0 flex-1 flex-col justify-between">
-                          <div>
-                            <div class="flex flex-wrap items-center gap-1.5">
-                              <h3 class="text-sm leading-snug font-extrabold text-white sm:text-base">${escapeHtml(p.nombre)}</h3>
-                              ${promo ? `<span class="rounded-full bg-emerald-400 px-2 py-0.5 text-[9px] font-extrabold text-black uppercase">${promo.tipo_descuento === '2x1' ? '2x1' : 'PROMO'}</span>` : ''}
-                              ${p.destacado ? `<span class="rounded-full bg-[#FACC15] px-2 py-0.5 text-[9px] font-extrabold text-black uppercase">${escapeHtml(p.destacado)}</span>` : ''}
-                            </div>
-                            ${p.descripcion ? `<p class="mt-1 line-clamp-2 text-[11px] leading-snug text-neutral-400 sm:text-xs">${escapeHtml(p.descripcion)}</p>` : ''}
-                          </div>
-
-                          <!-- Precio efectivo + Precio lista al costado (o precio único en bebidas) -->
-                          <div class="mt-2.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                            <div class="flex items-baseline gap-1">
-                              <span class="text-base font-extrabold text-[#FACC15] sm:text-lg">${formatMoney(ef)}</span>
-                              ${tieneDoblePrecio ? `<span class="text-[10px] font-bold text-yellow-200/80 uppercase">Efvo</span>` : ''}
-                              ${tieneDescuentoPromo ? `<span class="text-[11px] text-neutral-500 line-through">${formatMoney(origEf)}</span>` : ''}
-                            </div>
-                            ${
-                              tieneDoblePrecio
-                                ? `<span class="text-[11px] font-medium text-neutral-400">Lista: ${formatMoney(li)}</span>`
-                                : ''
-                            }
-                          </div>
-                        </div>
-
-                        <!-- Columna derecha: miniatura + badge de cantidad + botón + -->
-                        <div class="relative h-24 w-24 shrink-0 sm:h-28 sm:w-28">
-                          <div class="h-full w-full overflow-hidden rounded-2xl border border-yellow-400/25 bg-neutral-950/90">
-                            <img
-                              src="${imgSrc}"
-                              alt="${escapeHtml(p.nombre)}"
-                              loading="lazy"
-                              class="h-full w-full object-cover object-center"
-                              onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden'); this.nextElementSibling.classList.add('flex');"
-                            />
-                            <div class="hidden h-full w-full items-center justify-center bg-neutral-950 text-2xl opacity-35">
-                              ${fallbackEmoji}
-                            </div>
-                          </div>
-
-                          <!-- Cantidad ya cargada (encima de la foto arriba a la derecha) -->
-                          <span
-                            data-qty-badge="${p.id}"
-                            class="${qtyInCart > 0 ? 'flex' : 'hidden'} absolute -top-2 -right-2 z-10 h-6 min-w-6 items-center justify-center rounded-full border-2 border-[#0D0D0D] bg-[#FACC15] px-1.5 text-xs font-black text-black shadow-[0_2px_10px_rgba(250,204,21,0.55)]"
-                          >${qtyInCart}</span>
-
-                          <!-- Botón + para productos sin mitades -->
-                          ${
-                            !tieneMitad
-                              ? `<button
-                                  type="button"
-                                  data-add="${p.id}"
-                                  data-variante=""
-                                  aria-label="Agregar ${escapeHtml(p.nombre)}"
-                                  class="absolute right-1.5 bottom-1.5 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-black/25 bg-[#FACC15] text-lg leading-none font-black text-black shadow-[0_4px_14px_rgba(0,0,0,0.85)] transition hover:bg-yellow-300 active:scale-90"
-                                >+</button>`
-                              : ''
-                          }
-                        </div>
-                      </div>
-
-                      <!-- Botones de 1/2 y Entera únicamente para pizzas por mitades -->
-                      ${
-                        tieneMitad
-                          ? `<div class="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-yellow-400/15 pt-2.5">
-                              <button
-                                type="button"
-                                data-add="${p.id}"
-                                data-variante="1/2 Pizza"
-                                class="cursor-pointer rounded-xl border border-yellow-400/50 bg-yellow-400/10 px-3 py-1.5 text-xs font-extrabold text-yellow-300 transition hover:bg-yellow-400/20 active:scale-95"
-                              >
-                                + 1/2 (${formatMoney(Number(p.precio_mitad_efectivo))})
-                              </button>
-                              <button
-                                type="button"
-                                data-add="${p.id}"
-                                data-variante="Entera"
-                                class="cursor-pointer rounded-xl bg-[#FACC15] px-3.5 py-1.5 text-xs font-extrabold text-black uppercase shadow-[0_0_12px_rgba(250,204,21,0.28)] transition hover:bg-yellow-300 active:scale-95"
-                              >
-                                + Agregar Entera
-                              </button>
-                            </div>`
-                          : ''
-                      }
-                    </article>
-                  `;
-                })
-                .join('')}
-            </div>
-          </section>
-        `;
-      })
-      .join('');
-  }
-
-  async function loadDireccionesSelect() {
-    const select = document.getElementById('select-direccion') as HTMLSelectElement;
-    const { data: dirs } = await supabase
-      .from('direcciones')
-      .select('*')
-      .eq('cliente_id', currentUserId)
-      .order('es_principal', { ascending: false });
-
-    direccionesCliente = dirs || [];
-    if (direccionesCliente.length === 0) {
-      select.innerHTML = `<option value="">No tenés direcciones guardadas (agregá una en Mi Perfil)</option>`;
-      return;
-    }
-
-    select.innerHTML = direccionesCliente
-      .map((d) => {
-        const texto = `${d.alias}: ${d.direccion}${d.referencia ? ` (${d.referencia})` : ''}`;
-        return `<option value="${d.id}">${escapeHtml(texto)}</option>`;
-      })
-      .join('');
-  }
-
-  const selectMetodoPago = document.getElementById('select-metodo-pago') as HTMLSelectElement;
-  const boxAlias = document.getElementById('box-alias-transferencia')!;
-  const textoAlias = document.getElementById('texto-alias-transferencia')!;
-
-  function updateAliasVisibility() {
-    if (selectMetodoPago.value === 'transferencia' && localAlias) {
-      textoAlias.textContent = `${localAlias}${localTitular ? ` (${localTitular})` : ''}`;
-      boxAlias.classList.remove('hidden');
-    } else {
-      boxAlias.classList.add('hidden');
-    }
-  }
-
-  document.getElementById('btn-copiar-alias')?.addEventListener('click', async () => {
-    if (!localAlias) return;
-    const btn = document.getElementById('btn-copiar-alias')!;
-    try {
-      await navigator.clipboard.writeText(localAlias);
-      btn.textContent = '✓ Copiado';
-      setTimeout(() => {
-        btn.textContent = '📋 Copiar';
-      }, 1800);
-    } catch {}
-  });
-
-  selectMetodoPago.addEventListener('change', () => {
-    updateAliasVisibility();
-    renderCheckoutItems();
-  });
-
-  // Agregar Pizza Mitad y Mitad
-  document.getElementById('btn-add-half-combo')?.addEventListener('click', () => {
-    const id1 = (document.getElementById('select-half-1') as HTMLSelectElement).value;
-    const id2 = (document.getElementById('select-half-2') as HTMLSelectElement).value;
-    const p1 = productosList.find((p) => p.id === id1);
-    const p2 = productosList.find((p) => p.id === id2);
-    if (!p1 || !p2) return;
-
-    const precioEfectivo = Number(p1.precio_mitad_efectivo || 0) + Number(p2.precio_mitad_efectivo || 0);
-    const precioLista = Number(p1.precio_mitad_lista || 0) + Number(p2.precio_mitad_lista || 0);
-    const variante = `1/2 ${p1.nombre} + 1/2 ${p2.nombre}`;
-    const key = `half-${p1.id}-${p2.id}`;
-
-    const existing = cart.find((i) => i.key === key);
-    if (existing) {
-      existing.cantidad++;
-    } else {
-      cart.push({
-        key,
-        productoId: p1.id,
-        mitad1Id: p1.id,
-        mitad2Id: p2.id,
-        esMitadCombinada: true,
-        categoriaId: p1.categoria_id,
-        nombre: 'Pizza Mitad y Mitad',
-        variante,
-        notaItem: '',
-        precioEfectivo,
-        precioLista,
-        cantidad: 1,
-      });
-    }
-    updateCartUI();
-  });
-
-  // Agregar desde las tarjetas (+ o botones 1/2 / Entera)
-  document.getElementById('menu-container')?.addEventListener('click', (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-add]');
-    if (!btn) return;
-
-    const prodId = btn.dataset.add!;
-    const variante = btn.dataset.variante || '';
-    const prod = productosList.find((p) => p.id === prodId);
-    if (!prod) return;
-
-    const esMitad = variante === '1/2 Pizza';
-    const { ef, li } = getProductUnitPrices(prod, esMitad);
-    const key = `${prod.id}-${variante}`;
-
-    const existing = cart.find((item) => item.key === key);
-    if (existing) {
-      existing.cantidad++;
-    } else {
-      cart.push({
-        key,
-        productoId: prod.id,
-        esMitad,
-        categoriaId: prod.categoria_id,
-        nombre: prod.nombre,
-        variante,
-        notaItem: '',
-        precioEfectivo: ef,
-        precioLista: li,
-        cantidad: 1,
-      });
-    }
-
-    updateCartUI();
-  });
-
-  function getItemLineTotal(item: CartItem, useEfectivo: boolean) {
-    if (item.esRegaloTicket) return 0;
-    const unit = useEfectivo ? item.precioEfectivo : item.precioLista;
-    if (!item.esMitad && !item.esMitadCombinada) {
-      const promo = getActivePromoForProduct(item.productoId, item.categoriaId);
-      if (promo && promo.tipo_descuento === '2x1' && item.cantidad >= 2) {
-        return unit * Math.ceil(item.cantidad / 2);
-      }
-    }
-    return unit * item.cantidad;
-  }
-
-  function getSubtotal(useEfectivo: boolean) {
-    return cart.reduce((acc, item) => acc + getItemLineTotal(item, useEfectivo), 0);
-  }
-
-  function getEstimatedShipping() {
-    const tipoEntrega =
-      (document.querySelector('input[name="tipo_entrega"]:checked') as HTMLInputElement)?.value || 'delivery';
-    if (tipoEntrega !== 'delivery' || appliedTicket?.envio_gratis) return 0;
-    if (zonasEnvio.length === 0) return 0;
-
-    const dirId = (document.getElementById('select-direccion') as HTMLSelectElement)?.value;
-    const dir = direccionesCliente.find((d) => d.id === dirId);
-    if (dir && dir.lat && dir.lng && localLat && localLng) {
-      const dist = calcularDistanciaMetros(localLat, localLng, Number(dir.lat), Number(dir.lng));
-      const match = zonasEnvio.find((z) => Number(z.radio_metros) >= dist);
-      if (match) return Number(match.precio) || 0;
-    }
-    return Number(zonasEnvio[0].precio) || 0;
-  }
-
-  function getTicketDiscount(subtotal: number) {
-    if (!appliedTicket) return 0;
-    if (appliedTicket.tipo === 'saldo_fijo') return Math.min(subtotal, Number(appliedTicket.valor) || 0);
-    if (appliedTicket.tipo === 'porcentaje') return Math.round(subtotal * ((Number(appliedTicket.valor) || 0) / 100));
-    return 0;
-  }
-
-  function updateCartUI() {
-    syncCardQuantityBadges();
-
-    const bar = document.getElementById('cart-bar')!;
-    const countEl = document.getElementById('cart-count')!;
-    const totalEfEl = document.getElementById('cart-total-efvo')!;
-    const totalLiEl = document.getElementById('cart-total-lista')!;
-
-    const totalItems = cart.reduce((sum, i) => sum + i.cantidad, 0);
-    if (totalItems === 0) {
-      bar.classList.add('hidden');
-      return;
-    }
-
-    bar.classList.remove('hidden');
-    countEl.textContent = `${totalItems} ${totalItems === 1 ? 'producto en tu pedido' : 'productos en tu pedido'}`;
-    totalEfEl.textContent = `${formatMoney(getSubtotal(true))} Efvo`;
-    totalLiEl.textContent = `(${formatMoney(getSubtotal(false))} Lista)`;
-  }
-
-  // Modal de Checkout
-  const checkoutModal = document.getElementById('checkout-modal')!;
-  const checkoutItemsEl = document.getElementById('checkout-items')!;
-
-  function renderCheckoutItems() {
-    const isEfectivo = selectMetodoPago.value === 'efectivo';
-
-    checkoutItemsEl.innerHTML = cart
-      .map((item) => {
-        const lineTotal = getItemLineTotal(item, isEfectivo);
-        return `
-          <div class="space-y-1.5 border-b border-neutral-800/80 pb-2.5 last:border-0 last:pb-0">
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <p class="font-bold text-white">${item.cantidad}x ${escapeHtml(item.nombre)} ${item.variante ? `<span class="text-xs text-yellow-300">(${escapeHtml(item.variante)})</span>` : ''}</p>
-                <p class="text-xs font-semibold text-yellow-400">${formatMoney(lineTotal)}</p>
-              </div>
-              <div class="flex items-center gap-1.5">
-                <button type="button" data-qty-minus="${item.key}" class="cursor-pointer rounded-lg border border-neutral-700 bg-neutral-900 px-2.5 py-1 text-xs font-bold text-white">-</button>
-                <span class="w-5 text-center text-xs font-bold">${item.cantidad}</span>
-                <button type="button" data-qty-plus="${item.key}" class="cursor-pointer rounded-lg border border-neutral-700 bg-neutral-900 px-2.5 py-1 text-xs font-bold text-white">+</button>
-              </div>
-            </div>
-            <input
-              type="text"
-              data-item-note="${item.key}"
-              value="${escapeHtml(item.notaItem)}"
-              placeholder="✏️ Quitar ingrediente o aclaración para este plato..."
-              class="w-full rounded-lg border border-neutral-800 bg-neutral-950/90 px-2.5 py-1.5 text-[11px] text-neutral-200 placeholder-neutral-500 focus:border-yellow-400 focus:outline-none"
-            />
-          </div>
-        `;
-      })
-      .join('');
-
-    const sub = getSubtotal(isEfectivo);
-    const disc = getTicketDiscount(sub);
-    const envio = getEstimatedShipping();
-    const total = Math.max(0, sub - disc + envio);
-
-    (document.getElementById('checkout-envio-label') as HTMLElement).textContent =
-      envio === 0 ? 'Gratis / Retiro' : formatMoney(envio);
-    (document.getElementById('checkout-total') as HTMLElement).textContent = formatMoney(total);
-  }
-
-  document.getElementById('btn-open-checkout')?.addEventListener('click', () => {
-    updateAliasVisibility();
-    renderCheckoutItems();
-    checkoutModal.classList.remove('hidden');
-    checkoutModal.classList.add('flex');
-  });
-
-  document.getElementById('btn-close-checkout')?.addEventListener('click', () => {
-    checkoutModal.classList.add('hidden');
-    checkoutModal.classList.remove('flex');
-  });
-
-  checkoutItemsEl.addEventListener('input', (e) => {
-    const input = e.target as HTMLInputElement;
-    const noteKey = input.dataset.itemNote;
-    if (noteKey) {
-      const item = cart.find((i) => i.key === noteKey);
-      if (item) item.notaItem = input.value;
-    }
-  });
-
-  checkoutItemsEl.addEventListener('click', (e) => {
-    const target = e.target as HTMLElement;
-    const plusKey = target.dataset.qtyPlus;
-    const minusKey = target.dataset.qtyMinus;
-
-    if (plusKey) {
-      const item = cart.find((i) => i.key === plusKey);
-      if (item) item.cantidad++;
-    }
-    if (minusKey) {
-      const idx = cart.findIndex((i) => i.key === minusKey);
-      if (idx >= 0) {
-        cart[idx].cantidad--;
-        if (cart[idx].cantidad <= 0) cart.splice(idx, 1);
-      }
-    }
-
-    updateCartUI();
-    if (cart.length === 0) {
-      checkoutModal.classList.add('hidden');
-      checkoutModal.classList.remove('flex');
-    } else {
-      renderCheckoutItems();
-    }
-  });
-
-  // Alternar Delivery / Retiro
-  const radiosEntrega = document.querySelectorAll<HTMLInputElement>('input[name="tipo_entrega"]');
-  const boxDirecciones = document.getElementById('box-direcciones')!;
-  const lblDelivery = document.getElementById('lbl-delivery')!;
-  const lblRetiro = document.getElementById('lbl-retiro')!;
-
-  radiosEntrega.forEach((radio) => {
-    radio.addEventListener('change', () => {
-      const onlyRetiroOpts = document.querySelectorAll<HTMLOptionElement>('.only-retiro');
-      if (radio.value === 'delivery') {
-        boxDirecciones.classList.remove('hidden');
-        lblDelivery.className =
-          'flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-yellow-400 bg-yellow-400/15 p-3 text-xs font-extrabold text-yellow-300 shadow-[0_0_14px_rgba(250,204,21,0.15)]';
-        lblRetiro.className =
-          'flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-950/90 p-3 text-xs font-bold text-neutral-400';
-        onlyRetiroOpts.forEach((o) => o.classList.add('hidden'));
-        if (['tarjeta_debito', 'tarjeta_credito', 'qr'].includes(selectMetodoPago.value)) {
-          selectMetodoPago.value = 'transferencia';
-        }
-      } else {
-        boxDirecciones.classList.add('hidden');
-        lblRetiro.className =
-          'flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-yellow-400 bg-yellow-400/15 p-3 text-xs font-extrabold text-yellow-300 shadow-[0_0_14px_rgba(250,204,21,0.15)]';
-        lblDelivery.className =
-          'flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-950/90 p-3 text-xs font-bold text-neutral-400';
-        onlyRetiroOpts.forEach((o) => o.classList.remove('hidden'));
-      }
-      updateAliasVisibility();
-      renderCheckoutItems();
-    });
-  });
-
-  document.getElementById('select-direccion')?.addEventListener('change', renderCheckoutItems);
-
-  // Validar Ticket de Regalo
-  document.getElementById('btn-aplicar-ticket')?.addEventListener('click', async () => {
-    const code = (document.getElementById('input-ticket-codigo') as HTMLInputElement).value.trim().toUpperCase();
-    const feedback = document.getElementById('ticket-feedback')!;
-    if (!code) return;
-
-    const { data: tk } = await supabase
-      .from('tickets_regalo')
-      .select('*')
-      .eq('local_id', localId)
-      .eq('codigo', code)
-      .eq('activo', true)
-      .single();
-
-    feedback.classList.remove('hidden');
-    if (!tk || tk.usos_actuales >= tk.usos_maximos) {
-      appliedTicket = null;
-      feedback.className = 'mt-1.5 text-xs font-semibold text-red-400';
-      feedback.textContent = '❌ Código inválido o agotado.';
-      renderCheckoutItems();
-      return;
-    }
-
-    appliedTicket = tk;
-    feedback.className = 'mt-1.5 text-xs font-semibold text-emerald-400';
-    feedback.textContent = `✓ Ticket ${tk.codigo} aplicado.`;
-    renderCheckoutItems();
-  });
-
-  // Enviar pedido al servidor
-  document.getElementById('btn-confirmar-pedido')?.addEventListener('click', async () => {
-    const btn = document.getElementById('btn-confirmar-pedido') as HTMLButtonElement;
-    const tipoEntrega = (document.querySelector('input[name="tipo_entrega"]:checked') as HTMLInputElement).value as
-      | 'delivery'
-      | 'retiro';
-    const dirId = (document.getElementById('select-direccion') as HTMLSelectElement).value;
-    const dirObj = direccionesCliente.find((d) => d.id === dirId);
-    const direccionTexto = dirObj
-      ? `${dirObj.alias}: ${dirObj.direccion}${dirObj.referencia ? ` (${dirObj.referencia})` : ''}`
-      : '';
-    const notas = (document.getElementById('checkout-notas') as HTMLInputElement).value.trim();
-
-    if (tipoEntrega === 'delivery' && !direccionTexto) {
-      alert('Seleccioná una dirección de envío (o cargala primero en Mi Perfil).');
-      return;
-    }
-
-    btn.disabled = true;
-    btn.textContent = 'Validando y enviando...';
-
-    const { data: sessionData } = await supabase.auth.getSession();
-    const accessToken = sessionData.session?.access_token;
-
-    if (!accessToken) {
-      window.location.replace(`/?next=/${localSlug}`);
-      return;
-    }
-
-    const itemsToSend = cart
-      .filter((i) => !i.esRegaloTicket)
-      .map((i) => ({
-        productoId: i.productoId,
-        mitad1Id: i.mitad1Id || null,
-        mitad2Id: i.mitad2Id || null,
-        esMitadCombinada: i.esMitadCombinada || false,
-        esMitad: i.esMitad || false,
-        variante: i.variante,
-        nota: i.notaItem,
-        cantidad: i.cantidad,
-      }));
-
-    const res = await fetch('/api/pedidos/crear', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${accessToken}`,
-      },
-      body: JSON.stringify({
-        localId,
-        tipoEntrega,
-        metodoPago: selectMetodoPago.value,
-        direccionTexto,
-        direccionLat: dirObj?.lat ?? null,
-        direccionLng: dirObj?.lng ?? null,
-        horaEntrega: 'Confirmado por el local',
-        notas,
-        ticketCodigo: appliedTicket ? appliedTicket.codigo : null,
-        items: itemsToSend,
-      }),
-    });
-
-    const result = await res.json();
-
-    if (!res.ok || !result.ok) {
-      btn.disabled = false;
-      btn.textContent = 'Enviar pedido a cocina ✓';
-      alert(result.error || 'Error al enviar el pedido.');
-      return;
-    }
-
-    cart = [];
-    appliedTicket = null;
-    (document.getElementById('input-ticket-codigo') as HTMLInputElement).value = '';
-    document.getElementById('ticket-feedback')!.classList.add('hidden');
-    updateCartUI();
-    btn.disabled = false;
-    btn.textContent = 'Enviar pedido a cocina ✓';
-
-    checkoutModal.classList.add('hidden');
-    checkoutModal.classList.remove('flex');
-
-    (document.getElementById('success-numero') as HTMLElement).textContent = `Pedido #${result.numero_pedido}`;
-    const successModal = document.getElementById('success-modal')!;
-    successModal.classList.remove('hidden');
-    successModal.classList.add('flex');
-  });
-
-  document.getElementById('btn-nuevo-pedido')?.addEventListener('click', () => {
-    const successModal = document.getElementById('success-modal')!;
-    successModal.classList.add('hidden');
-    successModal.classList.remove('flex');
-  });
 
   init();
 </script>

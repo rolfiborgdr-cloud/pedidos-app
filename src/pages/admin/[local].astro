@@ -1817,6 +1817,7 @@ if (rawSession) {
       filters: [
         { op: 'is', col: 'cierre_id', val: null },
         { op: 'neq', col: 'estado', val: 'cancelado' },
+        { op: 'neq', col: 'estado', val: 'esperando_pago' },
       ],
       orderBy: [{ col: 'created_at', ascending: true }],
     });
@@ -2140,7 +2141,10 @@ if (rawSession) {
       sinceIso = startMonth.toISOString();
     }
 
-    const filters: any[] = [{ op: 'neq', col: 'estado', val: 'cancelado' }];
+    const filters: any[] = [
+      { op: 'neq', col: 'estado', val: 'cancelado' },
+      { op: 'neq', col: 'estado', val: 'esperando_pago' },
+    ];
     if (sinceIso) {
       filters.push({ op: 'gte', col: 'created_at', val: sinceIso });
     }

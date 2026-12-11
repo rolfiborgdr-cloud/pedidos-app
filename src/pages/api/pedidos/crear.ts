@@ -3,130 +3,166 @@ import { supabaseAdmin } from '../../../lib/supabaseAdmin';
 
 export const prerender = false;
 
-const METODOS_VALIDOS = ['efectivo', 'transferencia', 'tarjeta_debito', 'tarjeta_credito', 'qr'];
-const METODOS_SOLO_LOCAL = ['tarjeta_debito', 'tarjeta_credito', 'qr'];
+const METODOS_VALIDOS = [
+  'efectivo',
+  'transferencia',
+  'tarjeta_debito',
+  'tarjeta_credito',
+  'qr',
+];
 
-function calcularDistanciaMetros(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 6371e3;
-  const p1 = (lat1 * Math.PI) / 180;
-  const p2 = (lat2 * Math.PI) / 180;
-  const dp = ((lat2 - lat1) * Math.PI) / 180;
-  const dl = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dp / 2) * Math.sin(dp / 2) +
-    Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+function cleanText(val: unknown, maxLen: number): string {
+  return String(val ?? '')
+    .replace(/[<>]/g, '')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function getArgentinaDayOfWeek(): number {
+  const dayStr = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    weekday: 'short',
+  }).format(new Date());
+  const map: Record<string, number> = {
+    Sun: 0,
+    Mon: 1,
+    Tue: 2,
+    Wed: 3,
+    Thu: 4,
+    Fri: 5,
+    Sat: 6,
+  };
+  return map[dayStr] ?? new Date().getDay();
 }
 
 export const POST: APIRoute = async ({ request }) => {
   try {
-    const authHeader = request.headers.get('Authorization') || '';
-    const jwt = authHeader.replace(/^Bearer\s+/i, '').trim();
-    if (!jwt) {
-      return new Response(JSON.stringify({ error: 'Sesión requerida.' }), { status: 401 });
+    // 1. Verificar sesión real del cliente por token Bearer
+    const authHeader = request.headers.get('authorization') || '';
+    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+    if (!token) {
+      return new Response(JSON.stringify({ error: 'Sesión inválida. Volvé a iniciar sesión.' }), {
+        status: 401,
+      });
     }
 
-    const { data: userData, error: userErr } = await supabaseAdmin.auth.getUser(jwt);
-    if (userErr || !userData?.user) {
-      return new Response(JSON.stringify({ error: 'Sesión inválida o expirada.' }), { status: 401 });
+    const { data: userData, error: authErr } = await supabaseAdmin.auth.getUser(token);
+    if (authErr || !userData?.user) {
+      return new Response(JSON.stringify({ error: 'Sesión expirada. Volvé a iniciar sesión.' }), {
+        status: 401,
+      });
     }
+
     const clienteId = userData.user.id;
-
     const body = await request.json();
+
     const {
       localId,
       tipoEntrega,
+      direccionBase,
+      zonaId,
       metodoPago,
-      direccionTexto,
-      direccionLat,
-      direccionLng,
       horaEntrega,
       notas,
       ticketCodigo,
       items,
     } = body;
 
-    if (!localId || !Array.isArray(items) || items.length === 0) {
-      return new Response(JSON.stringify({ error: 'El carrito está vacío o el local es inválido.' }), { status: 400 });
+    if (!localId) {
+      return new Response(JSON.stringify({ error: 'Local inválido.' }), { status: 400 });
     }
 
     if (!['delivery', 'retiro'].includes(tipoEntrega)) {
-      return new Response(JSON.stringify({ error: 'Tipo de entrega inválido.' }), { status: 400 });
+      return new Response(JSON.stringify({ error: 'Modalidad de entrega inválida.' }), {
+        status: 400,
+      });
     }
 
     if (!METODOS_VALIDOS.includes(metodoPago)) {
       return new Response(JSON.stringify({ error: 'Forma de pago inválida.' }), { status: 400 });
     }
 
-    if (tipoEntrega === 'delivery' && METODOS_SOLO_LOCAL.includes(metodoPago)) {
+    // QR sigue siendo exclusivo para Retiro en local; Tarjetas ahora habilitadas también en Delivery (vía MP)
+    if (tipoEntrega === 'delivery' && metodoPago === 'qr') {
       return new Response(
-        JSON.stringify({ error: 'Tarjetas y QR están disponibles únicamente para retiro en el local.' }),
+        JSON.stringify({ error: 'QR está habilitado únicamente para retiro en el local.' }),
         { status: 400 }
       );
     }
 
-    // Anti-spam: máximo 3 pedidos activos simultáneos por cliente
-    const { count: pedidosActivos } = await supabaseAdmin
+    if (!Array.isArray(items) || items.length === 0) {
+      return new Response(JSON.stringify({ error: 'Tu carrito está vacío.' }), { status: 400 });
+    }
+
+    const dirLimpia = cleanText(direccionBase, 220);
+    if (tipoEntrega === 'delivery' && !dirLimpia) {
+      return new Response(JSON.stringify({ error: 'Seleccioná una dirección de envío.' }), {
+        status: 400,
+      });
+    }
+
+    // 2. Anti-spam: máximo 3 pedidos activos simultáneos (ignora pedidos abandonados en esperando_pago)
+    const { count: activosCount } = await supabaseAdmin
       .from('pedidos')
       .select('id', { count: 'exact', head: true })
+      .eq('local_id', localId)
       .eq('cliente_id', clienteId)
       .in('estado', ['pendiente', 'preparando', 'en_camino']);
 
-    if ((pedidosActivos || 0) >= 3) {
+    if ((activosCount || 0) >= 3) {
       return new Response(
-        JSON.stringify({ error: 'Ya tenés 3 pedidos en curso. Esperá a que se entreguen para pedir de nuevo.' }),
+        JSON.stringify({
+          error: 'Ya tenés 3 pedidos en curso. Esperá a que se entreguen para realizar otro.',
+        }),
         { status: 429 }
       );
     }
 
-    // Datos del local
-    const { data: local } = await supabaseAdmin
-      .from('locales')
-      .select('id, lat, lng, activo')
-      .eq('id', localId)
-      .eq('activo', true)
-      .single();
+    // 3. Traer catálogo real, promos del día y zonas desde Supabase
+    const todayDow = getArgentinaDayOfWeek();
 
-    if (!local) {
-      return new Response(JSON.stringify({ error: 'Local no disponible.' }), { status: 404 });
+    const [prodRes, promoRes, zonaRes] = await Promise.all([
+      supabaseAdmin
+        .from('productos')
+        .select(
+          'id, categoria_id, nombre, precio_efectivo, precio_lista, precio_mitad_efectivo, precio_mitad_lista, disponible'
+        )
+        .eq('local_id', localId)
+        .eq('disponible', true),
+      supabaseAdmin
+        .from('promociones')
+        .select('*')
+        .eq('local_id', localId)
+        .eq('activa', true),
+      tipoEntrega === 'delivery' && zonaId
+        ? supabaseAdmin
+            .from('zonas_envio')
+            .select('id, nombre, precio')
+            .eq('id', zonaId)
+            .eq('local_id', localId)
+            .eq('activa', true)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+
+    const productosDb = prodRes.data || [];
+    const prodMap = new Map(productosDb.map((p) => [p.id, p]));
+    const promosHoy = (promoRes.data || []).filter(
+      (pr) => Array.isArray(pr.dias_semana) && pr.dias_semana.includes(todayDow)
+    );
+
+    function getPromo(prodId: string, catId: string) {
+      return (
+        promosHoy.find((pr) => pr.aplica_a === 'producto' && pr.producto_id === prodId) ||
+        promosHoy.find((pr) => pr.aplica_a === 'categoria' && pr.categoria_id === catId) ||
+        promosHoy.find((pr) => pr.aplica_a === 'todo') ||
+        null
+      );
     }
 
-    // Catálogo real desde DB
-    const { data: productosDb } = await supabaseAdmin
-      .from('productos')
-      .select('id, categoria_id, nombre, precio_efectivo, precio_lista, precio_mitad_efectivo, precio_mitad_lista, disponible')
-      .eq('local_id', localId);
-
-    const prodMap = new Map((productosDb || []).map((p) => [p.id, p]));
-
-    // Promociones activas hoy (hora Argentina)
-    const diaAr = Number(
-      new Intl.DateTimeFormat('en-US', {
-        timeZone: 'America/Argentina/Buenos_Aires',
-        weekday: 'short',
-      })
-        .format(new Date())
-        .replace('Sun', '0')
-        .replace('Mon', '1')
-        .replace('Tue', '2')
-        .replace('Wed', '3')
-        .replace('Thu', '4')
-        .replace('Fri', '5')
-        .replace('Sat', '6')
-    );
-
-    const { data: promosDb } = await supabaseAdmin
-      .from('promociones')
-      .select('*')
-      .eq('local_id', localId)
-      .eq('activa', true);
-
-    const promosHoy = (promosDb || []).filter(
-      (pr) => Array.isArray(pr.dias_semana) && pr.dias_semana.includes(diaAr)
-    );
-
     const esEfectivo = metodoPago === 'efectivo';
-    let subtotalItems = 0;
+    let subtotalComida = 0;
+
     const itemsParaInsertar: Array<{
       producto_id: string | null;
       nombre_producto: string;
@@ -135,225 +171,308 @@ export const POST: APIRoute = async ({ request }) => {
       precio_unitario: number;
     }> = [];
 
+    // 4. Recalcular precios exactos en el servidor
     for (const rawItem of items) {
-      const cant = Math.max(1, Math.min(30, Number(rawItem.cantidad) || 1));
-      const notaItem = rawItem.nota ? String(rawItem.nota).trim().slice(0, 120) : '';
+      const cantidad = Math.max(1, Math.min(30, Number(rawItem.cantidad) || 1));
+      const prod = prodMap.get(rawItem.productoId);
+      if (!prod) continue;
 
-      // Caso 1: Pizza Mitad y Mitad
-      if (rawItem.esMitadCombinada && rawItem.mitad1Id && rawItem.mitad2Id) {
-        const p1 = prodMap.get(rawItem.mitad1Id);
-        const p2 = prodMap.get(rawItem.mitad2Id);
-        if (!p1 || !p2 || !p1.disponible || !p2.disponible) {
-          return new Response(JSON.stringify({ error: 'Una de las mitades elegidas no está disponible.' }), { status: 400 });
-        }
-        const m1 = Number(esEfectivo ? p1.precio_mitad_efectivo : p1.precio_mitad_lista) || 0;
-        const m2 = Number(esEfectivo ? p2.precio_mitad_efectivo : p2.precio_mitad_lista) || 0;
-        if (m1 <= 0 || m2 <= 0) {
-          return new Response(JSON.stringify({ error: 'Una de las pizzas no se vende por mitad.' }), { status: 400 });
-        }
-        const unitPrice = Math.round(m1 + m2);
-        const varTexto = `1/2 ${p1.nombre} + 1/2 ${p2.nombre}${notaItem ? ` (${notaItem})` : ''}`;
+      const notaLimpia = cleanText(rawItem.notaItem, 120);
 
-        subtotalItems += unitPrice * cant;
+      // Caso A: Pizza Mitad y Mitad combinada (dos sabores)
+      if (rawItem.half2ProductoId) {
+        const prod2 = prodMap.get(rawItem.half2ProductoId);
+        if (
+          !prod2 ||
+          !Number(prod.precio_mitad_efectivo) ||
+          !Number(prod2.precio_mitad_efectivo)
+        ) {
+          continue;
+        }
+
+        const unitMitad1 = Number(
+          esEfectivo ? prod.precio_mitad_efectivo : prod.precio_mitad_lista
+        );
+        const unitMitad2 = Number(
+          esEfectivo ? prod2.precio_mitad_efectivo : prod2.precio_mitad_lista
+        );
+        const unitCombo = unitMitad1 + unitMitad2;
+        const varianteBase = `1/2 ${prod.nombre} + 1/2 ${prod2.nombre}`;
+        const varianteFinal = notaLimpia ? `${varianteBase} (${notaLimpia})` : varianteBase;
+
+        subtotalComida += unitCombo * cantidad;
         itemsParaInsertar.push({
-          producto_id: p1.id,
+          producto_id: prod.id,
           nombre_producto: 'Pizza Mitad y Mitad',
-          variante: varTexto,
-          cantidad: cant,
-          precio_unitario: unitPrice,
+          variante: varianteFinal,
+          cantidad,
+          precio_unitario: unitCombo,
         });
         continue;
       }
 
-      // Caso 2: Producto estándar o 1/2 individual
-      const prod = prodMap.get(rawItem.productoId);
-      if (!prod || !prod.disponible) {
-        return new Response(JSON.stringify({ error: 'Uno de los productos ya no tiene stock.' }), { status: 400 });
-      }
+      // Caso B: 1/2 Pizza individual o producto normal
+      const varianteRaw = cleanText(rawItem.variante, 80);
+      const esMitad =
+        varianteRaw.toLowerCase().startsWith('1/2') && Number(prod.precio_mitad_efectivo) > 0;
 
-      const esMedia = rawItem.esMitad === true;
-      const basePrice = esMedia
+      const baseUnit = esMitad
         ? Number(esEfectivo ? prod.precio_mitad_efectivo : prod.precio_mitad_lista)
         : Number(esEfectivo ? prod.precio_efectivo : prod.precio_lista);
 
-      if (!basePrice || basePrice <= 0) {
-        return new Response(JSON.stringify({ error: `Precio inválido para ${prod.nombre}.` }), { status: 400 });
-      }
+      const rawLineTotal = baseUnit * cantidad;
+      const promo = getPromo(prod.id, prod.categoria_id);
+      let finalLineTotal = rawLineTotal;
+      let promoEtiqueta = '';
 
-      // Aplicar promoción si corresponde (solo en unidades enteras)
-      let totalLinea = basePrice * cant;
-      let promoNombreAplicada = '';
-
-      if (!esMedia) {
-        const promoAplicable =
-          promosHoy.find((pr) => pr.aplica_a === 'producto' && pr.producto_id === prod.id) ||
-          promosHoy.find((pr) => pr.aplica_a === 'categoria' && pr.categoria_id === prod.categoria_id) ||
-          promosHoy.find((pr) => pr.aplica_a === 'todo');
-
-        if (promoAplicable) {
-          promoNombreAplicada = promoAplicable.nombre || '';
-          if (promoAplicable.tipo_descuento === 'precio_fijo') {
-            const promoUnit = esEfectivo
-              ? Number(promoAplicable.precio_promo_efectivo ?? basePrice)
-              : Number(promoAplicable.precio_promo_lista ?? basePrice);
-            totalLinea = promoUnit * cant;
-          } else if (promoAplicable.tipo_descuento === 'porcentaje') {
-            totalLinea = Math.round(totalLinea * (1 - Number(promoAplicable.valor) / 100));
-          } else if (promoAplicable.tipo_descuento === 'monto_fijo') {
-            totalLinea = Math.max(0, totalLinea - Number(promoAplicable.valor) * cant);
-          } else if (promoAplicable.tipo_descuento === '2x1' && cant >= 2) {
-            const pagas = Math.ceil(cant / 2);
-            totalLinea = basePrice * pagas;
-          }
+      if (promo && !esMitad) {
+        promoEtiqueta = promo.nombre ? `Promo: ${promo.nombre}` : '';
+        if (promo.tipo_descuento === 'precio_fijo') {
+          const promoUnit = esEfectivo
+            ? Number(promo.precio_promo_efectivo ?? baseUnit)
+            : Number(promo.precio_promo_lista ?? baseUnit);
+          finalLineTotal = promoUnit * cantidad;
+        } else if (promo.tipo_descuento === 'porcentaje') {
+          finalLineTotal = Math.round(rawLineTotal * (1 - Number(promo.valor) / 100));
+        } else if (promo.tipo_descuento === 'monto_fijo') {
+          finalLineTotal = Math.max(0, rawLineTotal - Number(promo.valor) * cantidad);
+        } else if (promo.tipo_descuento === '2x1' && cantidad >= 2) {
+          finalLineTotal = Math.ceil(cantidad / 2) * baseUnit;
         }
       }
 
-      const unitarioFinal = Math.round(totalLinea / cant);
-      const varianteBase = rawItem.variante ? String(rawItem.variante).trim().slice(0, 80) : '';
-      const varianteFinal =
-        [varianteBase, notaItem ? `(${notaItem})` : '', promoNombreAplicada ? `Promo: ${promoNombreAplicada}` : '']
-          .filter(Boolean)
-          .join(' • ') || null;
+      const unitarioFinal = Math.round(finalLineTotal / cantidad);
+      const partesVariante = [
+        varianteRaw,
+        promoEtiqueta,
+        notaLimpia ? `Nota: ${notaLimpia}` : '',
+      ].filter(Boolean);
 
-      subtotalItems += unitarioFinal * cant;
+      subtotalComida += unitarioFinal * cantidad;
       itemsParaInsertar.push({
         producto_id: prod.id,
         nombre_producto: prod.nombre,
-        variante: varianteFinal,
-        cantidad: cant,
+        variante: partesVariante.join(' • ') || null,
+        cantidad,
         precio_unitario: unitarioFinal,
       });
     }
 
-    // Cálculo de costo de envío en servidor
-    let costoEnvio = 0;
-    if (tipoEntrega === 'delivery') {
-      if (!direccionTexto || !String(direccionTexto).trim()) {
-        return new Response(JSON.stringify({ error: 'Ingresá una dirección para delivery.' }), { status: 400 });
-      }
-      const { data: zonas } = await supabaseAdmin
-        .from('zonas_envio')
-        .select('id, nombre, precio, radio_metros')
-        .eq('local_id', localId)
-        .eq('activa', true)
-        .order('radio_metros', { ascending: true });
-
-      if (zonas && zonas.length > 0) {
-        if (typeof direccionLat === 'number' && typeof direccionLng === 'number' && local.lat && local.lng) {
-          const dist = calcularDistanciaMetros(local.lat, local.lng, direccionLat, direccionLng);
-          const zonaMatch = zonas.find((z) => Number(z.radio_metros) >= dist);
-          if (!zonaMatch) {
-            return new Response(
-              JSON.stringify({ error: 'La dirección está fuera del radio de entrega del local.' }),
-              { status: 400 }
-            );
-          }
-          costoEnvio = Number(zonaMatch.precio) || 0;
-        } else {
-          costoEnvio = Number(zonas[0].precio) || 0;
-        }
-      }
+    if (itemsParaInsertar.length === 0) {
+      return new Response(
+        JSON.stringify({ error: 'Ninguno de los productos seleccionados está disponible.' }),
+        { status: 400 }
+      );
     }
 
-    // Validación de Ticket de Regalo / Cupón
-    let montoDescuentoTicket = 0;
+    // 5. Validar Ticket de Regalo / Cupón (si envió uno)
     let ticketValido: any = null;
-    if (ticketCodigo && String(ticketCodigo).trim()) {
-      const codeClean = String(ticketCodigo).trim().toUpperCase();
+    let descuentoTicket = 0;
+
+    if (ticketCodigo) {
+      const codeClean = cleanText(ticketCodigo, 40).toUpperCase();
       const { data: tk } = await supabaseAdmin
         .from('tickets_regalo')
         .select('*')
         .eq('local_id', localId)
         .eq('codigo', codeClean)
         .eq('activo', true)
-        .single();
+        .maybeSingle();
 
-      if (!tk || tk.usos_actuales >= tk.usos_maximos) {
-        return new Response(JSON.stringify({ error: 'El ticket ingresado no es válido o ya fue utilizado.' }), { status: 400 });
-      }
-      if (tk.fecha_vencimiento && tk.fecha_vencimiento < new Date().toISOString().slice(0, 10)) {
-        return new Response(JSON.stringify({ error: 'El ticket ingresado está vencido.' }), { status: 400 });
-      }
+      if (tk && tk.usos_actuales < tk.usos_maximos) {
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const noVencido = !tk.fecha_vencimiento || todayIso <= tk.fecha_vencimiento;
+        if (noVencido) {
+          ticketValido = tk;
 
-      ticketValido = tk;
-      if (tk.envio_gratis) {
-        costoEnvio = 0;
-      }
-
-      if (tk.tipo === 'saldo_fijo') {
-        montoDescuentoTicket = Math.min(subtotalItems, Number(tk.valor) || 0);
-      } else if (tk.tipo === 'porcentaje') {
-        montoDescuentoTicket = Math.round(subtotalItems * ((Number(tk.valor) || 0) / 100));
-      } else if (tk.tipo === 'producto_gratis' && tk.producto_id) {
-        const prodRegalo = prodMap.get(tk.producto_id);
-        if (prodRegalo) {
-          itemsParaInsertar.push({
-            producto_id: prodRegalo.id,
-            nombre_producto: `🎁 ${prodRegalo.nombre}`,
-            variante: `Ticket ${tk.codigo}`,
-            cantidad: 1,
-            precio_unitario: 0,
-          });
+          if (tk.tipo === 'saldo_fijo') {
+            descuentoTicket = Math.min(subtotalComida, Number(tk.valor));
+          } else if (tk.tipo === 'porcentaje') {
+            descuentoTicket = Math.round(subtotalComida * (Number(tk.valor) / 100));
+          } else if (tk.tipo === 'producto_gratis' && tk.producto_id) {
+            const giftProd = prodMap.get(tk.producto_id);
+            if (giftProd) {
+              descuentoTicket = Number(
+                esEfectivo ? giftProd.precio_efectivo : giftProd.precio_lista
+              );
+              itemsParaInsertar.push({
+                producto_id: giftProd.id,
+                nombre_producto: giftProd.nombre,
+                variante: `🎁 Ticket Regalo (${tk.codigo})`,
+                cantidad: 1,
+                precio_unitario: 0,
+              });
+            }
+          }
         }
       }
     }
 
-    const totalFinal = Math.max(0, subtotalItems - montoDescuentoTicket + costoEnvio);
+    const subtotalConDesc =
+      ticketValido?.tipo === 'producto_gratis'
+        ? subtotalComida
+        : Math.max(0, subtotalComida - descuentoTicket);
 
-    // Insertar pedido
-    const { data: nuevoPedido, error: pedErr } = await supabaseAdmin
+    let costoEnvio = 0;
+    if (tipoEntrega === 'delivery') {
+      if (ticketValido?.envio_gratis) {
+        costoEnvio = 0;
+      } else if (zonaRes?.data) {
+        costoEnvio = Number(zonaRes.data.precio) || 0;
+      }
+    }
+
+    const totalFinal = Math.max(0, subtotalConDesc + costoEnvio);
+
+    // Detectar si corresponde cobrar por Mercado Pago Checkout Pro
+    const requiereMP =
+      tipoEntrega === 'delivery' &&
+      ['tarjeta_debito', 'tarjeta_credito'].includes(metodoPago) &&
+      totalFinal > 0;
+
+    // Verificar token de MP antes de crear el pedido si va por tarjeta en delivery
+    const mpToken = import.meta.env.MP_ACCESS_TOKEN || process.env.MP_ACCESS_TOKEN;
+    if (requiereMP && !mpToken) {
+      return new Response(
+        JSON.stringify({
+          error:
+            'El pago con tarjeta en Delivery aún no está habilitado. Elegí Efectivo o Transferencia.',
+        }),
+        { status: 503 }
+      );
+    }
+
+    // 6. Insertar pedido en Supabase
+    const { data: pedidoCreado, error: pedErr } = await supabaseAdmin
       .from('pedidos')
       .insert({
         local_id: localId,
         cliente_id: clienteId,
         tipo_entrega: tipoEntrega,
-        metodo_pago: metodoPago,
-        direccion_texto: tipoEntrega === 'delivery' ? String(direccionTexto).trim().slice(0, 220) : 'Retiro en local',
-        direccion_lat: tipoEntrega === 'delivery' && typeof direccionLat === 'number' ? direccionLat : null,
-        direccion_lng: tipoEntrega === 'delivery' && typeof direccionLng === 'number' ? direccionLng : null,
+        direccion_texto: tipoEntrega === 'delivery' ? dirLimpia : 'Retiro en local',
         costo_envio: costoEnvio,
-        hora_entrega: horaEntrega ? String(horaEntrega).slice(0, 40) : 'Confirmado por el local',
-        notas: notas ? String(notas).trim().slice(0, 300) : null,
+        metodo_pago: metodoPago,
+        hora_entrega: cleanText(horaEntrega || 'Confirmado por el local', 60),
+        notas: cleanText(notas, 250) || null,
         ticket_codigo: ticketValido ? ticketValido.codigo : null,
-        monto_descuento_ticket: montoDescuentoTicket,
-        subtotal: subtotalItems,
+        monto_descuento_ticket: descuentoTicket,
         total: totalFinal,
-        estado: 'pendiente',
+        estado: requiereMP ? 'esperando_pago' : 'pendiente',
+        estado_pago: requiereMP ? 'pendiente_mp' : 'no_requerido',
       })
       .select('id, numero_pedido')
       .single();
 
-    if (pedErr || !nuevoPedido) {
-      return new Response(JSON.stringify({ error: pedErr?.message || 'Error al registrar pedido.' }), { status: 400 });
+    if (pedErr || !pedidoCreado) {
+      return new Response(
+        JSON.stringify({ error: pedErr?.message || 'Error al registrar el pedido.' }),
+        { status: 400 }
+      );
     }
 
-    const itemsConPedidoId = itemsParaInsertar.map((it) => ({
-      ...it,
-      pedido_id: nuevoPedido.id,
-    }));
+    // 7. Insertar ítems del pedido
+    const { error: itemsErr } = await supabaseAdmin.from('pedido_items').insert(
+      itemsParaInsertar.map((it) => ({
+        ...it,
+        pedido_id: pedidoCreado.id,
+      }))
+    );
 
-    const { error: itemsErr } = await supabaseAdmin.from('pedido_items').insert(itemsConPedidoId);
     if (itemsErr) {
-      await supabaseAdmin.from('pedidos').delete().eq('id', nuevoPedido.id);
-      return new Response(JSON.stringify({ error: 'Error al guardar el detalle del pedido.' }), { status: 400 });
+      return new Response(JSON.stringify({ error: 'Error al guardar el detalle del pedido.' }), {
+        status: 500,
+      });
     }
 
+    // 8. Descontar uso del ticket regalo si corresponde
     if (ticketValido) {
       await supabaseAdmin.rpc('consumir_ticket_regalo', { p_ticket_id: ticketValido.id });
+    }
+
+    // 9. Si es Tarjeta en Delivery, generar preferencia en Mercado Pago Checkout Pro
+    if (requiereMP) {
+      const siteUrl =
+        import.meta.env.PUBLIC_SITE_URL ||
+        process.env.PUBLIC_SITE_URL ||
+        'https://pedidos-app-flame.vercel.app';
+
+      // Bloquear pagos en efectivo (Rapipago/PagoFácil) y mostrar el tipo de tarjeta elegida
+      const excludedTypes: { id: string }[] = [{ id: 'ticket' }, { id: 'atm' }];
+      if (metodoPago === 'tarjeta_debito') {
+        excludedTypes.push({ id: 'credit_card' });
+      } else if (metodoPago === 'tarjeta_credito') {
+        excludedTypes.push({ id: 'debit_card' });
+      }
+
+      const mpBody = {
+        items: [
+          {
+            title: `Pedido #${pedidoCreado.numero_pedido} - Mozza (incluye envío)`,
+            quantity: 1,
+            unit_price: Number(totalFinal),
+            currency_id: 'ARS',
+          },
+        ],
+        external_reference: String(pedidoCreado.id),
+        payment_methods: {
+          excluded_payment_types: excludedTypes,
+        },
+        back_urls: {
+          success: `${siteUrl}/perfil?pago=ok&pedido=${pedidoCreado.numero_pedido}`,
+          pending: `${siteUrl}/perfil?pago=pendiente&pedido=${pedidoCreado.numero_pedido}`,
+          failure: `${siteUrl}/perfil?pago=fallo&pedido=${pedidoCreado.numero_pedido}`,
+        },
+        auto_return: 'approved',
+        notification_url: `${siteUrl}/api/mp/webhook`,
+      };
+
+      const mpRes = await fetch('https://api.mercadopago.com/checkout/preferences', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${mpToken}`,
+        },
+        body: JSON.stringify(mpBody),
+      });
+
+      const mpData = await mpRes.json();
+
+      if (!mpRes.ok || !mpData.init_point) {
+        return new Response(
+          JSON.stringify({
+            error:
+              'No se pudo iniciar el pago con Mercado Pago. Probá con Transferencia o Efectivo.',
+          }),
+          { status: 502 }
+        );
+      }
+
+      await supabaseAdmin
+        .from('pedidos')
+        .update({ mp_preference_id: mpData.id })
+        .eq('id', pedidoCreado.id);
+
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          numero_pedido: pedidoCreado.numero_pedido,
+          init_point: mpData.init_point,
+        }),
+        { status: 200 }
+      );
     }
 
     return new Response(
       JSON.stringify({
         ok: true,
-        id: nuevoPedido.id,
-        pedidoId: nuevoPedido.id,
-        numero_pedido: nuevoPedido.numero_pedido,
-        numeroPedido: nuevoPedido.numero_pedido,
+        numero_pedido: pedidoCreado.numero_pedido,
       }),
       { status: 200 }
     );
   } catch (err) {
     console.error('Error en /api/pedidos/crear:', err);
-    return new Response(JSON.stringify({ error: 'Error interno al procesar el pedido.' }), { status: 500 });
+    return new Response(JSON.stringify({ error: 'Error interno al procesar el pedido.' }), {
+      status: 500,
+    });
   }
 };
