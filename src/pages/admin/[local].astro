@@ -1778,13 +1778,26 @@ if (rawSession) {
       });
       await loadOrders(false);
     }
-    if (cancelId && confirm('¿Seguro que querés cancelar este pedido?')) {
-      await adminApi({
-        table: 'pedidos',
-        action: 'update',
-        filters: [{ op: 'eq', col: 'id', val: cancelId }],
-        payload: { estado: 'cancelado' },
+
+    if (cancelId && confirm('¿Seguro que querés cancelar este pedido? Si fue pagado por Mercado Pago se devolverá automáticamente el dinero al cliente.')) {
+      const res = await fetch('/api/admin/cancelar-pedido', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ localId, orderId: cancelId }),
       });
+      const data = await res.json();
+
+      if (!res.ok || !data.ok) {
+        alert(data.error || 'No se pudo cancelar el pedido.');
+        return;
+      }
+
+      if (data.reembolsadoMP) {
+        alert('✅ Pedido cancelado y pago devuelto automáticamente por Mercado Pago.');
+      } else if (data.requiereDevolucionManual) {
+        alert('⚠️ Pedido cancelado. Como fue por Transferencia (Alias), recordá devolver el dinero manualmente desde la cuenta de Flor.');
+      }
+
       await loadOrders(false);
     }
   });
