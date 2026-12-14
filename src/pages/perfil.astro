@@ -276,14 +276,16 @@ import Layout from '../layouts/Layout.astro';
     loadDirecciones();
   });
 
-  function renderStatusBadge(estado: string, cadeteNombre?: string) {
+  function renderStatusBadge(estado: string) {
     switch (estado) {
       case 'pendiente':
         return `<span class="rounded-full bg-yellow-400/20 px-3 py-1 text-xs font-extrabold text-yellow-300">⏳ Esperando confirmación</span>`;
+      case 'esperando_pago':
+      return `<span class="rounded-full bg-amber-400/20 px-3 py-1 text-xs font-extrabold text-amber-300">💳 Esperando pago en Mercado Pago</span>`;
       case 'preparando':
         return `<span class="rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-extrabold text-emerald-300">👨‍🍳 En cocina / preparando</span>`;
       case 'en_camino':
-        return `<span class="rounded-full bg-sky-500/20 px-3 py-1 text-xs font-extrabold text-sky-300">🛵 En camino${cadeteNombre ? ` (${escapeHtml(cadeteNombre)})` : ''}</span>`;
+        return `<span class="rounded-full bg-sky-500/20 px-3 py-1 text-xs font-extrabold text-sky-300">🛵 En camino</span>`;
       case 'entregado':
         return `<span class="rounded-full bg-neutral-800 px-3 py-1 text-xs font-bold text-neutral-300">✔ Entregado</span>`;
       case 'cancelado':
@@ -300,7 +302,6 @@ import Layout from '../layouts/Layout.astro';
       .select(`
         *,
         locales ( nombre, slug ),
-        cadetes ( nombre ),
         pedido_items ( producto_id, nombre_producto, variante, cantidad, precio_unitario )
       `)
       .eq('cliente_id', userId)
@@ -363,7 +364,7 @@ import Layout from '../layouts/Layout.astro';
                 <span class="font-mono text-base font-extrabold text-white">#${Number(p.numero_pedido)}</span>
                 <span class="ml-2 text-xs text-neutral-400">${escapeHtml(p.locales?.nombre || '')} • ${fecha} hs</span>
               </div>
-              ${renderStatusBadge(p.estado, p.cadetes?.nombre)}
+              ${renderStatusBadge(p.estado)}
             </div>
 
             ${tiempoBanner}

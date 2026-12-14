@@ -25,23 +25,29 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       return new Response(JSON.stringify({ error: 'Local inválido.' }), { status: 400 });
     }
 
-    // Verificar cookie HttpOnly de admin del local
-    const cookieVal = cookies.get(`mozza_admin_${localId}`)?.value;
+    const cookieVal = cookies.get(`mozza_staff_${localId}`)?.value;
     const rawPayload = verifySessionToken(cookieVal);
     if (!rawPayload) {
-      return new Response(JSON.stringify({ error: 'Sesión de mostrador expirada. Volvé a ingresar el PIN.' }), { status: 401 });
+      return new Response(
+        JSON.stringify({ error: 'Sesión de mostrador expirada. Volvé a iniciar sesión.' }),
+        { status: 401 }
+      );
     }
     const session = JSON.parse(rawPayload);
-    if (session.role !== 'admin' || session.localId !== localId || session.exp <= Date.now()) {
+    if (session.role !== 'staff' || session.localId !== localId || session.exp <= Date.now()) {
       return new Response(JSON.stringify({ error: 'No autorizado.' }), { status: 401 });
     }
 
     if (!Array.isArray(items) || items.length === 0) {
-      return new Response(JSON.stringify({ error: 'Agregá al menos un producto al pedido.' }), { status: 400 });
+      return new Response(JSON.stringify({ error: 'Agregá al menos un producto al pedido.' }), {
+        status: 400,
+      });
     }
 
     if (!['delivery', 'retiro'].includes(tipoEntrega)) {
-      return new Response(JSON.stringify({ error: 'Modalidad de entrega inválida.' }), { status: 400 });
+      return new Response(JSON.stringify({ error: 'Modalidad de entrega inválida.' }), {
+        status: 400,
+      });
     }
 
     if (!METODOS_VALIDOS.includes(metodoPago)) {
@@ -50,7 +56,9 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 
     const { data: productosDb } = await supabaseAdmin
       .from('productos')
-      .select('id, categoria_id, nombre, precio_efectivo, precio_lista, precio_mitad_efectivo, precio_mitad_lista')
+      .select(
+        'id, categoria_id, nombre, precio_efectivo, precio_lista, precio_mitad_efectivo, precio_mitad_lista'
+      )
       .eq('local_id', localId);
 
     const prodMap = new Map((productosDb || []).map((p) => [p.id, p]));
@@ -106,7 +114,9 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       if (!esMedia) {
         const promoAplicable =
           promosHoy.find((pr) => pr.aplica_a === 'producto' && pr.producto_id === prod.id) ||
-          promosHoy.find((pr) => pr.aplica_a === 'categoria' && pr.categoria_id === prod.categoria_id) ||
+          promosHoy.find(
+            (pr) => pr.aplica_a === 'categoria' && pr.categoria_id === prod.categoria_id
+          ) ||
           promosHoy.find((pr) => pr.aplica_a === 'todo');
 
         if (promoAplicable) {
@@ -148,14 +158,6 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 
     const nombreTrim = String(clienteNombre || 'Cliente Mostrador').trim().slice(0, 80);
     const telTrim = String(clienteTelefono || '').trim().slice(0, 40);
-    const notaCompleta = [
-      `Mostrador/Tel: ${nombreTrim}${telTrim ? ` (${telTrim})` : ''}`,
-      notas ? String(notas).trim() : '',
-    ]
-      .filter(Boolean)
-      .join(' • ')
-      .slice(0, 300);
-
     const mins = Number(tiempoEstimadoMin) || 30;
 
     const { data: nuevoPedido, error: pedErr } = await supabaseAdmin
@@ -163,15 +165,20 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       .insert({
         local_id: localId,
         cliente_id: null,
+        cliente_nombre_mostrador: nombreTrim,
+        cliente_telefono_mostrador: telTrim || null,
+        origen: 'mostrador',
         tipo_entrega: tipoEntrega,
         metodo_pago: metodoPago,
-        direccion_texto: tipoEntrega === 'delivery' ? String(direccionTexto || '').trim().slice(0, 220) : 'Retiro en local',
+        direccion_texto:
+          tipoEntrega === 'delivery'
+            ? String(direccionTexto || '').trim().slice(0, 220)
+            : 'Retiro en local',
         costo_envio: costoEnvio,
         hora_entrega: `${mins} min (Mostrador)`,
         tiempo_estimado_min: mins,
         aceptado_at: new Date().toISOString(),
-        notas: notaCompleta,
-        subtotal: subtotalItems,
+        notas: notas ? String(notas).trim().slice(0, 300) : null,
         total: totalFinal,
         estado: 'preparando',
       })
@@ -179,7 +186,10 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       .single();
 
     if (pedErr || !nuevoPedido) {
-      return new Response(JSON.stringify({ error: pedErr?.message || 'Error al crear pedido.' }), { status: 400 });
+      return new Response(
+        JSON.stringify({ error: pedErr?.message || 'Error al crear pedido.' }),
+        { status: 400 }
+      );
     }
 
     await supabaseAdmin.from('pedido_items').insert(
@@ -195,6 +205,9 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     );
   } catch (err) {
     console.error('Error en /api/admin/pedido-mostrador:', err);
-    return new Response(JSON.stringify({ error: 'Error interno al crear pedido de mostrador.' }), { status: 500 });
+    return new Response(
+      JSON.stringify({ error: 'Error interno al crear pedido de mostrador.' }),
+      { status: 500 }
+    );
   }
 };

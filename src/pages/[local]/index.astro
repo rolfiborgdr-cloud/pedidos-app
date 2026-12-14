@@ -841,15 +841,18 @@ if (!local) {
     if (!dirLat || !dirLng) return;
 
     // 1. Intentar por polígono si las zonas tienen polígonos dibujados
-    const polyMatch = zonasList.find(
-      (z) => Array.isArray(z.poligono) && z.poligono.length >= 3 && isPointInPolygon(dirLat, dirLng, z.poligono)
-    );
+    const polyMatch = zonasList.find((z) => {
+      if (!Array.isArray(z.poligono) || z.poligono.length === 0) return false;
+      const first = z.poligono[0] as any;
+      const ring = Array.isArray(first?.[0]) ? first : z.poligono;
+      return Array.isArray(ring) && ring.length >= 3 && isPointInPolygon(dirLat, dirLng, ring);
+    });
     if (polyMatch) {
       selectZona.value = polyMatch.id;
       renderCheckoutItems();
       return;
     }
-
+    
     // 2. Respaldo por radio en metros
     const distMeters = getDistanceMeters(localLat, localLng, dirLat, dirLng);
     const sortedZones = [...zonasList]
@@ -1585,14 +1588,17 @@ if (!local) {
 
   function tryLoadRepeatOrder() {
     try {
-      const raw = localStorage.getItem('mozza_repeat_order');
+      const storageKey = `repeat_cart_${localSlug}`;
+      const raw = localStorage.getItem(storageKey) || localStorage.getItem('mozza_repeat_order');
       if (!raw) return;
+      localStorage.removeItem(storageKey);
       localStorage.removeItem('mozza_repeat_order');
       const items = JSON.parse(raw);
       if (!Array.isArray(items)) return;
 
       for (const it of items) {
-        const prod = allProducts.find((p) => p.id === it.producto_id);
+        const prodId = it.productoId || it.producto_id;
+        const prod = allProducts.find((p) => p.id === prodId);
         if (!prod) continue;
         const esMitad = String(it.variante || '').startsWith('1/2');
         const { ef, li } = getProductPrices(prod, esMitad);

@@ -27,13 +27,13 @@
       "name": "Pedir en Mozza",
       "short_name": "Pedir",
       "url": "/mozza",
-      "icons": [{ "src": "/splash-mozza.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/splash-mozza1.png", "sizes": "192x192" }]
     },
     {
       "name": "Seguir mis pedidos",
       "short_name": "Mis Pedidos",
       "url": "/perfil",
-      "icons": [{ "src": "/splash-mozza.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/splash-mozza1.png", "sizes": "192x192" }]
     }
   ]
 }

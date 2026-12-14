@@ -28,7 +28,9 @@ if (rawPayload) {
     isAuthed = false;
   }
 }
-
+if (!isAuthed) {
+  return Astro.redirect('/');
+}
 const isConnected = Boolean(local.mp_connected_at);
 const connectedDateStr = local.mp_connected_at
   ? new Date(local.mp_connected_at).toLocaleString('es-AR', {
@@ -53,19 +55,7 @@ const connectedDateStr = local.mp_connected_at
         </a>
       </div>
 
-      {!isAuthed ? (
-        <div class="mt-6 text-center">
-          <p class="text-sm text-neutral-300">
-            Para conectar o administrar Mercado Pago primero iniciá sesión con el PIN del mostrador.
-          </p>
-          <a
-            href={`/admin/${local.slug}`}
-            class="mt-4 inline-block rounded-xl bg-[#FACC15] px-5 py-3 text-xs font-extrabold text-black uppercase hover:bg-yellow-300"
-          >
-            Ir al mostrador e ingresar PIN
-          </a>
-        </div>
-      ) : (
+      
         <div
           id="mp-box"
           data-local-id={local.id}
@@ -125,7 +115,6 @@ const connectedDateStr = local.mp_connected_at
             )}
           </div>
         </div>
-      )}
     </div>
   </main>
 </Layout>

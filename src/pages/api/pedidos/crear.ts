@@ -82,7 +82,24 @@ export const POST: APIRoute = async ({ request }) => {
     if (!METODOS_VALIDOS.includes(metodoPago)) {
       return new Response(JSON.stringify({ error: 'Forma de pago inválida.' }), { status: 400 });
     }
+    const { data: localDb } = await supabaseAdmin
+  .from('locales')
+  .select('id, nombre, activo, recepcion_activa')
+  .eq('id', localId)
+  .maybeSingle();
 
+if (!localDb || !localDb.activo) {
+  return new Response(JSON.stringify({ error: 'Local no disponible.' }), { status: 404 });
+}
+
+if (!localDb.recepcion_activa) {
+  return new Response(
+    JSON.stringify({
+      error: `${localDb.nombre} no está recibiendo pedidos en este momento.`,
+    }),
+    { status: 403 }
+  );
+}
     // QR sigue siendo exclusivo para Retiro en local; Tarjetas ahora habilitadas también en Delivery (vía MP)
     if (tipoEntrega === 'delivery' && metodoPago === 'qr') {
       return new Response(
@@ -408,7 +425,7 @@ export const POST: APIRoute = async ({ request }) => {
       const mpBody = {
         items: [
           {
-            title: `Pedido #${pedidoCreado.numero_pedido} - Mozza (incluye envío)`,
+            title: `Pedido #${pedidoCreado.numero_pedido} - ${localDb.nombre} (incluye envío)`,
             quantity: 1,
             unit_price: Number(totalFinal),
             currency_id: 'ARS',
