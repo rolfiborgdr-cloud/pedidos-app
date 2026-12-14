@@ -70,7 +70,7 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
       );
     }
 
-    // 1. SUPERADMIN
+    // 1. SUPERADMIN (solo entra si coinciden DNI y clave; si no, continúa evaluando otros roles)
     const superDni = String(
       import.meta.env.SUPERADMIN_DNI || process.env.SUPERADMIN_DNI || ''
     ).replace(/\D/g, '');
@@ -78,11 +78,7 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
       import.meta.env.SUPERADMIN_PASSWORD || process.env.SUPERADMIN_PASSWORD || ''
     );
 
-    if (superDni && cleanDni === superDni) {
-      if (!superPass || !safeEqual(rawPassword, superPass)) {
-        return registerFailure(ip, now);
-      }
-
+    if (superDni && cleanDni === superDni && superPass && safeEqual(rawPassword, superPass)) {
       failedAttempts.delete(ip);
       const token = signSessionToken(
         JSON.stringify({
@@ -113,43 +109,42 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
       .maybeSingle();
 
     if (localAdmin) {
-      if (!localAdmin.activo) {
+      const validAdmin = await verifyPassword(rawPassword, localAdmin.admin_password_hash);
+      if (validAdmin) {
+        if (!localAdmin.activo) {
+          return new Response(
+            JSON.stringify({ error: 'Este local se encuentra suspendido.' }),
+            { status: 403 }
+          );
+        }
+
+        failedAttempts.delete(ip);
+        const token = signSessionToken(
+          JSON.stringify({
+            role: 'staff',
+            localId: localAdmin.id,
+            exp: now + 14 * 60 * 60 * 1000,
+          })
+        );
+
+        cookies.set(`mozza_staff_${localAdmin.id}`, token, {
+          httpOnly: true,
+          secure: import.meta.env.PROD,
+          sameSite: 'strict',
+          path: '/',
+          maxAge: 14 * 60 * 60,
+        });
+
         return new Response(
-          JSON.stringify({ error: 'Este local se encuentra suspendido.' }),
-          { status: 403 }
+          JSON.stringify({
+            ok: true,
+            role: 'admin',
+            redirect: `/admin/${localAdmin.slug}`,
+          }),
+          { status: 200 }
         );
       }
-
-      const valid = await verifyPassword(rawPassword, localAdmin.admin_password_hash);
-      if (!valid) {
-        return registerFailure(ip, now);
-      }
-
-      failedAttempts.delete(ip);
-      const token = signSessionToken(
-        JSON.stringify({
-          role: 'staff',
-          localId: localAdmin.id,
-          exp: now + 14 * 60 * 60 * 1000,
-        })
-      );
-
-      cookies.set(`mozza_staff_${localAdmin.id}`, token, {
-        httpOnly: true,
-        secure: import.meta.env.PROD,
-        sameSite: 'strict',
-        path: '/',
-        maxAge: 14 * 60 * 60,
-      });
-
-      return new Response(
-        JSON.stringify({
-          ok: true,
-          role: 'admin',
-          redirect: `/admin/${localAdmin.slug}`,
-        }),
-        { status: 200 }
-      );
+      // Si la contraseña no coincide con la de Admin, continúa hacia Cadete / Cliente
     }
 
     // 3. CADETE ACTIVO
@@ -161,49 +156,48 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
       .maybeSingle();
 
     if (cadete) {
-      const localInfo = Array.isArray(cadete.locales)
-        ? cadete.locales[0]
-        : (cadete.locales as { slug: string; activo: boolean } | null);
+      const validCadete = await verifyPassword(rawPassword, cadete.password_hash);
+      if (validCadete) {
+        const localInfo = Array.isArray(cadete.locales)
+          ? cadete.locales[0]
+          : (cadete.locales as { slug: string; activo: boolean } | null);
 
-      if (!localInfo?.activo) {
+        if (!localInfo?.activo) {
+          return new Response(
+            JSON.stringify({ error: 'El local asignado no está activo.' }),
+            { status: 403 }
+          );
+        }
+
+        failedAttempts.delete(ip);
+        const token = signSessionToken(
+          JSON.stringify({
+            role: 'cadete',
+            localId: cadete.local_id,
+            cadeteId: cadete.id,
+            cadeteNombre: cadete.nombre,
+            exp: now + 14 * 60 * 60 * 1000,
+          })
+        );
+
+        cookies.set(`mozza_cadete_${cadete.local_id}`, token, {
+          httpOnly: true,
+          secure: import.meta.env.PROD,
+          sameSite: 'strict',
+          path: '/',
+          maxAge: 14 * 60 * 60,
+        });
+
         return new Response(
-          JSON.stringify({ error: 'El local asignado no está activo.' }),
-          { status: 403 }
+          JSON.stringify({
+            ok: true,
+            role: 'cadete',
+            redirect: `/cadete/${localInfo.slug}`,
+          }),
+          { status: 200 }
         );
       }
-
-      const valid = await verifyPassword(rawPassword, cadete.password_hash);
-      if (!valid) {
-        return registerFailure(ip, now);
-      }
-
-      failedAttempts.delete(ip);
-      const token = signSessionToken(
-        JSON.stringify({
-          role: 'cadete',
-          localId: cadete.local_id,
-          cadeteId: cadete.id,
-          cadeteNombre: cadete.nombre,
-          exp: now + 14 * 60 * 60 * 1000,
-        })
-      );
-
-      cookies.set(`mozza_cadete_${cadete.local_id}`, token, {
-        httpOnly: true,
-        secure: import.meta.env.PROD,
-        sameSite: 'strict',
-        path: '/',
-        maxAge: 14 * 60 * 60,
-      });
-
-      return new Response(
-        JSON.stringify({
-          ok: true,
-          role: 'cadete',
-          redirect: `/cadete/${localInfo.slug}`,
-        }),
-        { status: 200 }
-      );
+      // Si la contraseña no coincide con la de Cadete, continúa hacia Cliente
     }
 
     // 4. CLIENTE (Supabase Auth)
