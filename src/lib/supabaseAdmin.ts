@@ -16,7 +16,6 @@ export const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey || 'missin
   },
 });
 
-// Firma y verifica sesiones de administrador mediante HMAC-SHA256 usando la clave privada del servidor
 export function signSessionToken(payload: string): string {
   const secret = serviceRoleKey || 'fallback-secret';
   const sig = crypto.createHmac('sha256', secret).update(payload).digest('hex');
@@ -34,4 +33,41 @@ export function verifySessionToken(token: string | undefined): string | null {
   const b = Buffer.from(expectedSig);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   return payload;
+}
+
+export function safeEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+export function hashPassword(plain: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(plain, salt, 64).toString('hex');
+  return `scrypt$${salt}$${derived}`;
+}
+
+export async function verifyPassword(
+  plain: string,
+  stored: string | null | undefined
+): Promise<boolean> {
+  if (!plain || !stored) return false;
+
+  if (stored.startsWith('scrypt$')) {
+    const [, salt, hash] = stored.split('$');
+    if (!salt || !hash) return false;
+    const derived = crypto.scryptSync(plain, salt, 64).toString('hex');
+    return safeEqual(derived, hash);
+  }
+
+  if (stored.startsWith('$2')) {
+    const { data, error } = await supabaseAdmin.rpc('verify_bcrypt', {
+      plain,
+      hashed: stored,
+    });
+    return !error && data === true;
+  }
+
+  return false;
 }
