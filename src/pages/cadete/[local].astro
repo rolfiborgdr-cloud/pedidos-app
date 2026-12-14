@@ -26,83 +26,35 @@ let authenticatedNombre = '';
 if (rawSession) {
   try {
     const parsed = JSON.parse(rawSession);
-    if (parsed.role === 'cadete' && parsed.localId === local.id && parsed.cadeteId && parsed.exp > Date.now()) {
+    if (
+      parsed.role === 'cadete' &&
+      parsed.localId === local.id &&
+      parsed.cadeteId &&
+      parsed.exp > Date.now()
+    ) {
       isCadeteAuthenticated = true;
       authenticatedNombre = String(parsed.cadeteNombre || '');
     }
   } catch {}
 }
+
+if (!isCadeteAuthenticated) {
+  return Astro.redirect('/');
+}
 ---
 
 <Layout title={`Cadetes ${local.nombre} | Ruta en Vivo`}>
-  <!-- Login propio del cadete (Nombre + PIN individual) -->
-  <div
-    id="cadete-lock"
-    data-local-id={local.id}
-    data-unlocked={isCadeteAuthenticated ? '1' : '0'}
-    class:list={[
-      'flex min-h-screen items-center justify-center px-4',
-      { hidden: isCadeteAuthenticated },
-    ]}
-  >
-    <div class="glass-panel w-full max-w-sm rounded-3xl p-8 text-center">
-      <span class="rounded-full bg-sky-500/15 px-3 py-1 text-xs font-extrabold text-sky-300 uppercase">
-        App Repartidores
-      </span>
-      <h1 class="font-neon mt-3 text-2xl uppercase">{local.nombre}</h1>
-      <p class="mt-1 text-xs text-neutral-400">
-        Ingresá el nombre con el que te registraron en el mostrador y tu PIN asignado
-      </p>
-
-      <form id="form-cadete-pin" class="mt-6 space-y-4 text-left">
-        <div>
-          <label for="input-cadete-nombre" class="mb-1 block text-xs font-bold text-neutral-400 uppercase">
-            Tu Nombre
-          </label>
-          <input
-            id="input-cadete-nombre"
-            type="text"
-            autocomplete="name"
-            placeholder="Ej: Lucas Gómez"
-            required
-            class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-sm font-bold text-white focus:border-sky-400 focus:outline-none"
-          />
-        </div>
-
-        <div>
-          <label for="input-cadete-pin" class="mb-1 block text-xs font-bold text-neutral-400 uppercase">
-            Tu PIN Asignado
-          </label>
-          <input
-            id="input-cadete-pin"
-            type="password"
-            inputmode="numeric"
-            placeholder="••••"
-            required
-            class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-center text-xl tracking-[0.5em] text-white focus:border-sky-400 focus:outline-none"
-          />
-        </div>
-
-        <button
-          id="btn-cadete-login"
-          type="submit"
-          class="w-full cursor-pointer rounded-xl bg-sky-400 py-3.5 text-sm font-extrabold text-black uppercase hover:bg-sky-300"
-        >
-          Entrar a reparto
-        </button>
-      </form>
-    </div>
-  </div>
-
-  <!-- Panel móvil del cadete -->
   <main
     id="cadete-app"
-    class:list={['mx-auto min-h-screen max-w-lg px-4 py-6', { hidden: !isCadeteAuthenticated }]}
+    data-local-id={local.id}
+    class="mx-auto min-h-screen max-w-lg px-4 py-6"
   >
     <header class="glass-panel mb-6 rounded-3xl p-5">
       <div class="flex items-center justify-between gap-3">
         <div>
-          <span class="text-[11px] font-extrabold tracking-wider text-sky-400 uppercase">Envíos en vivo • {local.nombre}</span>
+          <span class="text-[11px] font-extrabold tracking-wider text-sky-400 uppercase">
+            Envíos en vivo • {local.nombre}
+          </span>
           <h1 id="cadete-header-name" class="mt-0.5 text-xl font-extrabold text-white">
             🛵 {authenticatedNombre}
           </h1>
@@ -138,11 +90,9 @@ if (rawSession) {
 <script>
   import { escapeHtml } from '../../lib/supabase';
 
-  const lockEl = document.getElementById('cadete-lock')!;
   const appEl = document.getElementById('cadete-app')!;
-  const localId = lockEl.dataset.localId!;
+  const localId = appEl.dataset.localId!;
   let knownOrderIds = new Set<string>();
-  let pollInterval: number | null = null;
 
   const formatMoney = (n: number) => '$' + Math.round(Number(n)).toLocaleString('es-AR');
 
@@ -152,6 +102,10 @@ if (rawSession) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ localId, ...body }),
     });
+    if (res.status === 401) {
+      window.location.href = '/';
+      return [];
+    }
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'Error de conexión');
     return json.data;
@@ -174,50 +128,9 @@ if (rawSession) {
     } catch {}
   }
 
-  async function unlock(nombre?: string) {
-    if (nombre) {
-      document.getElementById('cadete-header-name')!.textContent = `🛵 ${nombre}`;
-    }
-    lockEl.classList.add('hidden');
-    appEl.classList.remove('hidden');
-    await loadAssignedOrders(true);
-    if (pollInterval) clearInterval(pollInterval);
-    pollInterval = window.setInterval(() => loadAssignedOrders(false), 10_000);
-  }
-
-  if (lockEl.dataset.unlocked === '1') {
-    unlock();
-  }
-
-  document.getElementById('form-cadete-pin')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const btn = document.getElementById('btn-cadete-login') as HTMLButtonElement;
-    const nombre = (document.getElementById('input-cadete-nombre') as HTMLInputElement).value.trim();
-    const pin = (document.getElementById('input-cadete-pin') as HTMLInputElement).value.trim();
-
-    btn.disabled = true;
-    btn.textContent = 'Verificando...';
-
-    const res = await fetch('/api/auth/cadete-pin', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ localId, nombre, pin }),
-    });
-    const data = await res.json();
-
-    if (!res.ok) {
-      btn.disabled = false;
-      btn.textContent = 'Entrar a reparto';
-      alert(data.error || 'Datos incorrectos');
-      return;
-    }
-
-    unlock(data.nombre);
-  });
-
   document.getElementById('btn-cadete-logout')?.addEventListener('click', async () => {
-    await cadeteApi({ action: 'logout' });
-    window.location.reload();
+    await fetch('/api/auth/logout', { method: 'POST' });
+    window.location.href = '/';
   });
 
   async function loadAssignedOrders(isInitial = false) {
@@ -330,4 +243,7 @@ if (rawSession) {
     await cadeteApi({ action: 'mark_delivered', orderId });
     loadAssignedOrders(false);
   });
+
+  loadAssignedOrders(true);
+  window.setInterval(() => loadAssignedOrders(false), 10_000);
 </script>

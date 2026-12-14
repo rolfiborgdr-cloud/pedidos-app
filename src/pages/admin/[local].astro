@@ -30,6 +30,9 @@ if (rawSession) {
     }
   } catch {}
 }
+if (!isStaffAuthenticated) {
+  return Astro.redirect('/');
+}
 ---
 
 <Layout title={`Mostrador ${local.nombre} | Panel Admin`}>
@@ -76,23 +79,7 @@ if (rawSession) {
       <h1 class="font-neon mt-3 text-2xl uppercase">{local.nombre}</h1>
       <p class="mt-1 text-xs text-neutral-400">Ingresá el PIN del local</p>
 
-      <form id="form-pin" class="mt-6 space-y-4">
-        <input
-          id="input-pin"
-          type="password"
-          inputmode="numeric"
-          placeholder="••••"
-          required
-          class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-center text-xl tracking-[0.5em] text-white focus:border-amber-400 focus:outline-none"
-        />
-        <button
-          id="btn-pin-submit"
-          type="submit"
-          class="w-full cursor-pointer rounded-xl bg-amber-400 py-3 text-sm font-extrabold text-black uppercase hover:bg-amber-300"
-        >
-          Entrar al mostrador
-        </button>
-      </form>
+      
     </div>
   </div>
 
@@ -174,6 +161,13 @@ if (rawSession) {
         >
           🔔
         </button>
+        <button
+  id="btn-admin-logout"
+  type="button"
+  class="cursor-pointer rounded-xl border border-neutral-700 bg-neutral-900 px-3.5 py-2 text-xs font-semibold text-neutral-300 transition hover:border-red-500/50 hover:text-red-300"
+>
+  Cerrar sesión
+</button>
       </div>
     </header>
 
@@ -240,13 +234,13 @@ if (rawSession) {
             Activá "En turno hoy" a los repartidores activos para que reciban pedidos automáticamente al tocar "Listo para enviar".
           </p>
 
-          <form id="form-new-cadete" class="space-y-4">
+    <form id="form-new-cadete" class="space-y-4">
   <div>
-    <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Nombre (como va a ingresar)</label>
+    <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Nombre del repartidor</label>
     <input
       id="cad-nombre"
       type="text"
-      placeholder="Ej: Lucas Gómez o SyV 1"
+      placeholder="Ej: Lucas Gómez"
       required
       class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
     />
@@ -254,37 +248,39 @@ if (rawSession) {
 
   <div class="grid grid-cols-2 gap-3">
     <div>
-      <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">PIN del cadete</label>
-      <div class="flex gap-1.5">
-        <input
-          id="cad-pin"
-          type="text"
-          inputmode="numeric"
-          minlength="4"
-          placeholder="Ej: 4821"
-          required
-          class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 font-mono text-sm font-bold text-amber-300 focus:border-amber-400 focus:outline-none"
-        />
-        <button
-          type="button"
-          id="btn-random-cad-pin"
-          class="cursor-pointer rounded-xl border border-neutral-700 bg-neutral-950 px-2.5 text-xs font-bold text-neutral-300 hover:border-amber-400"
-          title="Generar PIN aleatorio"
-        >
-          🎲
-        </button>
-      </div>
+      <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">DNI (sin puntos)</label>
+      <input
+        id="cad-dni"
+        type="text"
+        inputmode="numeric"
+        minlength="7"
+        placeholder="Ej: 40123456"
+        required
+        class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 font-mono text-sm text-white focus:border-amber-400 focus:outline-none"
+      />
     </div>
 
     <div>
-      <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Teléfono (opc.)</label>
+      <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Contraseña (mín. 6)</label>
       <input
-        id="cad-telefono"
-        type="tel"
-        placeholder="3764556677"
-        class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+        id="cad-password"
+        type="text"
+        minlength="6"
+        placeholder="Clave libre"
+        required
+        class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-amber-300 focus:border-amber-400 focus:outline-none"
       />
     </div>
+  </div>
+
+  <div>
+    <label class="mb-1 block text-xs font-bold text-neutral-400 uppercase">Teléfono (opc.)</label>
+    <input
+      id="cad-telefono"
+      type="tel"
+      placeholder="3764556677"
+      class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+    />
   </div>
 
   <button
@@ -1049,30 +1045,10 @@ if (rawSession) {
     unlockPanel();
   }
 
-  document.getElementById('form-pin')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const btn = document.getElementById('btn-pin-submit') as HTMLButtonElement;
-    const val = (document.getElementById('input-pin') as HTMLInputElement).value.trim();
-
-    btn.disabled = true;
-    btn.textContent = 'Verificando...';
-
-    const res = await fetch('/api/auth/local-pin', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ localId, pin: val }),
-    });
-    const data = await res.json();
-
-    if (!res.ok) {
-      btn.disabled = false;
-      btn.textContent = 'Entrar al mostrador';
-      alert(data.error || 'PIN incorrecto');
-      return;
-    }
-
-    unlockPanel();
-  });
+  document.getElementById('btn-admin-logout')?.addEventListener('click', async () => {
+  await fetch('/api/auth/logout', { method: 'POST' });
+  window.location.href = '/';
+});
 
   // ==========================================
   // 1. GESTOR DE CADETES Y MAPA DE ENVÍOS
@@ -1102,16 +1078,20 @@ if (rawSession) {
 
     listEl.innerHTML = cadetesCache
       .map((c) => {
-        const enCalle = ordersCache.filter((o) => o.estado === 'en_camino' && o.cadete_id === c.id).length;
+        const enCalle = ordersCache.filter(
+          (o) => o.estado === 'en_camino' && o.cadete_id === c.id
+        ).length;
         return `
           <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border ${
-            c.en_turno ? 'border-emerald-500/40 bg-neutral-900' : 'border-neutral-800 bg-neutral-950 opacity-65'
+            c.en_turno
+              ? 'border-emerald-500/40 bg-neutral-900'
+              : 'border-neutral-800 bg-neutral-950 opacity-65'
           } p-4">
             <div>
               <div class="flex flex-wrap items-center gap-2">
                 <h3 class="font-bold text-white">🛵 ${escapeHtml(c.nombre)}</h3>
                 <span class="rounded-lg border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 font-mono text-xs font-extrabold text-amber-300">
-                  PIN: ${escapeHtml(c.pin || 'Sin PIN')}
+                  DNI: ${escapeHtml(c.dni || 'Sin cargar')}
                 </span>
                 ${
                   enCalle > 0
@@ -1122,16 +1102,37 @@ if (rawSession) {
               <p class="mt-0.5 text-xs text-neutral-400">${escapeHtml(c.telefono || 'Sin teléfono cargado')}</p>
             </div>
 
-            <div class="flex items-center gap-2">
-              <button type="button" data-edit-pin="${escapeHtml(c.id)}" data-current-pin="${escapeHtml(c.pin || '')}" class="cursor-pointer rounded-xl border border-neutral-700 bg-neutral-950 px-2.5 py-1.5 text-xs font-bold text-amber-300 hover:border-amber-400" title="Cambiar PIN">
-                🔑 PIN
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-edit-cad-dni="${escapeHtml(c.id)}"
+                data-current-dni="${escapeHtml(c.dni || '')}"
+                class="cursor-pointer rounded-xl border border-neutral-700 bg-neutral-950 px-2.5 py-1.5 text-xs font-bold text-neutral-200 hover:border-amber-400"
+              >
+                🪪 DNI
               </button>
-              <button type="button" data-toggle-turno="${escapeHtml(c.id)}" data-turno="${c.en_turno}" class="cursor-pointer rounded-xl px-3 py-1.5 text-xs font-extrabold ${
-                c.en_turno ? 'bg-emerald-500/20 text-emerald-300' : 'bg-neutral-800 text-neutral-400'
-              }">
+              <button
+                type="button"
+                data-edit-cad-pass="${escapeHtml(c.id)}"
+                class="cursor-pointer rounded-xl border border-neutral-700 bg-neutral-950 px-2.5 py-1.5 text-xs font-bold text-amber-300 hover:border-amber-400"
+              >
+                🔑 Clave
+              </button>
+              <button
+                type="button"
+                data-toggle-turno="${escapeHtml(c.id)}"
+                data-turno="${c.en_turno}"
+                class="cursor-pointer rounded-xl px-3 py-1.5 text-xs font-extrabold ${
+                  c.en_turno ? 'bg-emerald-500/20 text-emerald-300' : 'bg-neutral-800 text-neutral-400'
+                }"
+              >
                 ${c.en_turno ? '✓ En turno hoy' : 'Franco / Inactivo'}
               </button>
-              <button type="button" data-delete-cadete="${escapeHtml(c.id)}" class="cursor-pointer rounded-xl border border-neutral-800 px-2.5 py-1.5 text-xs font-bold text-neutral-400 hover:border-red-500/50 hover:text-red-400">
+              <button
+                type="button"
+                data-delete-cadete="${escapeHtml(c.id)}"
+                class="cursor-pointer rounded-xl border border-neutral-800 px-2.5 py-1.5 text-xs font-bold text-neutral-400 hover:border-red-500/50 hover:text-red-400"
+              >
                 Borrar
               </button>
             </div>
@@ -1141,19 +1142,19 @@ if (rawSession) {
       .join('');
   }
 
-  document.getElementById('btn-random-cad-pin')?.addEventListener('click', () => {
-    const randomPin = String(Math.floor(1000 + Math.random() * 9000));
-    (document.getElementById('cad-pin') as HTMLInputElement).value = randomPin;
-  });
-
   document.getElementById('form-new-cadete')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const nombre = (document.getElementById('cad-nombre') as HTMLInputElement).value.trim();
-    const pin = (document.getElementById('cad-pin') as HTMLInputElement).value.trim();
+    const dni = (document.getElementById('cad-dni') as HTMLInputElement).value.replace(/\D/g, '');
+    const password = (document.getElementById('cad-password') as HTMLInputElement).value;
     const telefono = (document.getElementById('cad-telefono') as HTMLInputElement).value.trim();
 
-    if (!/^\d{4,}$/.test(pin)) {
-      alert('El PIN debe tener al menos 4 números.');
+    if (dni.length < 7) {
+      alert('Ingresá un DNI válido (sin puntos).');
+      return;
+    }
+    if (password.length < 6) {
+      alert('La contraseña del cadete debe tener al menos 6 caracteres.');
       return;
     }
 
@@ -1163,7 +1164,8 @@ if (rawSession) {
         action: 'insert',
         payload: {
           nombre,
-          pin,
+          dni,
+          password,
           telefono: telefono || null,
           en_turno: true,
           activo: true,
@@ -1172,7 +1174,6 @@ if (rawSession) {
       (e.target as HTMLFormElement).reset();
       await loadCadetes();
       renderOrders();
-      showToast(`✅ Cadete ${nombre} agregado con PIN ${pin}`);
     } catch (err: any) {
       alert('Error al registrar cadete: ' + err.message);
     }
@@ -1180,28 +1181,54 @@ if (rawSession) {
 
   document.getElementById('cadetes-list')?.addEventListener('click', async (e) => {
     const target = e.target as HTMLElement;
+    const editDniId = target.dataset.editCadDni;
+    const editPassId = target.dataset.editCadPass;
     const toggleId = target.dataset.toggleTurno;
     const deleteId = target.dataset.deleteCadete;
-    const editPinId = target.dataset.editPin;
 
-    if (editPinId) {
-      const currentPin = target.dataset.currentPin || '';
-      const nuevoPin = prompt('Ingresá el nuevo PIN numérico (mínimo 4 dígitos):', currentPin);
-      if (nuevoPin === null) return;
-      const cleanPin = nuevoPin.trim();
-      if (!/^\d{4,}$/.test(cleanPin)) {
-        alert('El PIN debe tener al menos 4 números.');
+    if (editDniId) {
+      const currentDni = target.dataset.currentDni || '';
+      const nextDni = prompt('Ingresá el DNI del cadete (sin puntos):', currentDni);
+      if (nextDni === null) return;
+      const cleanDni = nextDni.replace(/\D/g, '');
+      if (cleanDni.length < 7) {
+        alert('El DNI debe tener al menos 7 dígitos.');
         return;
       }
-      await adminApi({
-        table: 'cadetes',
-        action: 'update',
-        filters: [{ op: 'eq', col: 'id', val: editPinId }],
-        payload: { pin: cleanPin },
-      });
-      await loadCadetes();
-      showToast(`🔑 PIN actualizado a ${cleanPin}`);
+      try {
+        await adminApi({
+          table: 'cadetes',
+          action: 'update',
+          filters: [{ op: 'eq', col: 'id', val: editDniId }],
+          payload: { dni: cleanDni },
+        });
+        await loadCadetes();
+        showToast('🪪 DNI del cadete actualizado.');
+      } catch (err: any) {
+        alert(err.message);
+      }
     }
+
+    if (editPassId) {
+      const nextPass = prompt('Ingresá la nueva contraseña para este cadete (mínimo 6 caracteres):');
+      if (nextPass === null) return;
+      if (nextPass.length < 6) {
+        alert('La contraseña debe tener al menos 6 caracteres.');
+        return;
+      }
+      try {
+        await adminApi({
+          table: 'cadetes',
+          action: 'update',
+          filters: [{ op: 'eq', col: 'id', val: editPassId }],
+          payload: { password: nextPass },
+        });
+        showToast('🔑 Contraseña del cadete actualizada.');
+      } catch (err: any) {
+        alert(err.message);
+      }
+    }
+
     if (toggleId) {
       const current = target.dataset.turno === 'true';
       await adminApi({
@@ -1213,6 +1240,7 @@ if (rawSession) {
       await loadCadetes();
       renderOrders();
     }
+
     if (deleteId && confirm('¿Dar de baja a este repartidor?')) {
       await adminApi({
         table: 'cadetes',

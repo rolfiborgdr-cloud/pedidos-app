@@ -1,28 +1,20 @@
 ---
 export const prerender = false;
 import Layout from '../layouts/Layout.astro';
-
-const supabaseUrl = import.meta.env.PUBLIC_SUPABASE_URL || process.env.PUBLIC_SUPABASE_URL || '';
-const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.PUBLIC_SUPABASE_ANON_KEY || '';
 ---
 
-<Layout title="Ingresar | Mozza Pedidos Online">
+<Layout title="Ingresar | PedidosManager">
   <main class="flex min-h-screen flex-col items-center justify-center px-4 py-10">
-    <div
-      id="auth-container"
-      data-sb-url={supabaseUrl}
-      data-sb-key={supabaseAnonKey}
-      class="glass-panel w-full max-w-md rounded-3xl p-6 sm:p-8"
-    >
+    <div class="glass-panel w-full max-w-md rounded-3xl p-6 sm:p-8">
       <div class="mb-6 text-center">
         <span class="inline-block rounded-full border border-yellow-400/30 bg-yellow-400/10 px-3 py-1 text-xs font-extrabold tracking-wider text-yellow-300 uppercase">
-          Acceso Rápido Clientes
+          PedidosManager
         </span>
         <h1 class="font-neon mt-3 text-2xl uppercase sm:text-3xl">
-          Tu cuenta para pedir
+          Iniciar sesión
         </h1>
         <p class="mt-1 text-sm text-neutral-400">
-          Entrá con tu DNI y contraseña. Tu sesión queda guardada.
+          Ingresá con tu DNI y contraseña para acceder a tu panel.
         </p>
       </div>
 
@@ -40,13 +32,13 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.
           type="button"
           class="cursor-pointer rounded-lg py-2 text-sm font-semibold text-neutral-400 transition hover:text-white"
         >
-          Registrarme
+          Soy cliente nuevo
         </button>
       </div>
 
       <div id="auth-alert" class="mb-4 hidden rounded-xl border px-4 py-3 text-sm font-medium"></div>
 
-      <!-- FORMULARIO DE LOGIN -->
+      <!-- LOGIN UNIFICADO (Todos los roles) -->
       <div id="form-login" class="space-y-4">
         <div>
           <label for="login-dni" class="mb-1.5 block text-xs font-semibold tracking-wider text-neutral-300 uppercase">
@@ -56,6 +48,7 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.
             id="login-dni"
             type="text"
             inputmode="numeric"
+            autocomplete="username"
             placeholder="Ej: 38123456"
             class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
           />
@@ -68,6 +61,7 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.
           <input
             id="login-password"
             type="password"
+            autocomplete="current-password"
             placeholder="Tu contraseña"
             class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
           />
@@ -78,13 +72,13 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.
           type="button"
           class="mt-2 w-full cursor-pointer rounded-xl bg-[#FACC15] py-3.5 text-sm font-extrabold text-black uppercase shadow-lg transition hover:bg-yellow-300 disabled:opacity-50"
         >
-          Entrar a pedir
+          Ingresar
         </button>
 
         <div class="pt-1 text-center">
           <a
-            id="link-forgot-wsp"
-            href="https://wa.me/5493758507458?text=Hola!%20Olvid%C3%A9%20mi%20contrase%C3%B1a%20para%20hacer%20pedidos%20online.%20Mi%20DNI%20es:%20"
+            id="link-forgot-pass"
+            href="https://wa.me/5493758507458?text=Hola!%20Olvid%C3%A9%20mi%20contrase%C3%B1a%20en%20PedidosManager.%20Mi%20DNI%20es:%20"
             target="_blank"
             rel="noopener noreferrer"
             class="text-xs text-neutral-400 underline-offset-4 hover:text-yellow-300 hover:underline"
@@ -94,7 +88,7 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.
         </div>
       </div>
 
-      <!-- FORMULARIO DE REGISTRO -->
+      <!-- REGISTRO SOLO PARA CLIENTES NUEVOS -->
       <div id="form-register" class="hidden space-y-4">
         <div>
           <label for="reg-dni" class="mb-1.5 block text-xs font-semibold tracking-wider text-neutral-300 uppercase">
@@ -149,12 +143,12 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.
 
         <div>
           <label for="reg-password" class="mb-1.5 block text-xs font-semibold tracking-wider text-neutral-300 uppercase">
-            Creá una contraseña (mín. 6 caracteres)
+            Creá tu contraseña (mín. 6 caracteres)
           </label>
           <input
             id="reg-password"
             type="password"
-            placeholder="Mínimo 6 caracteres"
+            placeholder="La contraseña que quieras"
             class="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-white placeholder-neutral-500 focus:border-[#FACC15] focus:outline-none"
           />
         </div>
@@ -174,6 +168,9 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.
 <script>
   import { supabase, dniToEmail } from '../lib/supabase';
 
+  // Reemplazá por tu WhatsApp personal para blanqueos
+  const MY_PERSONAL_WSP = '5493758507458';
+
   const alertBox = document.getElementById('auth-alert') as HTMLDivElement;
   const tabLogin = document.getElementById('tab-login') as HTMLButtonElement;
   const tabRegister = document.getElementById('tab-register') as HTMLButtonElement;
@@ -183,7 +180,7 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.
   const loginPassInput = document.getElementById('login-password') as HTMLInputElement;
   const btnLogin = document.getElementById('btn-login') as HTMLButtonElement;
   const btnRegister = document.getElementById('btn-register') as HTMLButtonElement;
-  const forgotLink = document.getElementById('link-forgot-wsp') as HTMLAnchorElement;
+  const forgotLink = document.getElementById('link-forgot-pass') as HTMLAnchorElement;
 
   function showAlert(message: string, isError = true) {
     alertBox.textContent = message;
@@ -196,31 +193,21 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.
       'bg-emerald-500/10',
       'text-emerald-300'
     );
-    if (isError) {
-      alertBox.classList.add('border-red-500/40', 'bg-red-500/10', 'text-red-300');
-    } else {
-      alertBox.classList.add('border-emerald-500/40', 'bg-emerald-500/10', 'text-emerald-300');
-    }
+    alertBox.classList.add(
+      ...(isError
+        ? ['border-red-500/40', 'bg-red-500/10', 'text-red-300']
+        : ['border-emerald-500/40', 'bg-emerald-500/10', 'text-emerald-300'])
+    );
   }
 
   function hideAlert() {
     alertBox.classList.add('hidden');
   }
 
-  function getTargetDestination(): string {
-    const params = new URLSearchParams(window.location.search);
-    const next = params.get('next');
-    if (next && next.startsWith('/') && next !== '/' && !next.startsWith('//')) {
-      return next;
-    }
-    return '/mozza';
-  }
-
-  // Sin redirección automática al cargar: cero posibilidad de bucle
   loginDniInput?.addEventListener('input', () => {
     const clean = loginDniInput.value.replace(/\D/g, '');
-    const msg = `Hola! Olvidé mi contraseña para hacer pedidos online. Mi DNI es: ${clean}`;
-    forgotLink.href = `https://wa.me/5493758507458?text=${encodeURIComponent(msg)}`;
+    const msg = `Hola! Olvidé mi contraseña en PedidosManager. Mi DNI es: ${clean}`;
+    forgotLink.href = `https://wa.me/${MY_PERSONAL_WSP}?text=${encodeURIComponent(msg)}`;
   });
 
   tabLogin.addEventListener('click', () => {
@@ -243,16 +230,9 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.
     formLogin.classList.add('hidden');
   });
 
-  console.log('[MOZZA-LOGIN] Script cargado correctamente');
-
-  async function handleLogin(e?: Event) {
-    if (e) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-    console.log('[MOZZA-LOGIN] Click en Entrar a pedir');
+  // LOGIN UNIFICADO
+  async function handleLogin() {
     hideAlert();
-
     const cleanDni = loginDniInput.value.replace(/\D/g, '');
     const password = loginPassInput.value;
 
@@ -266,35 +246,36 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.
     }
 
     btnLogin.disabled = true;
-    btnLogin.textContent = 'Ingresando...';
+    btnLogin.textContent = 'Verificando...';
 
     try {
-      const email = dniToEmail(cleanDni);
-      console.log('[MOZZA-LOGIN] Autenticando en Supabase:', email);
-
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
+      const next = new URLSearchParams(window.location.search).get('next');
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dni: cleanDni, password, next }),
       });
 
-      console.log('[MOZZA-LOGIN] Respuesta Supabase:', { hasSession: !!data?.session, error });
+      const data = await res.json();
 
-      if (error || !data.session) {
+      if (!res.ok || !data.ok) {
         btnLogin.disabled = false;
-        btnLogin.textContent = 'Entrar a pedir';
-        showAlert(error?.message || 'DNI o contraseña incorrectos.');
+        btnLogin.textContent = 'Ingresar';
+        showAlert(data.error || 'DNI o contraseña incorrectos.');
         return;
       }
 
-      btnLogin.textContent = 'Entrando a Mozza...';
-      const dest = getTargetDestination();
-      console.log('[MOZZA-LOGIN] Redirigiendo a:', dest);
-      window.location.assign(dest);
-    } catch (err: any) {
-      console.error('[MOZZA-LOGIN] Excepción:', err);
+      // Si es cliente, guardamos la sesión de Supabase en el navegador
+      if (data.session) {
+        await supabase.auth.setSession(data.session);
+      }
+
+      btnLogin.textContent = 'Entrando...';
+      window.location.href = data.redirect;
+    } catch {
       btnLogin.disabled = false;
-      btnLogin.textContent = 'Entrar a pedir';
-      showAlert('Error de conexión: ' + (err?.message || 'Intentá de nuevo.'));
+      btnLogin.textContent = 'Ingresar';
+      showAlert('Error de conexión. Intentá de nuevo.');
     }
   }
 
@@ -306,6 +287,7 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.
     }
   });
 
+  // REGISTRO DE CLIENTES NUEVOS
   async function handleRegister() {
     hideAlert();
     const cleanDni = (document.getElementById('reg-dni') as HTMLInputElement).value.replace(/\D/g, '');
@@ -331,7 +313,11 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.
       if (authError || !authData.user) {
         btnRegister.disabled = false;
         btnRegister.textContent = 'Crear mi cuenta';
-        showAlert(authError?.message || 'No se pudo crear la cuenta.');
+        if (authError?.message.includes('already registered')) {
+          showAlert('Ese DNI ya está registrado. Ingresá desde la pestaña "Ingresar".');
+        } else {
+          showAlert(authError?.message || 'No se pudo crear la cuenta.');
+        }
         return;
       }
 
@@ -344,11 +330,11 @@ const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.
       });
 
       showAlert('¡Cuenta creada con éxito! Entrando...', false);
-      window.location.href = getTargetDestination();
-    } catch (err: any) {
+      window.location.href = '/mozza';
+    } catch {
       btnRegister.disabled = false;
       btnRegister.textContent = 'Crear mi cuenta';
-      showAlert('Error de red: ' + (err?.message || 'Verificá tu conexión.'));
+      showAlert('Error de conexión al crear la cuenta.');
     }
   }
 
