@@ -1182,7 +1182,26 @@ if (rawSession) {
     const target = e.target as HTMLElement;
     const toggleId = target.dataset.toggleTurno;
     const deleteId = target.dataset.deleteCadete;
+    const editPinId = target.dataset.editPin;
 
+    if (editPinId) {
+      const currentPin = target.dataset.currentPin || '';
+      const nuevoPin = prompt('Ingresá el nuevo PIN numérico (mínimo 4 dígitos):', currentPin);
+      if (nuevoPin === null) return;
+      const cleanPin = nuevoPin.trim();
+      if (!/^\d{4,}$/.test(cleanPin)) {
+        alert('El PIN debe tener al menos 4 números.');
+        return;
+      }
+      await adminApi({
+        table: 'cadetes',
+        action: 'update',
+        filters: [{ op: 'eq', col: 'id', val: editPinId }],
+        payload: { pin: cleanPin },
+      });
+      await loadCadetes();
+      showToast(`🔑 PIN actualizado a ${cleanPin}`);
+    }
     if (toggleId) {
       const current = target.dataset.turno === 'true';
       await adminApi({
@@ -1246,7 +1265,18 @@ if (rawSession) {
     adminCirclesLayer.clearLayers();
 
     for (const z of zonas) {
-      if (z.activa && z.radio_metros) {
+      if (!z.activa) continue;
+
+      if (Array.isArray(z.poligono) && z.poligono.length > 0) {
+        L.polygon(z.poligono, {
+          color: z.color || '#38BDF8',
+          fillColor: z.color || '#38BDF8',
+          fillOpacity: 0.22,
+          weight: 2,
+        })
+          .bindTooltip(`${escapeHtml(z.nombre)}`)
+          .addTo(adminCirclesLayer);
+      } else if (z.radio_metros) {
         L.circle([localLat, localLng], {
           radius: Number(z.radio_metros),
           color: z.color || '#38BDF8',
@@ -1279,7 +1309,10 @@ if (rawSession) {
     const zonas = await adminApi({
       table: 'zonas_envio',
       action: 'select',
-      orderBy: [{ col: 'radio_metros', ascending: true }],
+      orderBy: [
+        { col: 'precio', ascending: true },
+        { col: 'orden', ascending: true },
+      ],
     });
 
     lastZonasCache = zonas || [];
@@ -1295,8 +1328,13 @@ if (rawSession) {
     }
 
     listEl.innerHTML = lastZonasCache
-      .map(
-        (z) => `
+      .map((z) => {
+        const hasPoly = Array.isArray(z.poligono) && z.poligono.length > 0;
+        const subtitulo = hasPoly
+          ? `<span class="text-emerald-300">Polígono exacto en mapa</span>`
+          : `Hasta <strong class="text-sky-300">${Number(z.radio_metros) || '---'} m</strong> (${((Number(z.radio_metros) || 0) / 1000).toFixed(1)} km)`;
+
+        return `
         <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border ${
           z.activa ? 'border-sky-400/40 bg-neutral-900' : 'border-neutral-800 bg-neutral-950 opacity-60'
         } p-4">
@@ -1304,9 +1342,7 @@ if (rawSession) {
             <span class="h-4 w-4 shrink-0 rounded-full border border-white/30" style="background-color: ${escapeHtml(z.color || '#38BDF8')}"></span>
             <div>
               <h4 class="font-bold text-white">${escapeHtml(z.nombre)}</h4>
-              <p class="mt-0.5 text-xs text-neutral-400">
-                Hasta <strong class="text-sky-300">${Number(z.radio_metros) || '---'} m</strong> (${((Number(z.radio_metros) || 0) / 1000).toFixed(1)} km)
-              </p>
+              <p class="mt-0.5 text-xs text-neutral-400">${subtitulo}</p>
             </div>
           </div>
 
@@ -1328,8 +1364,8 @@ if (rawSession) {
             </button>
           </div>
         </div>
-      `
-      )
+      `;
+      })
       .join('');
   }
 
