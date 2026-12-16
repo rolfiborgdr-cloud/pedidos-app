@@ -82,25 +82,29 @@ export const POST: APIRoute = async ({ request }) => {
     if (!METODOS_VALIDOS.includes(metodoPago)) {
       return new Response(JSON.stringify({ error: 'Forma de pago inválida.' }), { status: 400 });
     }
+
     const { data: localDb } = await supabaseAdmin
-  .from('locales')
-  .select('id, nombre, activo, recepcion_activa')
-  .eq('id', localId)
-  .maybeSingle();
+      .from('locales')
+      .select('id, nombre, activo, recepcion_activa, comision_delivery')
+      .eq('id', localId)
+      .maybeSingle();
 
-if (!localDb || !localDb.activo) {
-  return new Response(JSON.stringify({ error: 'Local no disponible.' }), { status: 404 });
-}
+    if (!localDb || !localDb.activo) {
+      return new Response(JSON.stringify({ error: 'Local no disponible.' }), { status: 404 });
+    }
 
-if (!localDb.recepcion_activa) {
-  return new Response(
-    JSON.stringify({
-      error: `${localDb.nombre} no está recibiendo pedidos en este momento.`,
-    }),
-    { status: 403 }
-  );
-}
-    // QR sigue siendo exclusivo para Retiro en local; Tarjetas ahora habilitadas también en Delivery (vía MP)
+    if (!localDb.recepcion_activa) {
+      return new Response(
+        JSON.stringify({
+          error: `${localDb.nombre} no está recibiendo pedidos en este momento.`,
+        }),
+        { status: 403 }
+      );
+    }
+
+    const comisionLocal = Number(localDb.comision_delivery ?? 1000);
+
+    // QR sigue siendo exclusivo para Retiro en local; Tarjetas habilitadas también en Delivery (vía MP)
     if (tipoEntrega === 'delivery' && metodoPago === 'qr') {
       return new Response(
         JSON.stringify({ error: 'QR está habilitado únicamente para retiro en el local.' }),
@@ -332,13 +336,25 @@ if (!localDb.recepcion_activa) {
         : Math.max(0, subtotalComida - descuentoTicket);
 
     let costoEnvio = 0;
+    let zonaEnvioId: string | null = null;
+    let zonaEnvioNombre: string | null = null;
+
     if (tipoEntrega === 'delivery') {
+      if (zonaRes?.data) {
+        zonaEnvioId = zonaRes.data.id;
+        zonaEnvioNombre = zonaRes.data.nombre;
+      }
       if (ticketValido?.envio_gratis) {
         costoEnvio = 0;
       } else if (zonaRes?.data) {
         costoEnvio = Number(zonaRes.data.precio) || 0;
       }
     }
+
+    const comisionEnvioAplicada =
+      tipoEntrega === 'delivery' && costoEnvio > 0
+        ? Math.min(comisionLocal, costoEnvio)
+        : 0;
 
     const totalFinal = Math.max(0, subtotalConDesc + costoEnvio);
 
@@ -368,7 +384,10 @@ if (!localDb.recepcion_activa) {
         cliente_id: clienteId,
         tipo_entrega: tipoEntrega,
         direccion_texto: tipoEntrega === 'delivery' ? dirLimpia : 'Retiro en local',
+        zona_envio_id: zonaEnvioId,
+        zona_envio_nombre: zonaEnvioNombre,
         costo_envio: costoEnvio,
+        comision_envio: comisionEnvioAplicada,
         metodo_pago: metodoPago,
         hora_entrega: cleanText(horaEntrega || 'Confirmado por el local', 60),
         notas: cleanText(notas, 250) || null,

@@ -54,6 +54,14 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       return new Response(JSON.stringify({ error: 'Medio de pago inválido.' }), { status: 400 });
     }
 
+    const { data: localDb } = await supabaseAdmin
+      .from('locales')
+      .select('id, comision_delivery')
+      .eq('id', localId)
+      .maybeSingle();
+
+    const comisionLocal = Number(localDb?.comision_delivery ?? 1000);
+
     const { data: productosDb } = await supabaseAdmin
       .from('productos')
       .select(
@@ -154,6 +162,10 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     }
 
     const costoEnvio = tipoEntrega === 'delivery' ? Math.max(0, Number(costoEnvioManual) || 0) : 0;
+    const comisionEnvioAplicada =
+      tipoEntrega === 'delivery' && costoEnvio > 0
+        ? Math.min(comisionLocal, costoEnvio)
+        : 0;
     const totalFinal = subtotalItems + costoEnvio;
 
     const nombreTrim = String(clienteNombre || 'Cliente Mostrador').trim().slice(0, 80);
@@ -175,6 +187,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
             ? String(direccionTexto || '').trim().slice(0, 220)
             : 'Retiro en local',
         costo_envio: costoEnvio,
+        comision_envio: comisionEnvioAplicada,
         hora_entrega: `${mins} min (Mostrador)`,
         tiempo_estimado_min: mins,
         aceptado_at: new Date().toISOString(),
