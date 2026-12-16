@@ -2,12 +2,11 @@
 export const prerender = false;
 
 import Layout from '../../layouts/Layout.astro';
-import { supabase } from '../../lib/supabase';
-import { verifySessionToken } from '../../lib/supabaseAdmin';
+import { supabaseAdmin, verifySessionToken } from '../../lib/supabaseAdmin';
 
 const { local: slug } = Astro.params;
 
-const { data: local } = await supabase
+const { data: local } = await supabaseAdmin
   .from('locales')
   .select('id, slug, nombre, lat, lng, hora_apertura, hora_cierre, recepcion_activa, comision_delivery')
   .eq('slug', slug)
@@ -18,7 +17,20 @@ if (!local) {
   return Astro.redirect('/');
 }
 
-const staffCookie = Astro.cookies.get(`mozza_staff_${local.id}`)?.value;
+const cookieName = `mozza_staff_${local.id}`;
+let staffCookie = Astro.cookies.get(cookieName)?.value;
+
+if (!staffCookie) {
+  const rawHeader = Astro.request.headers.get('cookie') || '';
+  const match = rawHeader
+    .split(';')
+    .map((c) => c.trim())
+    .find((c) => c.startsWith(`${cookieName}=`));
+  if (match) {
+    staffCookie = decodeURIComponent(match.slice(cookieName.length + 1));
+  }
+}
+
 const rawSession = verifySessionToken(staffCookie);
 let isStaffAuthenticated = false;
 
@@ -30,6 +42,7 @@ if (rawSession) {
     }
   } catch {}
 }
+
 if (!isStaffAuthenticated) {
   return Astro.redirect('/');
 }
