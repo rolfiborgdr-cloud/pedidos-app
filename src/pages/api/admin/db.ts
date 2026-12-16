@@ -27,6 +27,7 @@ const ALLOWED_LOCAL_FIELDS = new Set([
   'titular_transferencia',
   'hora_apertura',
   'hora_cierre',
+  'comision_delivery',
 ]);
 
 const SAFE_CADETE_SELECT = 'id, local_id, nombre, telefono, dni, activo, en_turno, created_at';
