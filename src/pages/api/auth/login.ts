@@ -90,7 +90,7 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
       cookies.set('mozza_superadmin', token, {
         httpOnly: true,
         secure: import.meta.env.PROD,
-        sameSite: 'strict',
+        sameSite: 'lax',
         path: '/',
         maxAge: 8 * 60 * 60,
       });
@@ -130,7 +130,7 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
         cookies.set(`mozza_staff_${localAdmin.id}`, token, {
           httpOnly: true,
           secure: import.meta.env.PROD,
-          sameSite: 'strict',
+          sameSite: 'lax',
           path: '/',
           maxAge: 14 * 60 * 60,
         });
@@ -183,7 +183,7 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
         cookies.set(`mozza_cadete_${cadete.local_id}`, token, {
           httpOnly: true,
           secure: import.meta.env.PROD,
-          sameSite: 'strict',
+          sameSite: 'lax',
           path: '/',
           maxAge: 14 * 60 * 60,
         });
